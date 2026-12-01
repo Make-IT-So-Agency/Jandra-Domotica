@@ -34,7 +34,7 @@
 import type { Page } from "playwright";
 
 import { herlaad, leesTegels, login, naarKalender, openKalender, schrijfIn, soortVan, startBrowser, zoekTegel, type Poging, type Tegel } from "./iactive.ts";
-import { lopendeRondes, ronde as leesRonde, zetStatus, type Ronde } from "./rondes.ts";
+import { lopendeRondes, ronde as leesRonde, rondesMetOpvangVanaf, zetStatus, type Ronde } from "./rondes.ts";
 import { besluit } from "./startsein.ts";
 import { rest } from "./supabase.ts";
 import { afgehandeld, inschrijfbaar, type Staat } from "./tegels.ts";
@@ -227,6 +227,14 @@ async function stopGevraagd(id: number): Promise<boolean> {
  */
 async function verwerkSlot(pagina: Page, k: Keuze): Promise<Uitslag | null> {
   let { staat } = await staatNu(pagina, k);
+  if (staat === "weg") {
+    // Niet (eenduidig) gevonden: eerst de pagina herladen en opnieuw kijken. Een
+    // kalender die na een inschrijving opnieuw laadt, kan tegels dubbel tonen.
+    const tegels = (await leesTegels(pagina, k.datum.slice(0, 7))).filter((t) => t.datum === k.datum);
+    console.log(`Tegel niet gevonden (${tegels.length} tegels op die dag, ${tegels.filter((t) => t.moment === k.moment && t.locatie === k.locatie).length} gelijke): kalender herladen.`);
+    await herlaad(pagina, k.leerlingId, k.datum.slice(0, 7));
+    ({ staat } = await staatNu(pagina, k));
+  }
   const al = uitkomstVan(staat);
   if (al === "reservelijst") return { uitkomst: "reservelijst", melding: "Stond al op de reservelijst." };
   if (al) return { uitkomst: "al_ingeschreven" };
@@ -277,7 +285,8 @@ async function verwerk(pagina: Page, r: Ronde, keuzes: Keuze[]): Promise<Map<num
   // Wat een vorige, afgebroken run al deed, doen we niet opnieuw.
   if (!proef && r.id > 0) {
     for (const rij of await rest<{ slot_id: number; uitkomst: Uitkomst }[]>("GET", `opvang_resultaten?ronde_id=eq.${r.id}`)) {
-      if (rij.uitkomst !== "mislukt" && rij.uitkomst !== "gestopt") klaar.set(rij.slot_id, { uitkomst: rij.uitkomst });
+      // Gestopt doen we opnieuw als de ronde opnieuw definitief werd; bij het inhalen van een ronde die klaar was, niet.
+      if (rij.uitkomst !== "mislukt" && (rij.uitkomst !== "gestopt" || r.status === "klaar")) klaar.set(rij.slot_id, { uitkomst: rij.uitkomst });
     }
   }
 
@@ -315,7 +324,7 @@ async function verwerk(pagina: Page, r: Ronde, keuzes: Keuze[]): Promise<Map<num
         await meld(`${TEKEN[uitslag.uitkomst]} ${k.kind} · ${label(k)}: ${uitleg(uitslag.uitkomst)}${uitslag.melding ? `\n   ${uitslag.melding}` : ""}`);
       }
     }
-    if (proef || ![...klaar.values()].some((v) => v.uitkomst === "mislukt")) break;
+    if (proef || poging === 2 || ![...klaar.values()].some((v) => v.uitkomst === "mislukt")) break;
     await meld("↻ Tweede poging voor wat niet lukte…");
   }
   return klaar;
@@ -448,7 +457,9 @@ async function main() {
     }
     r = gekozen;
   } else {
-    const b = besluit(await lopendeRondes(), nu, inhalen);
+    // Inhalen kan ook een ronde die al klaar is: wat toen mislukte, nog eens.
+    const rondes = inhalen ? await rondesMetOpvangVanaf(new Date(nu).toISOString().slice(0, 7)) : await lopendeRondes();
+    const b = besluit(rondes, nu, inhalen);
     if (b.soort !== "inschrijven") {
       console.log(b.soort === "niets" ? b.reden : `Ronde ${b.ronde.maand} opent pas over ${duur(Date.parse(b.ronde.opent) - nu)}.`);
       if (inhalen && b.soort === "niets") await meld(`Niets in te halen. ${b.reden}`);
@@ -524,7 +535,7 @@ async function main() {
       return;
     }
     if (!proef) {
-      geclaimd = await zetStatus(r.id, ["definitief", "bezig"], "bezig", { bezig_sinds: new Date().toISOString() });
+      geclaimd = await zetStatus(r.id, inhalen ? ["definitief", "bezig", "klaar"] : ["definitief", "bezig"], "bezig", { bezig_sinds: new Date().toISOString() });
       if (!geclaimd) {
         await meld(`De keuze voor ${r.maand} is niet meer definitief; ik doe niets.`);
         return;
