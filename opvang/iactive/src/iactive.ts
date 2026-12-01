@@ -209,12 +209,15 @@ export async function leesTegels(pagina: Page, maand: string): Promise<Tegel[]> 
  * opvang, maar enkel als dat er precies één is.
  */
 export function zoekTegel<T extends Pick<Tegel, "datum" | "moment" | "locatie">>(tegels: T[], doel: Pick<Tegel, "datum" | "moment" | "locatie">): T | null {
+  // Na een inschrijving laadt i-Active zijn tegels opnieuw, en kan dezelfde tegel
+  // twee keer in de pagina staan (1 december 2026: 15 momenten "niet meer
+  // gevonden"). Twee gelijke tegels zijn één tegel; twee verschillende niet.
+  const een = (lijst: T[]) => (lijst.length && lijst.every((t) => JSON.stringify(t) === JSON.stringify(lijst[0])) ? lijst[0] : null);
   const exact = tegels.filter((t) => t.datum === doel.datum && t.moment === doel.moment && t.locatie === doel.locatie);
-  if (exact.length === 1) return exact[0];
-  if (exact.length > 1) return null;
+  if (exact.length) return een(exact);
   const soort = soortVan(doel.moment);
   const zelfde = tegels.filter((t) => t.datum === doel.datum && t.locatie === doel.locatie && soortVan(t.moment) === soort);
-  return soort && zelfde.length === 1 ? zelfde[0] : null;
+  return soort ? een(zelfde) : null;
 }
 
 export function soortVan(moment: string): string {

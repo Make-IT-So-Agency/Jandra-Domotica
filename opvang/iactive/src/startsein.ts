@@ -54,14 +54,14 @@ export type Besluit =
 /**
  * Wat een run met de lopende rondes (open, definitief, bezig) doet. Met
  * `inhalen`: de laatste ronde waarvan de opening voorbij is en die definitief
- * is (of bleef hangen), hoe lang ook geleden. Nooit een ronde die nog open
+ * is, bleef hangen, of klaar is (wat mislukte, nog eens), hoe lang ook geleden. Nooit een ronde die nog open
  * staat: wat niet definitief is, wordt niet ingeschreven.
  */
 export function besluit(rondes: Ronde[], nu: number, inhalen = false): Besluit {
   const opent = (r: Ronde) => Date.parse(r.opent);
   if (inhalen) {
     const [r] = rondes
-      .filter((r) => opent(r) <= nu && (r.status === "definitief" || r.status === "bezig"))
+      .filter((r) => opent(r) <= nu && ["definitief", "bezig", "klaar"].includes(r.status))
       .sort((a, b) => opent(b) - opent(a));
     return r
       ? { soort: "inschrijven", ronde: r, laatMs: nu - opent(r) }

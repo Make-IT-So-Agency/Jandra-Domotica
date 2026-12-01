@@ -99,8 +99,10 @@ de hand) doet enkel wat nog niet gebeurd is.
 - Modus `normaal`: zoals de geplande run. Tot 2 uur vóór de opening wacht
   hij en geeft hij door; daarna schrijft hij in, ook tot 24 uur te laat.
 - Modus `inhalen`: de laatste definitieve keuze waarvan de opening voorbij is,
-  nu nog inschrijven, hoe lang ook geleden. Wat al ingeschreven is, slaat hij
-  over; wat volzet is, komt op de reservelijst.
+  nu nog inschrijven, hoe lang ook geleden. Ook voor een ronde die al klaar
+  is: wat toen mislukte, probeert hij opnieuw. Wat al ingeschreven is, slaat
+  hij over; wat volzet is, komt op de reservelijst; wat met `/stop` gestopt
+  werd, blijft gestopt.
 - **Opvang - kalender lezen**: de tegels opnieuw inlezen.
 
 ## Twee regels die niet onderhandelbaar zijn

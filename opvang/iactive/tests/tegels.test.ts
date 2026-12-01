@@ -87,3 +87,15 @@ describe("lange berichten", () => {
     expect(delen.every((d) => d.length <= 20)).toBe(true);
   });
 });
+
+describe("een tegel terugvinden", () => {
+  const t = (datum: string, moment: string, staat = "vrij", locatie = "BKO - Speelhuis") => ({ datum, moment, locatie, titel: "Inschrijven tot: x", staat });
+  it("dezelfde tegel twee keer in de pagina (na een inschrijving): toch gevonden", () => {
+    const tegels = [t("2027-02-15", "Voorschoolse opvang"), t("2027-02-15", "Naschoolse opvang"), t("2027-02-15", "Naschoolse opvang")];
+    expect(zoekTegel(tegels, { datum: "2027-02-15", moment: "Naschoolse opvang", locatie: "BKO - Speelhuis" })).toEqual(tegels[1]);
+  });
+  it("twee verschillende tegels met dezelfde sleutel: niet raden", () => {
+    const tegels = [t("2027-02-15", "Naschoolse opvang"), t("2027-02-15", "Naschoolse opvang", "volzet")];
+    expect(zoekTegel(tegels, { datum: "2027-02-15", moment: "Naschoolse opvang", locatie: "BKO - Speelhuis" })).toBeNull();
+  });
+});

@@ -71,6 +71,11 @@ describe("startsein van Opvang - inschrijven", () => {
     expect(besluit([januari], nu, true).soort).toBe("niets");
   });
 
+  it("inhalen neemt ook een ronde die al klaar is: wat mislukte, nog eens", () => {
+    const februari = ronde({ id: 9, maand: "2027-02", opent: "2026-12-01T17:00:00.000Z", status: "klaar" });
+    expect(besluit([februari], Date.parse("2026-12-01T17:30:00Z"), true)).toMatchObject({ soort: "inschrijven", ronde: { id: 9 } });
+  });
+
   it("een oude ronde die bleef liggen, houdt de volgende niet tegen", () => {
     const december = ronde({ id: 5, maand: "2026-12", opent: "2026-10-06T16:00:00.000Z" });
     expect(besluit([december, ronde()], OPENT - 10 * U)).toMatchObject({ soort: "estafette", ronde: { id: 7 } });
