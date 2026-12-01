@@ -359,3 +359,33 @@ export async function herlaad(pagina: Page, leerlingId: string, maand: string): 
   await naarKalender(pagina);
   await openKalender(pagina, leerlingId, maand);
 }
+
+/**
+ * Wat de kalender nu toont, zonder namen: voor het logboek als een tegel
+ * ontbreekt. Titel (een maand of een week), welke weergaveknop actief is,
+ * welke dagen er in de pagina staan, en per dag van `maand` hoeveel tegels.
+ */
+export async function kalenderToestand(pagina: Page, maand: string): Promise<string> {
+  const t = await pagina.evaluate((maand) => {
+    const titels = Array.from(document.querySelectorAll(".fc-toolbar-title")).map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
+    const actief = Array.from(document.querySelectorAll(".fc-button-active")).map((e) => (e.textContent ?? "").trim() || e.className.match(/fc-(\w+)-button/)?.[1] || "?");
+    const cellen = Array.from(document.querySelectorAll("td[data-date]")).map((d) => d.getAttribute("data-date") ?? "");
+    const perDag = cellen
+      .filter((d) => d.startsWith(maand))
+      .map((d) => `${d.slice(8)}:${document.querySelectorAll(`td[data-date="${d}"] .fc-event`).length}`);
+    const kind = document.querySelector<HTMLSelectElement>("#P44_LEERLING");
+    return {
+      titels,
+      actief,
+      kalenders: document.querySelectorAll(".fc").length,
+      cellen: cellen.length,
+      eerste: cellen[0] ?? "",
+      laatste: cellen.at(-1) ?? "",
+      perDag,
+      kind: kind ? `${kind.selectedIndex}/${kind.options.length}` : "geen",
+      meer: document.querySelectorAll(".fc-daygrid-more-link, .fc-more-link").length,
+      dialogen: document.querySelectorAll(".ui-dialog:not([style*='display: none']), [role=dialog]").length,
+    };
+  }, maand);
+  return `titel ${JSON.stringify(t.titels)}, weergave ${JSON.stringify(t.actief)}, ${t.kalenders} kalender(s), ${t.cellen} dagcellen (${t.eerste} tot ${t.laatste}), kind ${t.kind}, +meer-links ${t.meer}, dialogen ${t.dialogen}, tegels per dag ${t.perDag.join(" ")}`;
+}
