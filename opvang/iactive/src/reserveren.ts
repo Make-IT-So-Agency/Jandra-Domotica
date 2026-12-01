@@ -33,7 +33,7 @@
 
 import type { Page } from "playwright";
 
-import { herlaad, leesTegels, login, naarKalender, openKalender, schrijfIn, soortVan, startBrowser, zoekTegel, type Poging, type Tegel } from "./iactive.ts";
+import { herlaad, kalenderToestand, leesTegels, login, naarKalender, openKalender, schrijfIn, soortVan, startBrowser, zoekTegel, type Poging, type Tegel } from "./iactive.ts";
 import { lopendeRondes, ronde as leesRonde, rondesMetOpvangVanaf, zetStatus, type Ronde } from "./rondes.ts";
 import { besluit } from "./startsein.ts";
 import { rest } from "./supabase.ts";
@@ -231,9 +231,10 @@ async function verwerkSlot(pagina: Page, k: Keuze): Promise<Uitslag | null> {
     // Niet (eenduidig) gevonden: eerst de pagina herladen en opnieuw kijken. Een
     // kalender die na een inschrijving opnieuw laadt, kan tegels dubbel tonen.
     const tegels = (await leesTegels(pagina, k.datum.slice(0, 7))).filter((t) => t.datum === k.datum);
-    console.log(`Tegel niet gevonden (${tegels.length} tegels op die dag, ${tegels.filter((t) => t.moment === k.moment && t.locatie === k.locatie).length} gelijke): kalender herladen.`);
+    console.log(`Tegel ${k.datum} niet gevonden (${tegels.length} tegels op die dag, ${tegels.filter((t) => t.moment === k.moment && t.locatie === k.locatie).length} gelijke). Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
     await herlaad(pagina, k.leerlingId, k.datum.slice(0, 7));
     ({ staat } = await staatNu(pagina, k));
+    if (staat === "weg") console.log(`Na herladen nog altijd niet. Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
   }
   const al = uitkomstVan(staat);
   if (al === "reservelijst") return { uitkomst: "reservelijst", melding: "Stond al op de reservelijst." };
@@ -308,6 +309,7 @@ async function verwerk(pagina: Page, r: Ronde, keuzes: Keuze[]): Promise<Map<num
         if (huidig !== kalender) {
           await openKalender(pagina, k.leerlingId, k.datum.slice(0, 7));
           huidig = kalender;
+          console.log(`Kalender geopend: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
         }
         uitslag = await verwerkSlot(pagina, k);
       } catch (fout) {
@@ -449,8 +451,10 @@ async function main() {
   let r: Ronde;
   if (proef) {
     // De volgende ronde; is er geen, dan de laatste (een ronde die na de opening bleef liggen).
+    // Geen lopende ronde: dan de laatste ronde waarvan de opvang nog komt, ook als ze klaar is.
+    // Wat al ingeschreven is, leest de proef enkel; zo loopt hij dezelfde weg als het echte inschrijven.
     const lopend = await lopendeRondes();
-    const gekozen = lopend.find((x) => Date.parse(x.opent) > nu) ?? lopend.at(-1);
+    const gekozen = lopend.find((x) => Date.parse(x.opent) > nu) ?? lopend.at(-1) ?? (await rondesMetOpvangVanaf(new Date(nu).toISOString().slice(0, 7))).at(-1);
     if (!gekozen) {
       console.log("Geen lopende ronde om op te proeven.");
       return;
