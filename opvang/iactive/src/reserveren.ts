@@ -14,8 +14,10 @@
  *                                          "Inschrijven"; wacht niet op de
  *                                          opening en verandert geen status
  *   node src/reserveren.ts --proef --maand 2026-11
- *                                          proef op enkele tegels die nu al
- *                                          open staan (één vrije, één volzette)
+ *                                          is er een ronde voor die maand: de
+ *                                          hele weg van die ronde, zonder te
+ *                                          klikken; anders een proef op enkele
+ *                                          open tegels (één vrije, één volzette)
  *   node src/reserveren.ts --test 2026-11-16:voor
  *                                          schrijft ÉCHT dat ene slot in, voor
  *                                          het kind dat ingepland wordt, en
@@ -446,10 +448,15 @@ const NA_EEN_FOUT =
 
 async function main() {
   chat = await leesChat();
-  if (test || proefMaand) return losseRun();
   const nu = Date.now();
+  // Een proef met een maand waarvoor er een ronde is: de hele weg van die ronde, zonder te klikken.
+  // Zonder ronde voor die maand: een proef op enkele open tegels (losseRun).
+  const proefRonde = proef && proefMaand ? (await rondesMetOpvangVanaf(proefMaand)).find((x) => x.maand === proefMaand) : undefined;
+  if (test || (proefMaand && !proefRonde)) return losseRun();
   let r: Ronde;
-  if (proef) {
+  if (proefRonde) {
+    r = proefRonde;
+  } else if (proef) {
     // De volgende ronde; is er geen, dan de laatste (een ronde die na de opening bleef liggen).
     // Geen lopende ronde: dan de laatste ronde waarvan de opvang nog komt, ook als ze klaar is.
     // Wat al ingeschreven is, leest de proef enkel; zo loopt hij dezelfde weg als het echte inschrijven.
