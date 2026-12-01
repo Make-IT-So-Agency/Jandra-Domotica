@@ -236,7 +236,14 @@ async function verwerkSlot(pagina: Page, k: Keuze): Promise<Uitslag | null> {
     console.log(`Tegel ${k.datum} niet gevonden (${tegels.length} tegels op die dag, ${tegels.filter((t) => t.moment === k.moment && t.locatie === k.locatie).length} gelijke). Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
     await herlaad(pagina, k.leerlingId, k.datum.slice(0, 7));
     ({ staat } = await staatNu(pagina, k));
-    if (staat === "weg") console.log(`Na herladen nog altijd niet. Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
+    if (staat === "weg") {
+      // 1 december 2026: na herladen bleven alle tegels vanaf 9/2 weg, terwijl een nieuwe aanmelding ze wel zag.
+      console.log(`Na herladen nog altijd niet. Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}. Opnieuw aanmelden.`);
+      await aanmelden(pagina);
+      await openKalender(pagina, k.leerlingId, k.datum.slice(0, 7));
+      ({ staat } = await staatNu(pagina, k));
+      if (staat === "weg") console.log(`Na opnieuw aanmelden nog altijd niet. Kalender: ${await kalenderToestand(pagina, k.datum.slice(0, 7)).catch((f) => kort(f))}`);
+    }
   }
   const al = uitkomstVan(staat);
   if (al === "reservelijst") return { uitkomst: "reservelijst", melding: "Stond al op de reservelijst." };
