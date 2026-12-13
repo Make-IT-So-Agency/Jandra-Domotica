@@ -98,11 +98,7 @@ for tabel in companies loadpoints sessions tariffs meter_readings \
              bouw_posten bouw_offertes bouw_meerwerken bouw_facturen bouw_kredietopnames \
              bouw_dagboek bouw_werffotos bouw_actiepunten bouw_opleverpunten bouw_checklist \
              bouw_documenten bouw_garanties bouw_onderhoud bouw_onderhoudsbeurten \
-             bouw_huizen bouw_beelden \
-             huishouden_kaarten huishouden_rondes huishouden_akkoorden \
-             huishouden_inschattingen huishouden_claims huishouden_tijd \
-             huishouden_verschuivingen huishouden_verdeling huishouden_biedingen \
-             huishouden_uitleningen; do
+             bouw_huizen bouw_beelden; do
   aanwezig="$(psql -h "$SOCKET" -U postgres -d proef -tAc \
     "select to_regclass('public.$tabel') is not null")"
   if [ "$aanwezig" = "t" ]; then
@@ -112,6 +108,21 @@ for tabel in companies loadpoints sessions tariffs meter_readings \
     ontbreekt=1
   fi
 done
+
+# Huishouden is geschrapt; de migratie huishouden_weg ruimt alles op.
+echo "Controleren of Huishouden weg is…"
+over="$(psql -h "$SOCKET" -U postgres -d proef -tAc \
+  "select (select count(*) from information_schema.tables
+           where table_schema = 'public' and table_name like 'huishouden%')
+        + (select count(*) from information_schema.columns
+           where table_schema = 'public' and table_name = 'app_users'
+             and column_name = 'huishouden_persoon')")"
+if [ "$over" = "0" ]; then
+  echo "  weg: huishouden_*, app_users.huishouden_persoon"
+else
+  echo "  NOG AANWEZIG: $over stukken van Huishouden"
+  ontbreekt=1
+fi
 
 # De controles uit scripts/sql/ draaien mee, als die er zijn.
 for controle in "$(dirname "$MIGRATIES")/../scripts/sql"/test-*.sql; do

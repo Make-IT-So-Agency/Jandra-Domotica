@@ -2,8 +2,7 @@
 
 Deze tekst geef je mee aan het gesprek waarin een module als prototype
 ontworpen werd. Dat gesprek schrijft dan een overdracht waarmee de module in
-deze repository gebouwd kan worden. De eerste module waarvoor dit dient is
-**Huishouden**.
+deze repository gebouwd kan worden.
 
 Plak alles onder de lijn in het prototypegesprek, samen met de code of de
 schermen van het prototype.
@@ -37,8 +36,7 @@ Waar je iets niet weet of waar we niets over beslist hebben: zet het onder
   Storage. Aanmelden met Google (NextAuth). Lang werk of werk met een browser
   draait als workflow in GitHub Actions. Tests met Vitest.
 - **Opmaak**: eigen CSS met tokens voor licht en donker, zonder
-  CSS-framework, in de stijl van `docs/STIJLGIDS.md` (uit het prototype van
-  Huishouden): Bricolage Grotesque en Atkinson Hyperlegible, een diep groen
+  CSS-framework, in de stijl van `docs/STIJLGIDS.md`: Bricolage Grotesque en Atkinson Hyperlegible, een diep groen
   accent, drie vlakniveaus in plaats van schaduwen. Wijkt het prototype
   daarvan af, beschrijf dan wat anders is (zie **Look en feel**), zodat het
   niet verloren gaat.
@@ -55,7 +53,7 @@ Waar je iets niet weet of waar we niets over beslist hebben: zet het onder
   een kopje. Op de gsm wordt de balk een tabbalk onderaan. Het menu gaat
   maximaal twee niveaus diep (module → pagina); wat daaronder zit, worden tabs
   bovenaan de pagina.
-- **Adressen**: elke module heeft één eigen basispad, bv. `/huishouden`, en al
+- **Adressen**: elke module heeft één eigen basispad, bv. `/laadpalen`, en al
   haar pagina's daaronder.
 
 ## Wat de overdracht moet bevatten
