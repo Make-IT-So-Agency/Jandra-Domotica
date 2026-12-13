@@ -13,8 +13,6 @@ const nextConfig = {
         { source: `/${deel}`, destination: `/laadpalen/${deel}`, permanent: false },
         { source: `/${deel}/:rest*`, destination: `/laadpalen/${deel}/:rest*`, permanent: false },
       ]),
-      // Huishouden heeft voorlopig één pagina: De balans.
-      { source: "/huishouden", destination: "/huishouden/balans", permanent: false },
     ];
   },
 };
