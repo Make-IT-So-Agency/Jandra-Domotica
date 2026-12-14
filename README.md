@@ -14,6 +14,7 @@ met haar eigen stukje in elk van die lagen en haar eigen tests.
 | --- | --- | --- | --- |
 | **Laadkosten** | Laadsessies uit evcc doorrekenen en per vennootschap rapporteren | Home Assistant, Vercel, Supabase | `custom_components/laadkosten/`, `web/`, `supabase/` |
 | **Opvang** | Buitenschoolse opvang aanduiden in Telegram en automatisch reserveren in i-Active | Vercel, Supabase, GitHub Actions | [`opvang/`](opvang/LEESMIJ.md), `web/lib/opvang/` |
+| **Gezin** | Wie wat draagt in ons gezin: de afspraak per taak en per fase, met geschiedenis. Enkel voor wie bij Gebruikers als gezinslid aangeduid is | Vercel, Supabase | `web/lib/gezin/`, `web/app/gezin/` |
 | **Bouw** | Ons vastgoed, per huis: de plannen van de architect met hun versies, omgezet naar ruimtes per verdieping, de punten voor de elektricien met hun wensenlijst, de keuzes en de planning, het huis in 3D, het geld, de werf, het woningdossier met garanties en onderhoud, een eigen Telegram-bot voor alle huizen, en een persoonlijke link voor de architect en de aannemers | Vercel, Supabase met Storage | [`bouw/`](bouw/LEESMIJ.md), `web/lib/bouw/`, `web/app/vastgoed/` |
 
 ### Afspraken voor een nieuwe module

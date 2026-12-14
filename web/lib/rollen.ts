@@ -41,6 +41,11 @@ export interface Gebruiker {
    * hoofdbeheerder. Zo kan je jezelf nooit buitensluiten via de app.
    */
   vasteBeheerder: boolean;
+  /**
+   * De persoon van het gezin achter deze aanmelding, of leeg. Staat los van
+   * de rol: wie een gezinslid is, ziet Gezin, wat zijn rol bij Laadpalen ook is.
+   */
+  gezinspersoon_id?: string | null;
 }
 
 export interface Beslissing {
@@ -102,6 +107,22 @@ export function magRapportenMaken(gebruiker: Gebruiker): boolean {
  * voortaan ook het huis.
  */
 export function magBouwZien(gebruiker: Gebruiker): boolean {
+  return isHoofdbeheerder(gebruiker);
+}
+
+/**
+ * Gezin zien en gebruiken: de afspraak, en later het geheugen en de chat.
+ *
+ * Enkel wie bij Gebruikers als gezinslid aangeduid is. Een hoofdbeheerder die
+ * geen gezinslid is, ziet Gezin dus niet: het is van het gezin, niet van wie
+ * de app beheert.
+ */
+export function magGezinZien(gebruiker: Gebruiker): boolean {
+  return Boolean(gebruiker.gezinspersoon_id);
+}
+
+/** Aanduiden wie een gezinslid is: enkel de hoofdbeheerder. */
+export function magGezinsledenAanduiden(gebruiker: Gebruiker): boolean {
   return isHoofdbeheerder(gebruiker);
 }
 

@@ -1,7 +1,8 @@
 import { heeftOnderdeel, onderdeelVan } from "./bouw/onderdelen";
 import { VASTGOED, deelVan, huisUitPad, huispad } from "./bouw/paden";
 import type { SoortHuis } from "./bouw/types";
-import { magBouwZien, magGebruikersBeheren, magInstellingenBeheren, type Gebruiker } from "./rollen";
+import { GEZIN } from "./gezin/afspraak";
+import { magBouwZien, magGebruikersBeheren, magGezinZien, magInstellingenBeheren, type Gebruiker } from "./rollen";
 
 /**
  * Het menu van de app, per module. Links staat een smalle balk met een icoon
@@ -25,7 +26,7 @@ export interface Menusectie {
 }
 
 /** De iconen die een module in de balk kan hebben, zie components/module-icoon.tsx. */
-export const ICONEN = ["stekker", "huis", "mensen", "mand", "kalender"] as const;
+export const ICONEN = ["stekker", "huis", "mensen", "mand", "kalender", "hart"] as const;
 export type Icoon = (typeof ICONEN)[number];
 
 /** Wat het menu van een huis weet: het nummer, de korte naam en het soort, niets meer. */
@@ -151,6 +152,17 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       start: huismenus[0] ? huispad(huismenus[0].id) : VASTGOED,
       huizen: huismenus,
       secties: [{ naam: "Alle huizen", paginas: VASTGOEDPAGINAS }],
+    });
+  }
+  if (magGezinZien(gebruiker)) {
+    menu.push({
+      id: "gezin",
+      naam: "Gezin",
+      kort: "Gezin",
+      icoon: "hart",
+      uitleg: "Wie wat draagt in ons gezin: de afspraak per taak en per fase.",
+      start: `${GEZIN}/afspraak`,
+      secties: [{ naam: null, paginas: [{ pad: `${GEZIN}/afspraak`, naam: "Afspraak" }] }],
     });
   }
   if (magGebruikersBeheren(gebruiker)) {

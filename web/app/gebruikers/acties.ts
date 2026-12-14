@@ -10,8 +10,10 @@ import {
   wijzigGebruiker,
   zoekGebruikerOpId,
 } from "@/lib/gebruikers";
+import { koppelGezinslid, lijstPersonen } from "@/lib/gezin/opslag";
 import {
   isGeldigeRol,
+  magGezinsledenAanduiden,
   magGebruikersBeheren,
   magGebruikerVerwijderen,
   magGebruikerWijzigen,
@@ -115,4 +117,34 @@ export async function verwijderGebruikerActie(formulier: FormData): Promise<void
   }
 
   terug("goed", `${doelwit.email} heeft geen toegang meer.`);
+}
+
+/** Duidt aan welke persoon van het gezin achter een aanmelding zit, of maakt dat los. */
+export async function koppelGezinslidActie(formulier: FormData): Promise<void> {
+  const actor = await vereistGebruiker();
+  if (!magGezinsledenAanduiden(actor)) {
+    terug("fout", "Enkel de hoofdbeheerder duidt aan wie een gezinslid is.");
+  }
+
+  const id = String(formulier.get("id") ?? "");
+  const doelwit = id ? await zoekGebruikerOpId(id) : null;
+  if (!doelwit) terug("fout", "Deze gebruiker bestaat niet meer.");
+
+  const persoonId = String(formulier.get("persoon") ?? "").trim() || null;
+  let naam: string | null = null;
+  if (persoonId) {
+    const personen = await lijstPersonen().catch(() => []);
+    const persoon = personen.find((kandidaat) => kandidaat.id === persoonId && kandidaat.soort === "volwassene");
+    if (!persoon) terug("fout", "Kies een volwassene van het gezin.");
+    naam = persoon.naam;
+  }
+  try {
+    await koppelGezinslid(doelwit.id, persoonId);
+  } catch (fout) {
+    terug("fout", fout instanceof Error ? fout.message : "Koppelen mislukt.");
+  }
+
+  // Het menu hangt ervan af: Gezin komt erbij of valt weg.
+  revalidatePath("/", "layout");
+  terug("goed", naam ? `${doelwit.email} is nu ${naam} in Gezin.` : `${doelwit.email} is geen gezinslid meer.`);
 }

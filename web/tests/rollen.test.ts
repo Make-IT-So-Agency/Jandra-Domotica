@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   isGeldigeRol,
   magBouwZien,
+  magGezinZien,
+  magGezinsledenAanduiden,
   magGebruikerBeheren,
   magGebruikerVerwijderen,
   magGebruikerWijzigen,
@@ -268,5 +270,23 @@ describe("het bouwproject", () => {
 
   it("geldt ook voor het vaste beheerdersadres", () => {
     expect(magBouwZien({ ...HOOFD, vasteBeheerder: true })).toBe(true);
+  });
+});
+
+describe("Gezin", () => {
+  it("is voor wie als gezinslid aangeduid is, los van de rol", () => {
+    expect(magGezinZien(gebruiker({ rol: "kijker", vennootschap_id: "a", gezinspersoon_id: "p" }))).toBe(true);
+    expect(magGezinZien(gebruiker({ rol: "hoofdbeheerder", gezinspersoon_id: "p" }))).toBe(true);
+  });
+
+  it("is niet voor een hoofdbeheerder die geen gezinslid is", () => {
+    expect(magGezinZien(gebruiker({ rol: "hoofdbeheerder" }))).toBe(false);
+    expect(magGezinZien(gebruiker({ rol: "hoofdbeheerder", gezinspersoon_id: null }))).toBe(false);
+  });
+
+  it("laat enkel de hoofdbeheerder aanduiden wie een gezinslid is", () => {
+    expect(magGezinsledenAanduiden(gebruiker({ rol: "hoofdbeheerder" }))).toBe(true);
+    expect(magGezinsledenAanduiden(gebruiker({ rol: "vennootschapsbeheerder", vennootschap_id: "a" }))).toBe(false);
+    expect(magGezinsledenAanduiden(gebruiker({ rol: "kijker", vennootschap_id: "a", gezinspersoon_id: "p" }))).toBe(false);
   });
 });
