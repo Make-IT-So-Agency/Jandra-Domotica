@@ -2,7 +2,14 @@ import { heeftOnderdeel, onderdeelVan } from "./bouw/onderdelen";
 import { VASTGOED, deelVan, huisUitPad, huispad } from "./bouw/paden";
 import type { SoortHuis } from "./bouw/types";
 import { GEZIN } from "./gezin/afspraak";
-import { magBouwZien, magGebruikersBeheren, magGezinZien, magInstellingenBeheren, type Gebruiker } from "./rollen";
+import {
+  magAiDienstBeheren,
+  magBouwZien,
+  magGebruikersBeheren,
+  magGezinZien,
+  magInstellingenBeheren,
+  type Gebruiker,
+} from "./rollen";
 
 /**
  * Het menu van de app, per module. Links staat een smalle balk met een icoon
@@ -173,7 +180,15 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       icoon: "mensen",
       uitleg: "Wie de app mag gebruiken, en met welke rol.",
       start: "/gebruikers",
-      secties: [{ naam: null, paginas: [{ pad: "/gebruikers", naam: "Gebruikers" }] }],
+      secties: [
+        {
+          naam: null,
+          paginas: [
+            { pad: "/gebruikers", naam: "Gebruikers" },
+            ...(magAiDienstBeheren(gebruiker) ? [{ pad: "/ai-dienst", naam: "AI-dienst" }] : []),
+          ],
+        },
+      ],
       onderaan: true,
     });
   }

@@ -1,0 +1,232 @@
+import type { Metadata } from "next";
+
+import { GeenToegang } from "@/components/geen-toegang";
+import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
+import { heeftSleutel } from "@/lib/gezin/ai/dienst";
+import { lijstInstellingen, lijstVerbruik } from "@/lib/gezin/ai/opslag";
+import {
+  DIENSTEN,
+  INSPANNINGEN,
+  INSPANNINGNAMEN,
+  WERKNAMEN,
+  WERKUITLEG,
+  dollar,
+  duurTekst,
+  isWerk,
+  keuzeVan,
+  perDag,
+  perModelEnWerk,
+  totaal,
+  zoekModel,
+} from "@/lib/gezin/ai/soorten";
+import { magAiDienstBeheren } from "@/lib/rollen";
+import { vereistGebruiker } from "@/lib/toegang";
+
+import { bewaarAiInstellingenActie, testAiActie } from "./acties";
+
+export const dynamic = "force-dynamic";
+// Een test wacht op het antwoord van de dienst; dat mag even duren.
+export const maxDuration = 60;
+export const metadata: Metadata = { title: "AI-dienst" };
+
+const DAGEN = 30;
+
+function dagenTerug(dag: string, aantal: number): string {
+  const datum = new Date(`${dag}T12:00:00Z`);
+  datum.setUTCDate(datum.getUTCDate() - aantal);
+  return datum.toISOString().slice(0, 10);
+}
+
+function getal(waarde: number): string {
+  return waarde.toLocaleString("nl-BE");
+}
+
+export default async function AiDienstpagina({
+  searchParams,
+}: {
+  searchParams: Promise<{ melding?: string; soort?: string }>;
+}) {
+  const ik = await vereistGebruiker();
+  if (!magAiDienstBeheren(ik)) return <GeenToegang wat="De AI-dienst" />;
+
+  const { melding, soort } = await searchParams;
+  const [instellingen, verbruik] = await Promise.all([lijstInstellingen(), lijstVerbruik(dagenTerug(vandaag(), DAGEN - 1))]);
+  const som = totaal(verbruik);
+  const regels = perModelEnWerk(verbruik);
+  const dagen = perDag(verbruik);
+
+  return (
+    <>
+      <h1>AI-dienst</h1>
+      <p className="inleiding">Welk model het denkwerk van Gezin doet, of het werkt, en wat het kost.</p>
+
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+
+      <div className="tegels">
+        {DIENSTEN.map((dienst) => {
+          const aanwezig = heeftSleutel(dienst.id);
+          return (
+            <div key={dienst.id} className="tegel">
+              <div className="label">Sleutel {dienst.naam}</div>
+              <div className="waarde">{aanwezig ? "Ingesteld" : "Ontbreekt"}</div>
+              <div className="bij">{aanwezig ? "een geheim bij Vercel" : `geheim ${dienst.sleutelnaam}`}</div>
+            </div>
+          );
+        })}
+        <div className="tegel">
+          <div className="label">Kost</div>
+          <div className="waarde">{dollar(som.kost)}</div>
+          <div className="bij">laatste {DAGEN} dagen</div>
+        </div>
+        <div className="tegel">
+          <div className="label">Oproepen</div>
+          <div className="waarde">{getal(som.oproepen)}</div>
+          <div className="bij">waarvan mislukt: {getal(som.mislukt)}</div>
+        </div>
+      </div>
+
+      {DIENSTEN.filter((dienst) => !heeftSleutel(dienst.id)).map((dienst) => (
+        <div key={dienst.id} className="melding fout">
+          Zonder sleutel doet Gezin geen denkwerk. Maak een sleutel bij {dienst.naam}, zet hem als geheim <code>{dienst.sleutelnaam}</code>{" "}
+          bij de GitHub Actions-secrets, en rol opnieuw uit. De sleutel komt nooit in de code, de databank of op dit scherm.
+        </div>
+      ))}
+
+      <form action={bewaarAiInstellingenActie} className="kaart">
+        <h2 style={{ marginTop: 0 }}>Per soort werk</h2>
+        <div className="tabel-omhulsel">
+          <table>
+            <thead>
+              <tr>
+                <th>Werk</th>
+                <th>Model</th>
+                <th>Inspanning</th>
+                <th>Test</th>
+              </tr>
+            </thead>
+            <tbody>
+              {instellingen.map((instelling) => (
+                <tr key={instelling.werk}>
+                  <td data-label="Werk">
+                    <strong>{WERKNAMEN[instelling.werk]}</strong>
+                    <div className="hulp">{WERKUITLEG[instelling.werk]}</div>
+                  </td>
+                  <td data-label="Model">
+                    <select name={`model-${instelling.werk}`} defaultValue={keuzeVan(instelling)} aria-label={`Model voor ${WERKNAMEN[instelling.werk].toLowerCase()}`}>
+                      {DIENSTEN.map((dienst) => (
+                        <optgroup key={dienst.id} label={dienst.naam}>
+                          {dienst.modellen.map((model) => (
+                            <option key={model.id} value={keuzeVan({ dienst: dienst.id, model: model.id })}>
+                              {model.naam} · $ {getal(model.prijsIn)} / $ {getal(model.prijsUit)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </td>
+                  <td data-label="Inspanning">
+                    <select
+                      name={`inspanning-${instelling.werk}`}
+                      defaultValue={instelling.inspanning}
+                      aria-label={`Inspanning voor ${WERKNAMEN[instelling.werk].toLowerCase()}`}
+                    >
+                      {INSPANNINGEN.map((inspanning) => (
+                        <option key={inspanning} value={inspanning}>
+                          {INSPANNINGNAMEN[inspanning]}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td data-label="Test">
+                    <button
+                      type="submit"
+                      className="stil"
+                      // De soort werk reist mee met de actie zelf: de naam van een knop met een eigen actie is van React.
+                      formAction={testAiActie.bind(null, instelling.werk)}
+                      disabled={!heeftSleutel(instelling.dienst)}
+                    >
+                      Test
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="hulp" style={{ margin: "0.75rem 0" }}>
+          De prijs is in dollar per miljoen tokens: wat erin gaat / wat eruit komt. Een test stelt één korte vraag met de bewaarde keuze en telt mee in het
+          verbruik. Voor Opus en Sonnet staat de uitwijk van Anthropic aan: weigert het model een vraag, dan antwoordt een ander model van Anthropic.
+        </p>
+        <div className="knoppenrij">
+          <button type="submit">Bewaren</button>
+        </div>
+      </form>
+
+      <h2>Verbruik per model en werk</h2>
+      {regels.length === 0 ? (
+        <div className="kaart">
+          <p className="leeg">Nog geen oproepen in de laatste {DAGEN} dagen.</p>
+        </div>
+      ) : (
+        <div className="tabel-omhulsel">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Werk</th>
+                <th>Oproepen</th>
+                <th>Mislukt</th>
+                <th>Tokens in / uit</th>
+                <th>Gemiddelde duur</th>
+                <th>Kost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {regels.map((regel) => (
+                <tr key={`${regel.dienst}|${regel.model}|${regel.werk}`}>
+                  <td data-label="Model">{zoekModel(regel.dienst, regel.model)?.naam ?? regel.model}</td>
+                  <td data-label="Werk">{isWerk(regel.werk) ? WERKNAMEN[regel.werk] : regel.werk}</td>
+                  <td data-label="Oproepen">{getal(regel.oproepen)}</td>
+                  <td data-label="Mislukt">{getal(regel.mislukt)}</td>
+                  <td data-label="Tokens in / uit">
+                    {getal(regel.tokensIn)} / {getal(regel.tokensUit)}
+                  </td>
+                  <td data-label="Gemiddelde duur">{duurTekst(regel.duur)}</td>
+                  <td data-label="Kost">{dollar(regel.kost)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {dagen.length > 0 ? (
+        <>
+          <h2>Verbruik per dag</h2>
+          <div className="tabel-omhulsel">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dag</th>
+                  <th>Oproepen</th>
+                  <th>Mislukt</th>
+                  <th>Kost</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dagen.map((dag) => (
+                  <tr key={dag.dag}>
+                    <td data-label="Dag">{dagTekst(dag.dag)}</td>
+                    <td data-label="Oproepen">{getal(dag.oproepen)}</td>
+                    <td data-label="Mislukt">{getal(dag.mislukt)}</td>
+                    <td data-label="Kost">{dollar(dag.kost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}

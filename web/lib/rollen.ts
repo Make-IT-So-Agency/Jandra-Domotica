@@ -126,6 +126,14 @@ export function magGezinsledenAanduiden(gebruiker: Gebruiker): boolean {
   return isHoofdbeheerder(gebruiker);
 }
 
+/**
+ * De AI-dienst instellen en het verbruik zien: enkel de hoofdbeheerder. Het
+ * gaat over geld en over welke dienst de gegevens van het gezin te lezen krijgt.
+ */
+export function magAiDienstBeheren(gebruiker: Gebruiker): boolean {
+  return isHoofdbeheerder(gebruiker);
+}
+
 export function magGebruikersBeheren(gebruiker: Gebruiker): boolean {
   return gebruiker.rol === "hoofdbeheerder" || gebruiker.rol === "vennootschapsbeheerder";
 }

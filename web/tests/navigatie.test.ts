@@ -61,7 +61,7 @@ describe("het menu per rol", () => {
     expect(alsTekst(HOOFD)).toEqual([
       "Laadpalen: Overzicht, Rapporten, Laadpunten, Vennootschappen, Tarieven, Instellingen",
       `Vastgoed: ${paginas}, ${paginas}, Huizen, Telegram`,
-      "Beheer: Gebruikers",
+      "Beheer: Gebruikers, AI-dienst",
     ]);
   });
 

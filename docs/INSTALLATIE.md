@@ -121,6 +121,7 @@ Knop *Add environment secret*, één per rij.
 | `CRON_SECRET` | **3e regel** uit stap 3 | je notities | 64 tekens |
 | `TOEGELATEN_EMAILS` | je eigen e-mailadres | — | `jan@makeitso.be` |
 | `RESEND_API_KEY` | je API-sleutel van Resend | resend.com → API Keys → Create | `re_a1b2c3...` |
+| `ANTHROPIC_API_KEY` | je API-sleutel van Anthropic, voor het denkwerk van Gezin (mag later) | platform.claude.com → API keys → Create key | `sk-ant-...` |
 
 ### Environment variables
 

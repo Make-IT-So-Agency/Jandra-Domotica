@@ -99,7 +99,8 @@ for tabel in companies loadpoints sessions tariffs meter_readings \
              bouw_dagboek bouw_werffotos bouw_actiepunten bouw_opleverpunten bouw_checklist \
              bouw_documenten bouw_garanties bouw_onderhoud bouw_onderhoudsbeurten \
              bouw_huizen bouw_beelden \
-             gezin_personen gezin_taken gezin_dragers; do
+             gezin_personen gezin_taken gezin_dragers \
+             gezin_ai_instellingen gezin_ai_verbruik; do
   aanwezig="$(psql -h "$SOCKET" -U postgres -d proef -tAc \
     "select to_regclass('public.$tabel') is not null")"
   if [ "$aanwezig" = "t" ]; then

@@ -105,6 +105,12 @@
       "toelichting": "API-sleutel van Resend, waarmee het kwartaalrapport naar de vennootschap vertrekt. Bewust enkel in production: zo kan een voorbeelduitrol nooit echte post versturen. Ontbreekt hij, dan maakt de taak de rapporten gewoon en verstuurt ze niet."
     },
     {
+      "naam": "ANTHROPIC_API_KEY",
+      "herkomst": "geheim",
+      "omgevingen": ["production"],
+      "toelichting": "API-sleutel van Anthropic, waarmee Gezin Claude het denkwerk laat doen. Bewust enkel in production: zo kost een voorbeelduitrol nooit geld. Ontbreekt hij, dan staat het denkwerk uit en zegt de pagina AI-dienst dat."
+    },
+    {
       "naam": "MAIL_AFZENDER",
       "herkomst": "waarde",
       "waarde": "Laadkosten <laadkosten@makeitso.be>",
