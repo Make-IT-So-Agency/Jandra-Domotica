@@ -78,6 +78,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TOEGELATEN_TELEGRAM_IDS: ${{ secrets.TOEGELATEN_TELEGRAM_IDS }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ "${{ inputs.alleen_tonen }}" = "true" ]; then
             node scripts/zet-vercel-omgeving.mjs --droogloop
