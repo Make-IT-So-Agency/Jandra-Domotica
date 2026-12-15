@@ -4,6 +4,23 @@ import { normaliseerEmail, type Gebruiker, type Rol } from "./rollen";
 import { db } from "./supabase";
 
 /**
+ * De persoon van het gezin achter een gebruiker. Mag nooit het aanmelden of
+ * het menu onderuit halen: lukt het opzoeken niet, dan is het antwoord "geen".
+ */
+async function gezinspersoonVan(gebruikerId: string): Promise<string | null> {
+  try {
+    const { data, error } = await db()
+      .from("gezin_personen")
+      .select("id")
+      .eq("gebruiker_id", gebruikerId)
+      .maybeSingle();
+    return error || !data ? null : String(data.id);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Adressen uit TOEGELATEN_EMAILS zijn altijd hoofdbeheerder, wat er ook in de
  * databank staat. Dat is de noodingang: je kan jezelf via de app nooit
  * buitensluiten, en bij een lege databank geraakt de eerste persoon binnen.
@@ -57,7 +74,7 @@ export async function zoekGebruiker(email: string): Promise<Gebruiker | null> {
   if (data) {
     const rij = data as GebruikerRij;
     if (!vast && !rij.is_active) return null;
-    return naarGebruiker(rij, vast);
+    return { ...naarGebruiker(rij, vast), gezinspersoon_id: await gezinspersoonVan(rij.id) };
   }
 
   if (!vast) return null;

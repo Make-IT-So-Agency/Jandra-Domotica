@@ -927,6 +927,130 @@ button.gevaar:not(:disabled):hover {
   color: var(--sandra);
 }
 
+/* --- Gezin: de afspraak --------------------------------------------------
+   Een vakje toont wie de fase draagt: de kleur van de persoon, het accent
+   voor wat we samen dragen, en gedempt voor wat niet van toepassing is. */
+.label-vlag.samen {
+  background: var(--accent-zacht);
+  color: var(--accent);
+}
+
+.label-vlag.nvt {
+  background: none;
+  color: var(--zacht);
+  font-weight: 400;
+  padding-left: 0;
+}
+
+.drager-tegel {
+  border-top: 4px solid var(--lijn);
+}
+
+.drager-tegel.jan {
+  border-top-color: var(--jan);
+}
+
+.drager-tegel.sandra {
+  border-top-color: var(--sandra);
+}
+
+.drager-tegel.samen {
+  border-top-color: var(--accent);
+}
+
+/* Drie tegels naast elkaar, ook op de gsm: daar gaat de vergelijking om. */
+.tegels.telling {
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+  gap: 10px;
+}
+
+/* Elk domein is een eigen tabel; vaste kolommen houden ze onder elkaar gelijk. */
+.afspraak table {
+  table-layout: fixed;
+  min-width: 760px;
+}
+
+.afspraak th:first-child {
+  width: 30%;
+}
+
+/* Met vaste kolommen moet tekst kunnen afbreken, anders loopt ze over de buur. */
+.afspraak th,
+.afspraak td {
+  white-space: normal;
+}
+
+.afspraak td.taaknaam {
+  font-weight: 700;
+}
+
+/* De vijf fasen van een taak naast elkaar; op een smal scherm onder elkaar. */
+.fasenrij {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.veld-smal {
+  max-width: 220px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1100px) {
+  .fasenrij {
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  }
+}
+
+.afspraak td .hulp {
+  font-size: 12px;
+}
+
+.fasen-uitleg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--zacht);
+}
+
+.fasen-uitleg > div {
+  display: flex;
+  gap: 6px;
+}
+
+.fasen-uitleg dt {
+  font-weight: 700;
+}
+
+.fasen-uitleg dd {
+  margin: 0;
+}
+
+.gestopt {
+  margin: 0;
+  padding-left: 20px;
+}
+
+@media (max-width: 680px) {
+  .afspraak table {
+    min-width: 0;
+  }
+
+  .tabel-omhulsel.afspraak td.taaknaam {
+    font-size: 16px;
+    padding: 0 0 6px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .veld-smal {
+    max-width: none;
+  }
+}
+
 /* Statusicoon: dezelfde kleuren als de labelvlag, maar het zegt hetzelfde in
    één teken. De woorden blijven bestaan in title en aria-label, zodat de
    betekenis niet aan de vorm hangt. */

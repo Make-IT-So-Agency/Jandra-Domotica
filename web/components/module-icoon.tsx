@@ -31,6 +31,9 @@ const TEKENINGEN: Record<Icoon, React.ReactNode> = {
       <path d="M9.5 14v3M14.5 14v3" />
     </>
   ),
+  hart: (
+    <path d="M12 20.5 4.6 13a4.7 4.7 0 0 1 6.6-6.7l.8.8.8-.8A4.7 4.7 0 0 1 19.4 13z" />
+  ),
   kalender: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

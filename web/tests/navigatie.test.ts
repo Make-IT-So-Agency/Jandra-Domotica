@@ -269,8 +269,35 @@ describe("geen pagina raakt zoek", () => {
     expect(huis.filter((pad) => !paden.includes(pad))).toEqual([]);
   });
 
+  it("zet elke pagina van Gezin in het menu van een gezinslid", () => {
+    const paden = allePaden(menuVoor({ ...KIJKER, gezinspersoon_id: "p" }, []));
+    const gezin = paginamappen(path.join(app, "gezin"), "/gezin", 1);
+    expect(gezin).toContain("/gezin/afspraak");
+    expect(gezin.filter((pad) => !paden.includes(pad))).toEqual([]);
+  });
+
   it("verwijst enkel naar pagina's die bestaan", () => {
     const naarMap = (pad: string) => pad.replace(/^\/vastgoed\/\d+/, "/vastgoed/[huis]");
-    expect(allePaden(menuVoor(HOOFD, HUIZEN)).filter((pad) => !heeftPagina(naarMap(pad)))).toEqual([]);
+    expect(allePaden(menuVoor({ ...HOOFD, gezinspersoon_id: "p" }, HUIZEN)).filter((pad) => !heeftPagina(naarMap(pad)))).toEqual([]);
+  });
+});
+
+describe("Gezin in het menu", () => {
+  const gezin = (gebruiker: Gebruiker) => menuVoor(gebruiker, HUIZEN).find((module) => module.id === "gezin");
+
+  it("staat er enkel voor wie een gezinslid is, wat de rol ook is", () => {
+    expect(gezin(HOOFD)).toBeUndefined();
+    expect(gezin(KIJKER)).toBeUndefined();
+    expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin/afspraak");
+    expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin/afspraak");
+  });
+
+  it("staat tussen de modules, vóór Beheer", () => {
+    expect(menuVoor({ ...HOOFD, gezinspersoon_id: "p1" }, HUIZEN).map((module) => module.naam)).toEqual(["Laadpalen", "Vastgoed", "Gezin", "Beheer"]);
+  });
+
+  it("licht op voor een taak onder de afspraak", () => {
+    const menu = menuVoor({ ...KIJKER, gezinspersoon_id: "p2" }, []);
+    expect(actieveModule("/gezin/afspraak/abc", menu)?.id).toBe("gezin");
   });
 });

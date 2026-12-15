@@ -5,14 +5,16 @@ import {
   ROLUITLEG,
   isHoofdbeheerder,
   magGebruikerBeheren,
+  magGezinsledenAanduiden,
   toewijsbareRollen,
   zichtbareVennootschappen,
 } from "@/lib/rollen";
+import { lijstPersonen } from "@/lib/gezin/opslag";
 import { db } from "@/lib/supabase";
 import { vereistGebruiker } from "@/lib/toegang";
 import type { Vennootschap } from "@/lib/types";
 
-import { nodigGebruikerUit, verwijderGebruikerActie, wijzigGebruikerActie } from "./acties";
+import { koppelGezinslidActie, nodigGebruikerUit, verwijderGebruikerActie, wijzigGebruikerActie } from "./acties";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,12 @@ export default async function Gebruikerspagina({
 
   const rollen = toewijsbareRollen(ik);
 
+  // Wie een gezinslid is, duidt enkel de hoofdbeheerder aan. Lukt het lezen
+  // niet, dan valt enkel die kolom weg en niet de hele pagina.
+  const gezin = magGezinsledenAanduiden(ik)
+    ? (await lijstPersonen().catch(() => [])).filter((persoon) => persoon.soort === "volwassene")
+    : [];
+
   return (
     <>
       <h1>Gebruikers</h1>
@@ -76,6 +84,7 @@ export default async function Gebruikerspagina({
                 <th>Rol</th>
                 <th>Vennootschap</th>
                 <th>Laatst aangemeld</th>
+                {gezin.length > 0 ? <th>Gezinslid</th> : null}
                 <th>Wijzigen</th>
               </tr>
             </thead>
@@ -111,6 +120,30 @@ export default async function Gebruikerspagina({
                         ? datumTijd(gebruiker.laatste_aanmelding)
                         : "nog nooit"}
                     </td>
+                    {gezin.length > 0 ? (
+                      <td data-label="Gezinslid">
+                        <form action={koppelGezinslidActie}>
+                          <input type="hidden" name="id" value={gebruiker.id} />
+                          <div className="knoppenrij onder-elkaar">
+                            <select
+                              name="persoon"
+                              defaultValue={gezin.find((persoon) => persoon.gebruiker_id === gebruiker.id)?.id ?? ""}
+                              aria-label={`Gezinslid achter ${gebruiker.email}`}
+                            >
+                              <option value="">— geen gezinslid —</option>
+                              {gezin.map((persoon) => (
+                                <option key={persoon.id} value={persoon.id}>
+                                  {persoon.naam}
+                                </option>
+                              ))}
+                            </select>
+                            <button type="submit" className="stil">
+                              Bewaren
+                            </button>
+                          </div>
+                        </form>
+                      </td>
+                    ) : null}
                     <td data-label="Wijzigen">
                       {!beheerbaar.toegestaan ? (
                         <span className="hulp">{beheerbaar.reden}</span>

@@ -28,8 +28,8 @@ Waar je iets niet weet of waar we niets over beslist hebben: zet het onder
 
 - **Wat het is**: een webapp voor ons gezin, met per functie een module.
   Nu: **Laadpalen** (laadkosten per vennootschap), **Vastgoed** (onze huizen,
-  van plan tot woningdossier) en **Opvang** (enkel een Telegram-bot, nog
-  zonder schermen).
+  van plan tot woningdossier), **Gezin** (wie wat draagt, per taak en per
+  fase) en **Opvang** (enkel een Telegram-bot, nog zonder schermen).
 - **Stack**: Next.js 15 met de App Router en serveracties, React 19,
   TypeScript, op Vercel. Gegevens in Supabase (Postgres), enkel server-side
   met de service-sleutel; bestanden in een privé-bucket per module in Supabase
@@ -46,6 +46,8 @@ Waar je iets niet weet of waar we niets over beslist hebben: zet het onder
 - **Rollen** die er nu zijn: *hoofdbeheerder* (ziet alles), *beheerder van een
   vennootschap* en *kijker* (allebei enkel de eigen vennootschap van
   Laadpalen). Een nieuwe module is standaard enkel voor de hoofdbeheerder.
+  Los daarvan staat de aanduiding *gezinslid* bij Gebruikers: wie die heeft,
+  ziet Gezin, wat zijn rol ook is.
 - **Telegram**: meldingen en vragen aan het gezin lopen via Telegram, met één
   eigen bot per module.
 - **Navigatie**: links staat een smalle balk met een icoon per module; ernaast

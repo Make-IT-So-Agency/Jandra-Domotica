@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { zoekGebruiker } from "./gebruikers";
-import { magBouwZien, magInstellingenBeheren, magRapportenMaken, type Gebruiker } from "./rollen";
+import type { Persoon } from "./gezin/afspraak";
+import { persoonVanGebruiker } from "./gezin/opslag";
+import { magBouwZien, magGezinZien, magInstellingenBeheren, magRapportenMaken, type Gebruiker } from "./rollen";
 
 /**
  * De aangemelde gebruiker met zijn actuele rol.
@@ -64,4 +66,27 @@ export async function vereistBouwrechten(): Promise<Gebruiker> {
 export async function bouwgebruiker(): Promise<Gebruiker | null> {
   const gebruiker = await huidigeGebruiker();
   return gebruiker && magBouwZien(gebruiker) ? gebruiker : null;
+}
+
+export interface Gezinslid {
+  gebruiker: Gebruiker;
+  persoon: Persoon;
+}
+
+/**
+ * Voor pagina's van Gezin: de aangemelde gebruiker met zijn persoon, of null
+ * als hij geen gezinslid is. De pagina toont dan zelf "geen toegang".
+ */
+export async function gezinslid(): Promise<Gezinslid | null> {
+  const gebruiker = await vereistGebruiker();
+  if (!magGezinZien(gebruiker)) return null;
+  const persoon = await persoonVanGebruiker(gebruiker.id);
+  return persoon ? { gebruiker, persoon } : null;
+}
+
+/** Voor formulieracties van Gezin: weigert wie geen gezinslid is. */
+export async function vereistGezinslid(): Promise<Gezinslid> {
+  const lid = await gezinslid();
+  if (!lid) throw new Error("Gezin is voorbehouden aan de gezinsleden.");
+  return lid;
 }
