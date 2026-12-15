@@ -122,6 +122,7 @@ Knop *Add environment secret*, één per rij.
 | `TOEGELATEN_EMAILS` | je eigen e-mailadres | — | `jan@makeitso.be` |
 | `RESEND_API_KEY` | je API-sleutel van Resend | resend.com → API Keys → Create | `re_a1b2c3...` |
 | `ANTHROPIC_API_KEY` | je API-sleutel van Anthropic, voor het denkwerk van Gezin (mag later) | platform.claude.com → API keys → Create key | `sk-ant-...` |
+| `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY` | het sleutelpaar waarmee Gezin meldingen naar gsm's stuurt (mag later) | op je eigen computer: `npx web-push generate-vapid-keys`; zet elk van de twee waarden in zijn eigen secret | twee regels letters en cijfers |
 
 ### Environment variables
 

@@ -111,6 +111,18 @@
       "toelichting": "API-sleutel van Anthropic, waarmee Gezin Claude het denkwerk laat doen. Bewust enkel in production: zo kost een voorbeelduitrol nooit geld. Ontbreekt hij, dan staat het denkwerk uit en zegt de pagina AI-dienst dat."
     },
     {
+      "naam": "VAPID_PUBLIC_KEY",
+      "herkomst": "geheim",
+      "omgevingen": ["production"],
+      "toelichting": "Het publieke deel van het sleutelpaar waarmee de app meldingen naar gsm's stuurt. Maak het paar één keer met: npx web-push generate-vapid-keys. Ontbreekt het, dan staan meldingen uit en zegt de pagina Meldingen dat."
+    },
+    {
+      "naam": "VAPID_PRIVATE_KEY",
+      "herkomst": "geheim",
+      "omgevingen": ["production"],
+      "toelichting": "Het geheime deel van datzelfde paar. Wie het heeft, kan meldingen sturen naar elk toestel dat ze aanzette. Vervang je het paar, dan moet elk toestel meldingen opnieuw aanzetten."
+    },
+    {
       "naam": "MAIL_AFZENDER",
       "herkomst": "waarde",
       "waarde": "Laadkosten <laadkosten@makeitso.be>",

@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { signOut } from "@/auth";
+import { Werker } from "@/components/werker";
 import { Zijmenu } from "@/components/zijmenu";
 import { lijstHuizen } from "@/lib/bouw/huizen";
 import { menuVoor } from "@/lib/navigatie";
@@ -31,6 +32,9 @@ const tekstletter = Atkinson_Hyperlegible({
 export const metadata: Metadata = {
   title: { default: "Jandra", template: "%s · Jandra" },
   description: "Automatisering voor ons gezin: laadkosten, opvang en ons vastgoed",
+  // Op het beginscherm van een iPhone of iPad opent de app zonder de balken van Safari.
+  appleWebApp: { capable: true, title: "Jandra", statusBarStyle: "default" },
+  icons: { icon: "/pictogram/192", apple: "/pictogram/180" },
 };
 
 export const viewport: Viewport = {
@@ -73,6 +77,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </form>
             }
           >
+            <Werker />
             {children}
           </Zijmenu>
         ) : (

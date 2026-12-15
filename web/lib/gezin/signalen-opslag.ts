@@ -207,3 +207,68 @@ export async function hefPauzeOp(id: string): Promise<void> {
       : await db().from("gezin_pauzes").update({ tot: plus(dag, -1) }).eq("id", id);
   if (error) throw new Error(`De pauze opheffen mislukt: ${error.message}`);
 }
+
+export interface Overlegpunt {
+  signaal: Signaal;
+  kaart: Kaart;
+  /** Bij wie het stond. */
+  voor: string;
+}
+
+/**
+ * Wat op het weekoverleg hoort: signalen van eender wie die een week bleven
+ * liggen zonder reactie, en wat iemand "kan deze week niet" noemde. Enkel met
+ * kaarten die de kijker mag zien: wat van de ander "enkel voor mij" is, komt
+ * hier niet.
+ */
+export async function lijstVoorOverleg(kijker: string): Promise<{ bleefLiggen: Overlegpunt[]; kanNiet: Overlegpunt[] }> {
+  const dag = vandaag();
+  const { data, error } = await db()
+    .from("gezin_signalen")
+    .select(VELDEN)
+    .not("kaart_id", "is", null)
+    .or(`and(reactie.is.null,tonen_vanaf.lte.${plus(dag, -7)}),reactie.eq.kan_niet`)
+    .order("tonen_vanaf")
+    .limit(200);
+  if (error) throw new Error(`Het weekoverleg lezen mislukt: ${error.message}`);
+  const signalen = ((data ?? []) as Signaal[]).filter((signaal) => !isVerlopen(signaal, dag));
+  const kaarten = new Map((await kaartenMetNummers(kijker, signalen.map((signaal) => signaal.kaart_id!))).map((kaart) => [kaart.id, kaart]));
+  const uit = { bleefLiggen: [] as Overlegpunt[], kanNiet: [] as Overlegpunt[] };
+  const gezien = new Set<string>();
+  for (const signaal of signalen) {
+    const kaart = kaarten.get(signaal.kaart_id!);
+    if (!kaart || kaart.opgevolgd_door || (kaart.geldig_tot && kaart.geldig_tot < dag)) continue;
+    // Wat bij allebei staat, komt één keer op de lijst.
+    const eens = `${signaal.kaart_id}|${signaal.soort}|${signaal.dag}|${signaal.reactie ?? ""}`;
+    if (gezien.has(eens)) continue;
+    gezien.add(eens);
+    (signaal.reactie === "kan_niet" ? uit.kanNiet : uit.bleefLiggen).push({ signaal, kaart, voor: signaal.voor_persoon_id });
+  }
+  return uit;
+}
+
+/** Wat elk afvinkte sinds een dag: per persoon de titels. Enkel kaarten die de kijker mag zien. */
+export async function gedragenSinds(kijker: string, sinds: string): Promise<Map<string, string[]>> {
+  const { data, error } = await db()
+    .from("gezin_reacties")
+    .select("persoon_id, created_at, signaal:gezin_signalen!inner(kaart_id)")
+    .eq("reactie", "gedaan")
+    .gte("created_at", `${sinds}T00:00:00Z`)
+    .order("created_at")
+    .limit(500);
+  if (error) throw new Error(`Lezen wat gedragen werd mislukt: ${error.message}`);
+  const rijen = ((data ?? []) as unknown as { persoon_id: string; signaal: { kaart_id: string | null } | { kaart_id: string | null }[] }[]).map((rij) => ({
+    persoon: rij.persoon_id,
+    kaart: (Array.isArray(rij.signaal) ? rij.signaal[0] : rij.signaal)?.kaart_id ?? null,
+  }));
+  const kaarten = new Map((await kaartenMetNummers(kijker, rijen.flatMap((rij) => (rij.kaart ? [rij.kaart] : [])))).map((kaart) => [kaart.id, kaart.titel]));
+  const uit = new Map<string, string[]>();
+  for (const rij of rijen) {
+    const titel = rij.kaart ? kaarten.get(rij.kaart) : undefined;
+    if (!titel) continue;
+    const lijst = uit.get(rij.persoon) ?? [];
+    if (!lijst.includes(titel)) lijst.push(titel);
+    uit.set(rij.persoon, lijst);
+  }
+  return uit;
+}

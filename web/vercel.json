@@ -24,6 +24,10 @@
     {
       "path": "/api/cron/gezin",
       "schedule": "40 3 * * *"
+    },
+    {
+      "path": "/api/cron/gezin-meldingen",
+      "schedule": "7 * * * *"
     }
   ]
 }

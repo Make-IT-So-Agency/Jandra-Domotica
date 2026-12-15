@@ -32,7 +32,7 @@ async function verklein(bestand: File): Promise<Blob> {
  * Zolang een foto onderweg is, laat het veld het formulier niet vertrekken:
  * anders zou de kaart er staan zonder haar foto.
  */
-export function Fotoveld() {
+export function Fotoveld({ aanbod }: { aanbod?: File[] } = {}) {
   const [klaar, setKlaar] = useState<Klaar[]>([]);
   const [stand, setStand] = useState<string | null>(null);
   const [fouten, setFouten] = useState<string[]>([]);
@@ -88,6 +88,15 @@ export function Fotoveld() {
       setFouten(mislukt);
     }
   }
+
+  // Foto's die van buiten aangereikt worden (gedeeld vanuit een andere app): één keer opladen.
+  const aangeboden = useRef<File[] | null>(null);
+  useEffect(() => {
+    if (!aanbod || aanbod.length === 0 || aangeboden.current === aanbod) return;
+    aangeboden.current = aanbod;
+    void laadOp(aanbod);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enkel als het aanbod zelf wijzigt
+  }, [aanbod]);
 
   function haalWeg(foto: Klaar) {
     setKlaar((lijst) => lijst.filter((andere) => andere.id !== foto.id));
