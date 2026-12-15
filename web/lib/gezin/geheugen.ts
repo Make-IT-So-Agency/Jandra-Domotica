@@ -1,0 +1,297 @@
+/**
+ * Het geheugen van Gezin, het deel zonder databank: wat een kaart, een bron en
+ * een ding zijn, hoe een formulier een kaart wordt, en de regels over wie wat
+ * mag. Zie tests/gezin-geheugen.test.ts.
+ *
+ * De regel "enkel voor mij" wordt in de databank afgedwongen (de functies
+ * gezin_kaarten_voor en gezin_dingen_voor krijgen de kijker mee); hier staat
+ * enkel wat de schermen nodig hebben om de juiste knoppen te tonen.
+ */
+
+import { GEZIN, isDag, type Persoon, type Taak } from "./afspraak";
+
+export const GEHEUGEN = `${GEZIN}/geheugen`;
+
+export const KAARTSOORTEN = ["gebeurtenis", "te_doen", "weetje", "voorkeur", "ritme"] as const;
+export type Kaartsoort = (typeof KAARTSOORTEN)[number];
+
+export const KAARTSOORTNAMEN: Record<Kaartsoort, string> = {
+  gebeurtenis: "Gebeurtenis",
+  te_doen: "Te doen",
+  weetje: "Weetje",
+  voorkeur: "Voorkeur",
+  ritme: "Ritme",
+};
+
+/** Voor de filter bovenaan: het meervoud. */
+export const KAARTSOORTFILTERS: Record<Kaartsoort, string> = {
+  gebeurtenis: "Gebeurtenissen",
+  te_doen: "Te doen",
+  weetje: "Weetjes",
+  voorkeur: "Voorkeuren",
+  ritme: "Ritmes",
+};
+
+export const HERHALINGEN = ["dagelijks", "wekelijks", "tweewekelijks", "maandelijks", "jaarlijks"] as const;
+export type Herhaling = (typeof HERHALINGEN)[number];
+
+export const HERHALINGNAMEN: Record<Herhaling, string> = {
+  dagelijks: "elke dag",
+  wekelijks: "elke week",
+  tweewekelijks: "om de twee weken",
+  maandelijks: "elke maand",
+  jaarlijks: "elk jaar",
+};
+
+export type Zekerheid = "gezegd" | "afgeleid" | "gegokt";
+export const ZEKERHEIDNAMEN: Record<Zekerheid, string> = { gezegd: "gezegd", afgeleid: "afgeleid", gegokt: "gegokt" };
+
+export type Kaartstaat = "actief" | "voorgesteld" | "te_bekijken";
+
+export interface Kaart {
+  id: string;
+  bron_id: string;
+  soort: Kaartsoort;
+  titel: string;
+  tekst: string;
+  taak_id: string | null;
+  draagt_soort: "persoon" | "samen" | null;
+  draagt_persoon_id: string | null;
+  wanneer: string | null;
+  tijdstip: string | null;
+  herhaling: Herhaling | null;
+  zekerheid: Zekerheid;
+  staat: Kaartstaat;
+  geldig_van: string;
+  geldig_tot: string | null;
+  opgevolgd_door: string | null;
+  vervalt_op: string | null;
+  citaat: string | null;
+  created_at: string;
+}
+
+export interface Bron {
+  id: string;
+  kanaal: "geheugen" | "chat" | "mail" | "agenda";
+  van_persoon_id: string | null;
+  afzender: string | null;
+  tekst: string;
+  vertrouwen: "zelf_gezegd" | "doorgestuurd" | "van_buiten";
+  zichtbaar: "gezin" | "eigenaar";
+  soort: "invoer" | "verbetering";
+  staat: "te_verwerken" | "verwerkt" | "mislukt";
+  created_at: string;
+}
+
+export interface Ding {
+  id: string;
+  naam: string;
+  soort: string | null;
+  samengevoegd_met: string | null;
+  /** Enkel zichtbaar voor wie het ingaf. */
+  prive: boolean;
+  bijnamen: string[];
+  /** De namen van de dingen die in dit ding opgingen. */
+  opgegaan: string[];
+  /** Hoeveel kaarten nu gelden en voor de kijker zichtbaar zijn. */
+  kaarten: number;
+}
+
+export interface Verband {
+  id: string;
+  van_ding_id: string;
+  naar_ding_id: string;
+  soort: string;
+  geldig_van: string | null;
+  geldig_tot: string | null;
+}
+
+export const KANAALNAMEN: Record<Bron["kanaal"], string> = {
+  geheugen: "ingegeven in Geheugen",
+  chat: "gezegd in de chat",
+  mail: "uit een mail",
+  agenda: "uit de agenda",
+};
+
+export const VERTROUWENNAMEN: Record<Bron["vertrouwen"], string> = {
+  zelf_gezegd: "zelf gezegd",
+  doorgestuurd: "doorgestuurd",
+  van_buiten: "van buiten",
+};
+
+export function isKaartsoort(waarde: string): waarde is Kaartsoort {
+  return (KAARTSOORTEN as readonly string[]).includes(waarde);
+}
+
+export function isHerhaling(waarde: string): waarde is Herhaling {
+  return (HERHALINGEN as readonly string[]).includes(waarde);
+}
+
+/** Een nummer zoals de databank het geeft; houdt al de rest buiten een vraag aan de databank. */
+export function isNummer(waarde: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(waarde);
+}
+
+/**
+ * Of een kaart voorbij is op een dag: verbeterd, afgesloten, of een
+ * gebeurtenis van een vroegere dag. Voorbij is niet weg: het blijft vindbaar.
+ * De databank gebruikt dezelfde regel in gezin_kaarten_voor.
+ */
+export function isVoorbij(kaart: Pick<Kaart, "soort" | "wanneer" | "geldig_tot" | "opgevolgd_door">, dag: string): boolean {
+  if (kaart.opgevolgd_door) return true;
+  if (kaart.geldig_tot && kaart.geldig_tot < dag) return true;
+  return kaart.soort === "gebeurtenis" && kaart.wanneer !== null && kaart.wanneer < dag;
+}
+
+const WEEKDAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
+const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+
+/** Een dag voluit, met de weekdag erbij: "dinsdag 15 december 2026". De code rekent de weekdag uit, niemand anders. */
+export function dagVoluit(dag: string): string {
+  const [jaar, maand, nummer] = dag.split("-").map(Number);
+  const weekdag = new Date(Date.UTC(jaar, maand - 1, nummer)).getUTCDay();
+  return `${WEEKDAGEN[weekdag]} ${nummer} ${MAANDEN[maand - 1]} ${jaar}`;
+}
+
+/** Wanneer een kaart speelt, in één regel; leeg als ze geen dag heeft. */
+export function wanneerTekst(kaart: Pick<Kaart, "wanneer" | "tijdstip" | "herhaling">): string {
+  const delen: string[] = [];
+  if (kaart.herhaling) delen.push(HERHALINGNAMEN[kaart.herhaling]);
+  if (kaart.wanneer) delen.push(kaart.herhaling ? `vanaf ${dagVoluit(kaart.wanneer)}` : dagVoluit(kaart.wanneer));
+  if (kaart.tijdstip) delen.push(`om ${kaart.tijdstip.slice(0, 5)}`);
+  return delen.join(" ");
+}
+
+/** Wie een kaart draagt, in één woord; leeg als niemand aangeduid is. */
+export function draagtTekst(kaart: Pick<Kaart, "draagt_soort" | "draagt_persoon_id">, personen: Persoon[]): string {
+  if (kaart.draagt_soort === "samen") return "Samen";
+  if (kaart.draagt_soort === "persoon") return personen.find((persoon) => persoon.id === kaart.draagt_persoon_id)?.naam ?? "";
+  return "";
+}
+
+/** De regel onder de titel in een lijst: soort, wanneer, wie, en wat opvalt. */
+export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string): string {
+  const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen)];
+  if (kaart.vervalt_op) delen.push(`vervalt op ${dagVoluit(kaart.vervalt_op)}`);
+  if (kaart.zekerheid !== "gezegd") delen.push(ZEKERHEIDNAMEN[kaart.zekerheid]);
+  if (kaart.staat === "voorgesteld") delen.push("voorgesteld");
+  if (kaart.staat === "te_bekijken") delen.push("te bekijken");
+  if (isVoorbij(kaart, dag)) delen.push(kaart.opgevolgd_door ? "verbeterd" : "voorbij");
+  return delen.filter(Boolean).join(" · ");
+}
+
+/** "Finn, de school ; Finn" wordt ["Finn", "de school"]: zonder dubbels, zonder lege namen. */
+export function splitsDingen(tekst: string): string[] {
+  const gezien = new Set<string>();
+  const namen: string[] = [];
+  for (const deel of tekst.split(/[,;\n]/)) {
+    const naam = deel.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!naam || gezien.has(naam.toLowerCase())) continue;
+    gezien.add(naam.toLowerCase());
+    namen.push(naam);
+  }
+  return namen.slice(0, 12);
+}
+
+/** Wat het formulier van een kaart oplevert, klaar voor de databank. */
+export interface Kaartgegevens {
+  soort: Kaartsoort;
+  titel: string;
+  tekst: string;
+  taak_id: string | null;
+  draagt_soort: "persoon" | "samen" | null;
+  draagt_persoon_id: string | null;
+  wanneer: string | null;
+  tijdstip: string | null;
+  herhaling: Herhaling | null;
+  vervalt_op: string | null;
+}
+
+export interface Kaartformulier {
+  gegevens: Kaartgegevens;
+  dingen: string[];
+}
+
+/**
+ * Leest het formulier van een kaart. Geeft een zin terug als er iets aan
+ * scheelt. Wie draagt, moet een volwassene zijn; de taak moet bestaan.
+ */
+export function leesKaartformulier(
+  veld: (naam: string) => string,
+  personen: Persoon[],
+  taken: Pick<Taak, "id">[],
+): Kaartformulier | string {
+  const soort = veld("soort");
+  const titel = veld("titel").trim().replace(/\s+/g, " ");
+  const tekst = veld("tekst").trim();
+  const wanneer = veld("wanneer");
+  const tijdstip = veld("tijdstip");
+  const herhaling = veld("herhaling");
+  const vervaltOp = veld("vervalt_op");
+  const taak = veld("taak");
+  const draagt = veld("draagt");
+
+  if (!isKaartsoort(soort)) return "Kies wat het is: een gebeurtenis, iets te doen, een weetje, een voorkeur of een ritme.";
+  if (!titel) return "Geef het een titel.";
+  if (titel.length > 200) return "De titel is te lang: hoogstens 200 tekens.";
+  if (tekst.length > 4000) return "De tekst is te lang: hoogstens 4000 tekens.";
+  if (wanneer && !isDag(wanneer)) return "Die dag bestaat niet.";
+  if (vervaltOp && !isDag(vervaltOp)) return "De dag waarop het vervalt, bestaat niet.";
+  if (tijdstip && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tijdstip)) return "Dat uur bestaat niet.";
+  if (tijdstip && !wanneer) return "Een uur zonder dag zegt niets: kies ook een dag.";
+  if (herhaling && !isHerhaling(herhaling)) return "Kies hoe vaak het terugkomt.";
+  if (soort === "gebeurtenis" && !wanneer) return "Een gebeurtenis heeft een dag nodig.";
+  if (soort === "ritme" && !herhaling) return "Een ritme komt terug: kies hoe vaak.";
+  if (taak && !taken.some((kandidaat) => kandidaat.id === taak)) return "Die taak bestaat niet meer.";
+
+  let draagtSoort: Kaartgegevens["draagt_soort"] = null;
+  let draagtPersoon: string | null = null;
+  if (draagt === "samen") {
+    draagtSoort = "samen";
+  } else if (draagt) {
+    const persoon = personen.find((kandidaat) => kandidaat.id === draagt && kandidaat.soort === "volwassene");
+    if (!persoon) return "Kies wie het draagt uit de lijst.";
+    draagtSoort = "persoon";
+    draagtPersoon = persoon.id;
+  }
+
+  return {
+    gegevens: {
+      soort,
+      titel,
+      tekst,
+      taak_id: taak || null,
+      draagt_soort: draagtSoort,
+      draagt_persoon_id: draagtPersoon,
+      wanneer: wanneer || null,
+      tijdstip: tijdstip || null,
+      herhaling: herhaling ? (herhaling as Herhaling) : null,
+      vervalt_op: vervaltOp || null,
+    },
+    dingen: splitsDingen(veld("dingen")),
+  };
+}
+
+/** Of deze persoon mag kiezen wie de kaart ziet: enkel wie de bron zelf ingaf. */
+export function magZichtbaarheidKiezen(bron: Pick<Bron, "van_persoon_id">, persoonId: string): boolean {
+  return bron.van_persoon_id === persoonId;
+}
+
+/**
+ * Of twee dingen samengevoegd mogen worden, en zo niet, waarom niet. Het ding
+ * dat opgaat mag zelf niets in zich hebben, en het doel mag zelf niet opgegaan
+ * zijn: zo blijft samenvoegen één stap, die je terug kan draaien.
+ */
+export function magSamenvoegen(bron: Ding, doel: Ding): string | null {
+  if (bron.id === doel.id) return "Een ding kan niet in zichzelf opgaan.";
+  if (bron.samengevoegd_met) return `${bron.naam} is al samengevoegd. Maak dat eerst los.`;
+  if (doel.samengevoegd_met) return `${doel.naam} is zelf samengevoegd met iets anders. Kies dat andere ding.`;
+  if (bron.opgegaan.length > 0) return `In ${bron.naam} zijn al dingen opgegaan (${bron.opgegaan.join(", ")}). Maak die eerst los.`;
+  if (bron.prive !== doel.prive) return "Een ding dat enkel voor jou is, kan niet opgaan in een ding van het gezin, of omgekeerd.";
+  return null;
+}
+
+/** Of een verband tussen twee dingen geldt op een dag. */
+export function verbandGeldt(verband: Pick<Verband, "geldig_van" | "geldig_tot">, dag: string): boolean {
+  return (!verband.geldig_van || verband.geldig_van <= dag) && (!verband.geldig_tot || verband.geldig_tot >= dag);
+}

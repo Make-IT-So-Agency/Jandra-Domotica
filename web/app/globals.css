@@ -958,6 +958,123 @@ button.gevaar:not(:disabled):hover {
   border-top-color: var(--accent);
 }
 
+/* Het geheugen van Gezin: een lijst van kaarten of dingen, elk een hele regel om op te tikken. */
+.geheugenlijst {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.geheugenlijst a {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--radius);
+  background: var(--vlak);
+  color: var(--tekst);
+  text-decoration: none;
+}
+
+.geheugenlijst a:hover {
+  border-color: var(--accent);
+}
+
+.geheugenlijst a span {
+  color: var(--zacht);
+  font-size: 14px;
+}
+
+.geheugen-zoek {
+  margin-bottom: 14px;
+}
+
+.geheugen-zoek input[type="search"] {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+/* De velden die je meestal niet nodig hebt, achter één regel. */
+.meer-velden {
+  margin-bottom: 14px;
+}
+
+.meer-velden summary {
+  cursor: pointer;
+  color: var(--zacht);
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+/* De feiten van een kaart: naam links, waarde rechts. */
+.feiten {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.feiten > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+}
+
+.feiten dt {
+  color: var(--zacht);
+  font-size: 14px;
+}
+
+.feiten dd {
+  margin: 0;
+}
+
+/* Het stuk uit de bron waarop een kaart steunt. */
+.citaat {
+  margin: 0 0 10px;
+  padding: 8px 14px;
+  border-left: 4px solid var(--accent);
+  white-space: pre-wrap;
+}
+
+/* Dingen, bijnamen en verbanden: elk met een kleine knop om het weg te halen. */
+.dingenrij {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dingenrij:empty {
+  display: none;
+}
+
+.dingenrij li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--radius-knop);
+  background: var(--pagina);
+}
+
+.dingenrij.onder-elkaar {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.dingenrij.onder-elkaar li {
+  justify-content: space-between;
+}
+
+.dingenrij form {
+  margin: 0;
+}
+
 /* Drie tegels naast elkaar, ook op de gsm: daar gaat de vergelijking om. */
 .tegels.telling {
   grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));

@@ -167,9 +167,17 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       naam: "Gezin",
       kort: "Gezin",
       icoon: "hart",
-      uitleg: "Wie wat draagt in ons gezin: de afspraak per taak en per fase.",
+      uitleg: "Wie wat draagt in ons gezin, en wat de hub daarover onthoudt.",
       start: `${GEZIN}/afspraak`,
-      secties: [{ naam: null, paginas: [{ pad: `${GEZIN}/afspraak`, naam: "Afspraak" }] }],
+      secties: [
+        {
+          naam: null,
+          paginas: [
+            { pad: `${GEZIN}/geheugen`, naam: "Geheugen" },
+            { pad: `${GEZIN}/afspraak`, naam: "Afspraak" },
+          ],
+        },
+      ],
     });
   }
   if (magGebruikersBeheren(gebruiker)) {
