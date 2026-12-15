@@ -3,12 +3,15 @@ import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { vandaag } from "@/lib/gezin/afspraak";
+import { nazichtTekst } from "@/lib/gezin/bijlagen";
+import { laatsteNazicht } from "@/lib/gezin/bijlagen-opslag";
 import { GEHEUGEN, KAARTSOORTEN, KAARTSOORTFILTERS, isKaartsoort, ondertitel } from "@/lib/gezin/geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
 
 import { voegKaartToeActie } from "./acties";
+import { Fotoveld } from "./fotoveld";
 import { Kaartvelden } from "./kaartvelden";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +31,12 @@ export default async function Geheugenpagina({
   const filter = toon === "dingen" ? "dingen" : toon && isKaartsoort(toon) ? toon : "alles";
   const dag = vandaag();
 
-  const [personen, taken, kaarten, dingen] = await Promise.all([
+  const [personen, taken, kaarten, dingen, nazicht] = await Promise.all([
     lijstPersonen(),
     lijstTaken(),
     filter === "dingen" ? [] : lijstKaarten(lid.persoon.id, { zoek, ookVoorbij, soort: filter === "alles" ? undefined : filter }),
     filter === "dingen" || (filter === "alles" && zoek) ? lijstDingen(lid.persoon.id, zoek) : [],
+    laatsteNazicht(),
   ]);
 
   const prive = await priveKaarten(kaarten);
@@ -137,6 +141,7 @@ export default async function Geheugenpagina({
           <textarea id="nieuw-zin" name="zin" required maxLength={4000} placeholder="Finn heeft dinsdag zwemmen, zwemzak mee" />
           <p className="hulp">Zo blijft het bewaard als bron. De eerste regel wordt de titel. Zonder meer is het een weetje.</p>
         </div>
+        <Fotoveld />
         <details className="meer-velden">
           <summary>Meer aangeven: wat het is, wanneer, wie het draagt</summary>
           <Kaartvelden voor="nieuw" personen={personen} taken={taken} />
@@ -147,6 +152,12 @@ export default async function Geheugenpagina({
         </label>
         <button type="submit">Onthouden</button>
       </form>
+
+      <p className="hulp">
+        {nazichtTekst(nazicht, (tijd) =>
+          new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "long", timeStyle: "short" }).format(new Date(tijd)),
+        )}
+      </p>
     </>
   );
 }

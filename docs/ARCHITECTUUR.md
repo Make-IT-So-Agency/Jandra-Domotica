@@ -221,6 +221,7 @@ bewaarde rapporten toont per kwartaalrapport of het vertrokken is.
 | `web/lib/rollen.ts` | Wie wat mag; puur, zonder databank, volledig getest |
 | `web/lib/mail.ts` | Mail versturen via Resend; staat uit zonder `RESEND_API_KEY` |
 | `web/lib/gezin/geheugen.ts`, `geheugen-opslag.ts` | Het geheugen van Gezin: bronnen, kaarten, dingen en verbanden. Lezen loopt langs `gezin_kaarten_voor` en `gezin_dingen_voor`, die de kijker meekrijgen: “enkel voor mij” wordt in de databank afgedwongen |
+| `web/lib/gezin/bijlagen.ts`, `bijlagen-opslag.ts` | Foto's bij een bron. De browser verkleint de foto en zet ze met een ondertekende URL rechtstreeks in de privé-bucket `gezin`; de server kijkt na wat aankwam. Lezen loopt langs `gezin_bijlagen_voor`: wie de bron niet mag zien, krijgt de foto niet. Elke foto staat een tweede keer in `gezin-kopie`, omdat de back-up van Supabase geen bestanden bevat. `/api/cron/gezin` kijkt elke nacht na of beide er staan, zet terug wat uit de hoofdbucket verdween en meldt wat nergens meer staat; het resultaat staat onderaan de pagina Geheugen. De kopie zit in hetzelfde Supabase-project: ze beschermt tegen een verdwenen bestand, niet tegen het verlies van het hele project. |
 | `web/lib/gezin/ai/` | De AI-dienst van Gezin: één deur (`vraagAi`), model en inspanning per soort werk in de databank, elk verbruik gelogd; staat uit zonder `ANTHROPIC_API_KEY` |
 | `web/lib/rapport-mail.ts` | Het bericht en de bijlagen van één kwartaalrapport |
 | `web/lib/toegang.ts` | De aangemelde gebruiker met zijn actuele rol |

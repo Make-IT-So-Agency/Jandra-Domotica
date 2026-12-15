@@ -17,11 +17,12 @@ import {
   ondertitel,
   wanneerTekst,
 } from "@/lib/gezin/geheugen";
+import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
 import { bronVan, dingenVanKaart, vorigeVersies, zoekKaart } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
 
-import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
+import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,9 @@ export default async function Kaartpagina({
     vorigeVersies(lid.persoon.id, kaart),
   ]);
   if (!bron) notFound();
+
+  // De foto's hangen aan de bron waarmee ze binnenkwamen; na een verbetering is dat die van een vorige versie.
+  const fotos = await fotosVan(lid.persoon.id, [...new Set([kaart.bron_id, ...versies.map((versie) => versie.bron_id)])]);
 
   const dag = vandaag();
   const taak = taken.find((kandidaat) => kandidaat.id === kaart.taak_id);
@@ -112,6 +116,27 @@ export default async function Kaartpagina({
             <summary>De volledige bron</summary>
             <p style={{ whiteSpace: "pre-wrap" }}>{bron.tekst}</p>
           </details>
+        ) : null}
+        {fotos.length > 0 ? (
+          <ul className="fotorij groot" aria-label="Foto's bij de bron">
+            {fotos.map((foto, index) => (
+              <li key={foto.bijlage.id}>
+                <a href={foto.url} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- een link naar de privé-opslag die na tien minuten vervalt */}
+                  <img src={foto.url} alt={`Foto ${index + 1} bij deze bron`} loading="lazy" />
+                </a>
+                {foto.eigen ? (
+                  <form action={wisFotoActie}>
+                    <input type="hidden" name="id" value={kaart.id} />
+                    <input type="hidden" name="foto" value={foto.bijlage.id} />
+                    <button type="submit" className="stil klein" aria-label={`Foto ${index + 1} wissen`}>
+                      Foto wissen
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         ) : null}
         {magZichtbaarheidKiezen(bron, lid.persoon.id) ? (
           <form action={zetZichtbaarActie} className="knoppenrij" style={{ marginTop: 12 }}>
@@ -202,7 +227,7 @@ export default async function Kaartpagina({
       <form action={wisKaartActie} className="kaart">
         <input type="hidden" name="id" value={kaart.id} />
         <p className="hulp" style={{ marginTop: 0 }}>
-          Wissen is echt weg: deze kaart, al haar versies, en de bron als er geen andere kaart meer aan hangt. Dat kan je niet terugdraaien.
+          Wissen is echt weg: deze kaart, al haar versies, en de bron met haar foto&apos;s als er geen andere kaart meer aan hangt. Dat kan je niet terugdraaien.
         </p>
         <label className="keuzevak" style={{ marginBottom: 14 }}>
           <input type="checkbox" name="zeker" value="ja" required />
