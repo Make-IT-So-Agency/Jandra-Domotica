@@ -3,6 +3,7 @@ import "server-only";
 import { db } from "@/lib/supabase";
 
 import { vandaag } from "./afspraak";
+import { koppelBijlagen, ruimLosseBijlagenOp } from "./bijlagen-opslag";
 import { isNummer, type Bron, type Ding, type Kaart, type Kaartgegevens, type Kaartsoort, type Verband } from "./geheugen";
 
 /**
@@ -156,10 +157,23 @@ async function schrijfKaart(bronId: string, gegevens: Kaartgegevens, citaat: str
   return data as string;
 }
 
-/** Wat je zelf ingeeft op de pagina Geheugen: één bron met één kaart. Geeft het nummer van de kaart. */
-export async function voegKaartToe(kijker: string, wat: { zin: string; prive: boolean; gegevens: Kaartgegevens; dingen: string[] }): Promise<string> {
+/**
+ * Wat je zelf ingeeft op de pagina Geheugen: één bron met één kaart, en de
+ * foto's die je erbij oplaadde. Geeft het nummer van de kaart en hoeveel
+ * foto's eraan hangen.
+ */
+export async function voegKaartToe(
+  kijker: string,
+  wat: { zin: string; prive: boolean; gegevens: Kaartgegevens; dingen: string[]; bijlagen?: string[] },
+): Promise<{ id: string; fotos: number }> {
   const bron = await maakBron(kijker, wat.zin, wat.prive, "invoer");
-  return schrijfKaart(bron, wat.gegevens, wat.zin, wat.dingen, null);
+  const id = await schrijfKaart(bron, wat.gegevens, wat.zin, wat.dingen, null);
+  // De kaart staat er al: een foto die niet wil, mag het bewaren niet ongedaan maken.
+  const fotos = await koppelBijlagen(kijker, bron, wat.bijlagen ?? []).catch((fout) => {
+    console.error("Gezin: foto's aan een bron hangen mislukt", fout instanceof Error ? fout.message : fout);
+    return 0;
+  });
+  return { id, fotos };
 }
 
 /**
@@ -186,6 +200,10 @@ export async function wisKaart(kijker: string, kaartId: string): Promise<void> {
   }
   const { error } = await db().rpc("gezin_wis_kaart", { p_kaart: kaart.id });
   if (error) throw zin(error, "Wissen mislukt");
+  // De foto's van een gewiste bron hangen nu los: hun bestanden gaan meteen mee weg.
+  await ruimLosseBijlagenOp().catch((fout) => {
+    console.error("Gezin: de foto's van een gewiste kaart opruimen mislukt", fout instanceof Error ? fout.message : fout);
+  });
 }
 
 export async function zetKaartZichtbaar(kijker: string, kaartId: string, prive: boolean): Promise<void> {
@@ -306,4 +324,15 @@ export async function wisVerband(kijker: string, dingId: string, verbandId: stri
   if (!isNummer(verbandId)) return;
   const { error } = await db().from("gezin_verbanden").delete().eq("id", verbandId).or(`van_ding_id.eq.${dingId},naar_ding_id.eq.${dingId}`);
   if (error) throw zin(error, "Het verband wissen mislukt");
+}
+
+/** Deze kaarten, voor zover de kijker ze mag zien; ook wat voorbij of verbeterd is. Wat gewist is, ontbreekt. */
+export async function kaartenMetNummers(kijker: string, ids: string[]): Promise<Kaart[]> {
+  const geldig = [...new Set(ids.filter(isNummer))];
+  if (geldig.length === 0) return [];
+  const { data, error } = await db()
+    .rpc("gezin_kaarten_voor", { p_kijker: kijker, p_vandaag: vandaag(), p_zoek: null, p_soort: null, p_ding: null, p_kaart: null, p_ook_voorbij: true, p_max: 1000 })
+    .in("id", geldig);
+  if (error) throw zin(error, "Het geheugen lezen mislukt");
+  return (data ?? []) as Kaart[];
 }

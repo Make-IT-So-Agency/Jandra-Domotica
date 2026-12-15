@@ -247,6 +247,11 @@ export interface Opdracht {
   berichten: Bericht[];
   /** Hoeveel tokens het antwoord hoogstens mag tellen. */
   maxTokens?: number;
+  /**
+   * Een JSON-schema: het antwoord moet dan JSON in die vorm zijn. Een dienst
+   * die dat kan afdwingen, doet dat; de code leest het antwoord hoe dan ook na.
+   */
+  vorm?: Record<string, unknown>;
 }
 
 export interface Antwoord {

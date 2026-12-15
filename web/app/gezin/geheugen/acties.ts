@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { isDag } from "@/lib/gezin/afspraak";
+import { leesBijlageIds } from "@/lib/gezin/bijlagen";
+import { rondBijlageAf, startBijlage, wisBijlage, type Gestart } from "@/lib/gezin/bijlagen-opslag";
 import { GEHEUGEN, isNummer, leesKaartformulier, magSamenvoegen } from "@/lib/gezin/geheugen";
 import {
   koppelDing,
@@ -22,6 +24,7 @@ import {
   zoekDing,
 } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
+import { zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
 const kaartpad = (id: string) => `${GEHEUGEN}/kaart/${id}`;
@@ -62,17 +65,66 @@ export async function voegKaartToeActie(formulier: FormData): Promise<void> {
   const gelezen = leesKaartformulier((naam) => (naam === "titel" ? tekst(formulier, "titel") || eersteRegel : tekst(formulier, naam)), personen, taken);
   if (typeof gelezen === "string") terug(GEHEUGEN, "fout", gelezen);
 
+  const bijlagen = leesBijlageIds(formulier.getAll("bijlage"));
   let id = "";
+  let fotos = 0;
   const fout = await probeer(async () => {
-    id = await voegKaartToe(persoon.id, {
+    ({ id, fotos } = await voegKaartToe(persoon.id, {
       zin: zin || gelezen.gegevens.titel,
       prive: formulier.get("prive") === "ja",
       gegevens: gelezen.gegevens,
       dingen: gelezen.dingen,
-    });
+      bijlagen,
+    }));
   }, "Bewaren mislukt.");
   if (fout) terug(GEHEUGEN, "fout", fout);
-  terug(kaartpad(id), "goed", "Onthouden.");
+  // Wat morgen al te doen is, moet niet op de nachtelijke ronde wachten.
+  await zetSignalenKlaar();
+  if (fotos < bijlagen.length) {
+    terug(kaartpad(id), "fout", "Onthouden, maar niet elke foto hangt eraan. Kijk hieronder welke er staan.");
+  }
+  terug(kaartpad(id), "goed", fotos === 0 ? "Onthouden." : fotos === 1 ? "Onthouden, met de foto." : `Onthouden, met ${fotos} foto's.`);
+}
+
+/**
+ * Een foto opladen in twee stappen, opgeroepen door het fotoveld in de
+ * browser: eerst een toelating vragen, na het opladen laten nakijken. Deze
+ * acties geven hun uitkomst terug in plaats van door te sturen.
+ */
+export type Fotostap<T> = { ok: true; waarde: T } | { ok: false; melding: string };
+
+export async function vraagFotoUploadAan(grootte: number): Promise<Fotostap<Gestart>> {
+  const { persoon } = await vereistGezinslid();
+  try {
+    return { ok: true, waarde: await startBijlage(persoon.id, Number(grootte)) };
+  } catch (fout) {
+    return { ok: false, melding: boodschap(fout, "Opladen voorbereiden mislukt.") };
+  }
+}
+
+export async function rondFotoAfActie(id: string): Promise<Fotostap<null>> {
+  const { persoon } = await vereistGezinslid();
+  try {
+    await rondBijlageAf(persoon.id, String(id));
+    return { ok: true, waarde: null };
+  } catch (fout) {
+    return { ok: false, melding: boodschap(fout, "De foto nakijken mislukt.") };
+  }
+}
+
+/** Een foto die net opgeladen is, toch niet meesturen. */
+export async function haalFotoWegActie(id: string): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  await wisBijlage(persoon.id, String(id)).catch(() => undefined);
+}
+
+export async function wisFotoActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const kaartId = tekst(formulier, "id");
+  if (!isNummer(kaartId)) terug(GEHEUGEN, "fout", "Die kaart bestaat niet meer.");
+  const fout = await probeer(() => wisBijlage(persoon.id, tekst(formulier, "foto")), "De foto wissen mislukt.");
+  if (fout) terug(kaartpad(kaartId), "fout", fout);
+  terug(kaartpad(kaartId), "goed", "De foto is weg, ook uit de kopie.");
 }
 
 export async function verbeterKaartActie(formulier: FormData): Promise<void> {
@@ -92,6 +144,7 @@ export async function verbeterKaartActie(formulier: FormData): Promise<void> {
     id = await verbeterKaart(persoon.id, kaartId, { zin, gegevens: gelezen.gegevens, dingen: gelezen.dingen });
   }, "Verbeteren mislukt.");
   if (fout) terug(kaartpad(kaartId), "fout", fout);
+  await zetSignalenKlaar();
   terug(kaartpad(id), "goed", "Verbeterd. De vorige versie blijft bewaard.");
 }
 

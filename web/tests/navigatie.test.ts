@@ -288,8 +288,8 @@ describe("Gezin in het menu", () => {
   it("staat er enkel voor wie een gezinslid is, wat de rol ook is", () => {
     expect(gezin(HOOFD)).toBeUndefined();
     expect(gezin(KIJKER)).toBeUndefined();
-    expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin/afspraak");
-    expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin/afspraak");
+    expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin/vandaag");
+    expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin/vandaag");
   });
 
   it("staat tussen de modules, vóór Beheer", () => {
