@@ -1,0 +1,209 @@
+import "server-only";
+
+import { db } from "@/lib/supabase";
+
+import { vandaag } from "./afspraak";
+import { leesBewijs, type Bewijs } from "./begrijpen";
+import { isNummer } from "./geheugen";
+import { leesBeginpunten, type Beginpunt, type Vraag } from "./gezinschat";
+import { plus } from "./signalen";
+
+/**
+ * De gezinschat en de vragen aan de ander, het deel met de databank. Het
+ * gesprek is van alle volwassenen samen: wat "enkel voor mij" is, komt er
+ * nooit in.
+ */
+
+export interface Chatregel {
+  id: string;
+  rol: "gebruiker" | "hub";
+  persoon_id: string | null;
+  soort: "bericht" | "antwoord" | "begin";
+  tekst: string;
+  bewijs: Bewijs;
+  punten: (Beginpunt & { genomen?: string })[];
+  bron_id: string | null;
+  staat: "nieuw" | "bezig" | "klaar";
+  pogingen: number;
+  created_at: string;
+}
+
+const VELDEN = "id, rol, persoon_id, soort, tekst, gegevens, bron_id, staat, pogingen, created_at";
+
+type Rij = Omit<Chatregel, "bewijs" | "punten"> & { gegevens: unknown };
+
+export function alsRegel({ gegevens, ...rij }: Rij): Chatregel {
+  const punten = leesBeginpunten(gegevens).map((punt) => ({ ...punt, genomen: typeof (punt as { genomen?: unknown }).genomen === "string" ? ((punt as { genomen?: string }).genomen as string) : undefined }));
+  return { ...rij, bewijs: leesBewijs(gegevens), punten };
+}
+
+/** De laatste regels van de gezinschat, de oudste eerst. */
+export async function lijstGezinschat(max = 100): Promise<Chatregel[]> {
+  const { data, error } = await db().from("gezin_gezinschat").select(VELDEN).order("created_at", { ascending: false }).limit(max);
+  if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
+  return ((data ?? []) as Rij[]).map(alsRegel).reverse();
+}
+
+/** Iets zeggen in de gezinschat. De hub leest het later, als het stil is. */
+export async function stuurInGezinschat(persoonId: string, tekst: string): Promise<void> {
+  const { error } = await db().from("gezin_gezinschat").insert({ rol: "gebruiker", persoon_id: persoonId, tekst, staat: "nieuw" });
+  if (error) throw new Error(`Je bericht bewaren mislukt: ${error.message}`);
+}
+
+/**
+ * Wist een eigen bericht. Een bericht waar de hub iets uit onthield, wis je
+ * langs de kaart: dan gaat alles samen weg.
+ */
+export async function wisEigenBericht(persoonId: string, id: string): Promise<boolean> {
+  if (!isNummer(id)) return false;
+  const { data, error } = await db().from("gezin_gezinschat").delete().eq("id", id).eq("persoon_id", persoonId).eq("rol", "gebruiker").is("bron_id", null).select("id");
+  if (error) throw new Error(`Wissen mislukt: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+export async function bewaarHubregel(regel: { soort: "antwoord" | "begin"; tekst: string; gegevens: unknown; bronId: string | null }): Promise<void> {
+  const { error } = await db().from("gezin_gezinschat").insert({ rol: "hub", soort: regel.soort, tekst: regel.tekst.slice(0, 8000), gegevens: regel.gegevens, bron_id: regel.bronId });
+  if (error) throw new Error(`Het antwoord bewaren mislukt: ${error.message}`);
+}
+
+export async function zoekHubregel(id: string): Promise<Chatregel | null> {
+  if (!isNummer(id)) return null;
+  const { data, error } = await db().from("gezin_gezinschat").select(VELDEN).eq("id", id).eq("rol", "hub").maybeSingle();
+  if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
+  return data ? alsRegel(data as Rij) : null;
+}
+
+export async function bewaarGegevens(id: string, gegevens: unknown): Promise<void> {
+  const { error } = await db().from("gezin_gezinschat").update({ gegevens }).eq("id", id);
+  if (error) throw new Error(`De gezinschat bijwerken mislukt: ${error.message}`);
+}
+
+/** Zet de gelezen berichten op klaar, en hangt ze aan de bron als de hub er iets uit onthield. */
+export async function sluitAf(ids: string[], bronId: string | null): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await db().from("gezin_gezinschat").update({ staat: "klaar", genomen_op: null, ...(bronId ? { bron_id: bronId } : {}) }).in("id", ids);
+  if (error) throw new Error(`De gezinschat bijwerken mislukt: ${error.message}`);
+}
+
+/** Geeft berichten terug na een mislukte lezing: opnieuw proberen, of laten rusten. */
+export async function geefTerug(ids: string[], opgeven: boolean): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await db().from("gezin_gezinschat").update({ staat: opgeven ? "klaar" : "nieuw", genomen_op: null }).in("id", ids);
+  if (error) console.error("Gezin: berichten uit de gezinschat teruggeven mislukt:", error.message);
+}
+
+/** Waarover de hub de laatste maand al zelf begon, en of ze dat vandaag al deed. */
+export async function eerderBegonnen(nu: Date = new Date()): Promise<{ vandaag: boolean; gevraagd: Set<string> }> {
+  const dag = vandaag(nu);
+  const { data, error } = await db()
+    .from("gezin_gezinschat")
+    .select("gegevens, created_at")
+    .eq("rol", "hub")
+    .eq("soort", "begin")
+    .gte("created_at", `${plus(dag, -31)}T00:00:00Z`);
+  if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
+  const gevraagd = new Set<string>();
+  let begonnen = false;
+  for (const rij of data ?? []) {
+    if (vandaag(new Date(rij.created_at as string)) === dag) begonnen = true;
+    for (const punt of leesBeginpunten(rij.gegevens)) {
+      gevraagd.add(`${punt.kaart_id}:${punt.dag}`);
+      if (punt.met_id) gevraagd.add(`${punt.met_id}:${punt.dag}`);
+    }
+  }
+  return { vandaag: begonnen, gevraagd };
+}
+
+/** Onthoudt dat deze persoon het gesprek tot nu las. */
+export async function markeerGelezen(persoonId: string): Promise<void> {
+  const { error } = await db().from("gezin_gezinschat_gelezen").upsert({ persoon_id: persoonId, tot: new Date().toISOString() }, { onConflict: "persoon_id" });
+  if (error) console.error("Gezin: bijhouden tot waar je las mislukt:", error.message);
+}
+
+/**
+ * Hoeveel regels van de ander of van de hub deze persoon nog niet las. Met
+ * `voorMelding` tellen enkel de regels die nog in geen melding zaten.
+ */
+export async function ongelezen(persoonId: string, voorMelding = false): Promise<number> {
+  const gelezen = await db().from("gezin_gezinschat_gelezen").select("tot, gemeld_tot").eq("persoon_id", persoonId).maybeSingle();
+  if (gelezen.error) throw new Error(`De gezinschat lezen mislukt: ${gelezen.error.message}`);
+  const grenzen = [gelezen.data?.tot as string | undefined, voorMelding ? (gelezen.data?.gemeld_tot as string | undefined) : undefined].filter((grens): grens is string => Boolean(grens)).sort();
+  let vraag = db().from("gezin_gezinschat").select("id", { count: "exact", head: true }).or(`persoon_id.is.null,persoon_id.neq.${persoonId}`);
+  if (grenzen.length > 0) vraag = vraag.gt("created_at", grenzen[grenzen.length - 1]);
+  const { count, error } = await vraag;
+  if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
+  return count ?? 0;
+}
+
+/** Onthoudt wat net in een melding zat: de gezinschat tot nu, en deze vragen. */
+export async function zetGemeld(persoonId: string, vragen: string[]): Promise<void> {
+  const nu = new Date().toISOString();
+  const bestaat = await db().from("gezin_gezinschat_gelezen").update({ gemeld_tot: nu }).eq("persoon_id", persoonId).select("persoon_id");
+  if (!bestaat.error && (bestaat.data ?? []).length === 0) {
+    // Wie de gezinschat nog nooit opende, heeft nog niets gelezen.
+    const nieuw = await db().from("gezin_gezinschat_gelezen").insert({ persoon_id: persoonId, tot: "1970-01-01T00:00:00Z", gemeld_tot: nu });
+    if (nieuw.error && nieuw.error.code !== "23505") console.error("Gezin: bijhouden wat gemeld is mislukt:", nieuw.error.message);
+  }
+  if (bestaat.error) console.error("Gezin: bijhouden wat gemeld is mislukt:", bestaat.error.message);
+  if (vragen.length > 0) {
+    const { error } = await db().from("gezin_vragen").update({ gemeld_op: nu }).in("id", vragen).is("gemeld_op", null);
+    if (error) console.error("Gezin: bijhouden welke vragen gemeld zijn mislukt:", error.message);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Een vraag aan de ander                                              */
+/* ------------------------------------------------------------------ */
+
+const VRAAGVELDEN = "id, van_persoon_id, aan_persoon_id, tekst, antwoord, beantwoord_op, later_tot, gezien_op, gemeld_op, created_at";
+
+export async function stelVraag(van: string, aan: string, tekst: string): Promise<void> {
+  const { error } = await db().from("gezin_vragen").insert({ van_persoon_id: van, aan_persoon_id: aan, tekst });
+  if (error) throw new Error(`De vraag bewaren mislukt: ${error.message}`);
+}
+
+/** De vragen die nog spelen voor deze persoon: gekregen en niet beantwoord, of gesteld en nog niet opgeborgen. */
+export async function lijstVragen(persoonId: string): Promise<Vraag[]> {
+  const { data, error } = await db()
+    .from("gezin_vragen")
+    .select(VRAAGVELDEN)
+    .or(`and(aan_persoon_id.eq.${persoonId},antwoord.is.null),and(van_persoon_id.eq.${persoonId},gezien_op.is.null)`)
+    .order("created_at");
+  if (error) throw new Error(`De vragen lezen mislukt: ${error.message}`);
+  return (data ?? []) as Vraag[];
+}
+
+/** Ja of nee zeggen op een vraag die je kreeg. */
+export async function beantwoordVraag(persoonId: string, id: string, antwoord: "ja" | "nee"): Promise<boolean> {
+  if (!isNummer(id)) return false;
+  const { data, error } = await db()
+    .from("gezin_vragen")
+    .update({ antwoord, beantwoord_op: new Date().toISOString(), later_tot: null })
+    .eq("id", id)
+    .eq("aan_persoon_id", persoonId)
+    .is("antwoord", null)
+    .select("id");
+  if (error) throw new Error(`Antwoorden mislukt: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** "Later": de vraag komt morgen terug. */
+export async function stelVraagUit(persoonId: string, id: string): Promise<boolean> {
+  if (!isNummer(id)) return false;
+  const { data, error } = await db().from("gezin_vragen").update({ later_tot: plus(vandaag(), 1) }).eq("id", id).eq("aan_persoon_id", persoonId).is("antwoord", null).select("id");
+  if (error) throw new Error(`Uitstellen mislukt: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** De vrager bergt een beantwoorde vraag op, of trekt een onbeantwoorde in. */
+export async function bergVraagOp(persoonId: string, id: string): Promise<boolean> {
+  if (!isNummer(id)) return false;
+  const vraag = await db().from("gezin_vragen").select("id, antwoord").eq("id", id).eq("van_persoon_id", persoonId).maybeSingle();
+  if (vraag.error) throw new Error(`De vraag lezen mislukt: ${vraag.error.message}`);
+  if (!vraag.data) return false;
+  const { error } = vraag.data.antwoord
+    ? await db().from("gezin_vragen").update({ gezien_op: new Date().toISOString() }).eq("id", id)
+    : await db().from("gezin_vragen").delete().eq("id", id).is("antwoord", null);
+  if (error) throw new Error(`Opbergen mislukt: ${error.message}`);
+  return true;
+}

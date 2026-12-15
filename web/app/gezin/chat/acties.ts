@@ -4,13 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
-import { CHAT, MAX_BERICHT } from "@/lib/gezin/begrijpen";
 import { leesBijlageIds } from "@/lib/gezin/bijlagen";
 import { isNummer } from "@/lib/gezin/geheugen";
 import { wisKaart, zetKaartZichtbaar } from "@/lib/gezin/geheugen-opslag";
-import { bewaarBericht, bewaarBewijs, wisGesprek, zetOpnieuwKlaar, zoekAntwoord } from "@/lib/gezin/gesprek-opslag";
+import { CHAT, LEEG_BEWIJS, MAX_BERICHT } from "@/lib/gezin/begrijpen";
+import { bewaarAntwoord, bewaarBericht, bewaarBewijs, sluitBericht, wisGesprek, zetOpnieuwKlaar, zoekAntwoord } from "@/lib/gezin/gesprek-opslag";
+import { leesVraagAan } from "@/lib/gezin/gezinschat";
+import { stelVraag } from "@/lib/gezin/gezinschat-opslag";
 import { dagTekst } from "@/lib/gezin/afspraak";
-import { wijzigDrager } from "@/lib/gezin/opslag";
+import { lijstPersonen, wijzigDrager } from "@/lib/gezin/opslag";
 import { meldAfspraak } from "@/lib/gezin/signalen-opslag";
 import { verwerkBron } from "@/lib/gezin/verwerken";
 import { vereistGezinslid } from "@/lib/toegang";
@@ -52,6 +54,21 @@ export async function stuurBerichtActie(formulier: FormData): Promise<void> {
     ({ bronId, fotos } = await bewaarBericht(persoon.id, { tekst, prive: formulier.get("prive") === "ja", bijlagen }));
   }, "Je bericht bewaren mislukt.");
   if (fout) terug("fout", fout);
+
+  // "Vraag Sandra of ze…" gaat letterlijk naar de ander, zonder AI.
+  let gevraagdAan = "";
+  if (bijlagen.length === 0 && formulier.get("prive") !== "ja") {
+    const vraagFout = await probeer(async () => {
+      const vraag = leesVraagAan(tekst, await lijstPersonen(), persoon.id);
+      if (!vraag) return;
+      await stelVraag(persoon.id, vraag.aan.id, vraag.tekst);
+      await sluitBericht(bronId);
+      await bewaarAntwoord(persoon.id, bronId, `Ik vroeg het aan ${vraag.aan.naam}. Het antwoord zie je op Vandaag; komt er na twee dagen geen, dan zeg ik het je.`, LEEG_BEWIJS);
+      gevraagdAan = vraag.aan.naam;
+    }, "De vraag doorgeven mislukt.");
+    if (vraagFout) console.error("Gezin: een vraag aan de ander doorgeven mislukt:", vraagFout);
+  }
+  if (gevraagdAan) terug();
 
   after(() => verwerkBron(bronId));
   if (fotos < bijlagen.length) terug("fout", "Je bericht is bewaard, maar niet elke foto hangt eraan.");

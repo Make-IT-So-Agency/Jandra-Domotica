@@ -75,6 +75,17 @@ export function stelMeldingOp(soort: Meldsoort, regels: Meldregel[], vandaag: st
   };
 }
 
+/**
+ * Wat er naast de signalen in de bundel meegaat: een vraag van de ander, en
+ * dat er iets nieuws staat in de gezinschat. Ze krijgen de dag van de bundel,
+ * zodat ze er zowel 's ochtends als 's avonds in passen.
+ */
+export function extraRegels(vraagzinnen: string[], nieuwInGezinschat: number, dag: string): Meldregel[] {
+  const regels: Meldregel[] = vraagzinnen.map((titel) => ({ titel, soort: "te_doen", dag }));
+  if (nieuwInGezinschat > 0) regels.push({ titel: nieuwInGezinschat === 1 ? "1 nieuw bericht in de gezinschat" : `${nieuwInGezinschat} nieuwe berichten in de gezinschat`, soort: "te_doen", dag });
+  return regels;
+}
+
 /** Een naam voor een toestel, afgeleid uit wat de browser over zichzelf zegt: "iPhone · Safari". */
 export function toestelnaam(userAgent: string): string {
   const ua = userAgent || "";

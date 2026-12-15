@@ -74,6 +74,12 @@ export async function bewaarBericht(persoonId: string, wat: { tekst: string; pri
   return { bronId, fotos };
 }
 
+/** Zet een bericht op verwerkt zonder dat de AI het las: de hub handelde het zelf af. */
+export async function sluitBericht(bronId: string): Promise<void> {
+  const { error } = await db().from("gezin_bronnen").update({ staat: "verwerkt" }).eq("id", bronId).eq("kanaal", "chat").eq("staat", "te_verwerken");
+  if (error) throw new Error(`Je bericht bewaren mislukt: ${error.message}`);
+}
+
 /** Het antwoord van de hub op een bericht. */
 export async function bewaarAntwoord(persoonId: string, bronId: string, tekst: string, bewijs: Bewijs): Promise<void> {
   const { error } = await db().from("gezin_gesprek").insert({ persoon_id: persoonId, rol: "hub", bron_id: bronId, tekst: tekst.slice(0, 8000), gegevens: bewijs });

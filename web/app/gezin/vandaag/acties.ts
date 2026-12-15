@@ -8,6 +8,9 @@ import { isNummer } from "@/lib/gezin/geheugen";
 import { zoekTaak } from "@/lib/gezin/opslag";
 import { VANDAAG, isReactie } from "@/lib/gezin/signalen";
 import { haalTerug, hefPauzeOp, reageer, zetPauze, zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
+import { MAX_VRAAG } from "@/lib/gezin/gezinschat";
+import { beantwoordVraag, bergVraagOp, stelVraag, stelVraagUit } from "@/lib/gezin/gezinschat-opslag";
+import { lijstPersonen } from "@/lib/gezin/opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
 function terug(soort?: "goed" | "fout", melding?: string): never {
@@ -67,4 +70,40 @@ export async function hefPauzeOpActie(formulier: FormData): Promise<void> {
   // Wat tijdens de pauze niet klaargezet werd, komt er nu bij.
   await zetSignalenKlaar();
   terug("goed", "De pauze is opgeheven.");
+}
+
+/** Een vraag aan de andere volwassene: ze komt bij die persoon op Vandaag. */
+export async function stelVraagActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const tekst = String(formulier.get("vraag") ?? "").trim().replace(/\s+/g, " ");
+  const aan = String(formulier.get("aan") ?? "");
+  if (tekst.length < 3) terug("fout", "Typ wat je wil vragen.");
+  if (tekst.length > MAX_VRAAG) terug("fout", `Dat is te lang: hoogstens ${MAX_VRAAG} tekens.`);
+  const ander = (await lijstPersonen()).find((kandidaat) => kandidaat.id === aan && kandidaat.soort === "volwassene" && kandidaat.id !== persoon.id);
+  if (!ander) terug("fout", "Kies aan wie je het vraagt.");
+  const fout = await probeer(() => stelVraag(persoon.id, ander.id, tekst), "De vraag bewaren mislukt.");
+  if (fout) terug("fout", fout);
+  terug("goed", `Gevraagd aan ${ander.naam}. Het antwoord komt hier.`);
+}
+
+export async function antwoordVraagActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const id = String(formulier.get("vraag") ?? "");
+  const keuze = String(formulier.get("keuze") ?? "");
+  if (keuze !== "ja" && keuze !== "nee" && keuze !== "later") terug("fout", "Die keuze bestaat niet.");
+  let gelukt = false;
+  const fout = await probeer(async () => {
+    gelukt = keuze === "later" ? await stelVraagUit(persoon.id, id) : await beantwoordVraag(persoon.id, id, keuze);
+  }, "Antwoorden mislukt.");
+  if (fout) terug("fout", fout);
+  if (!gelukt) terug("fout", "Die vraag is al beantwoord, of ingetrokken.");
+  terug();
+}
+
+/** De vrager bergt een antwoord op, of trekt een vraag in waar nog geen antwoord op kwam. */
+export async function bergVraagOpActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const fout = await probeer(() => bergVraagOp(persoon.id, String(formulier.get("vraag") ?? "")), "Opbergen mislukt.");
+  if (fout) terug("fout", fout);
+  terug();
 }

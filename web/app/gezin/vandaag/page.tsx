@@ -5,13 +5,15 @@ import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { CHAT, MAX_BERICHT } from "@/lib/gezin/begrijpen";
 import { GEHEUGEN, dagVoluit, draagtTekst } from "@/lib/gezin/geheugen";
+import { GEZINSCHAT, MAX_VRAAG, vraagstand } from "@/lib/gezin/gezinschat";
+import { lijstVragen, ongelezen } from "@/lib/gezin/gezinschat-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { REACTIENAMEN, SIGNAALNAMEN, knoppenVoor, rondeTekst, wanneerKort } from "@/lib/gezin/signalen";
 import { laatsteRonde, lijstPauzes, lijstVandaag, type Vandaagregel } from "@/lib/gezin/signalen-opslag";
 import { gezinslid } from "@/lib/toegang";
 
 import { stuurBerichtActie } from "../chat/acties";
-import { haalTerugActie, hefPauzeOpActie, reageerActie, zetPauzeActie } from "./acties";
+import { antwoordVraagActie, bergVraagOpActie, haalTerugActie, hefPauzeOpActie, reageerActie, stelVraagActie, zetPauzeActie } from "./acties";
 
 export const dynamic = "force-dynamic";
 // Wat je hier ingeeft, wordt na het antwoord aan de browser begrepen, in dezelfde functie.
@@ -26,7 +28,13 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
 
   const dag = vandaag();
-  const [pauzes, personen, taken, ronde] = await Promise.all([lijstPauzes(), lijstPersonen(), lijstTaken(), laatsteRonde()]);
+  const [pauzes, personen, taken, ronde, vragen, nieuwInChat] = await Promise.all([lijstPauzes(), lijstPersonen(), lijstTaken(), laatsteRonde(), lijstVragen(lid.persoon.id), ongelezen(lid.persoon.id)]);
+  const persoonsnaam = (id: string) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
+  const anderen = personen.filter((persoon) => persoon.soort === "volwassene" && persoon.id !== lid.persoon.id);
+  const metStand = vragen.map((vraag) => ({ vraag, stand: vraagstand(vraag, lid.persoon.id, dag) }));
+  const aanMij = metStand.filter(({ stand }) => stand === "open");
+  const vanMij = metStand.filter(({ stand }) => stand === "wacht" || stand === "seintje" || stand === "beantwoord");
+  const uitgesteldeVragen = metStand.filter(({ stand }) => stand === "later").length;
   const beeld = await lijstVandaag(lid.persoon, pauzes);
   const taaknaam = new Map(taken.map((taak) => [taak.id, taak.naam]));
   const lopend = pauzes.filter((pauze) => pauze.van <= dag);
@@ -110,6 +118,62 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
         </form>
       ))}
 
+      {nieuwInChat > 0 ? (
+        <p className="melding let-op">
+          <Link href={GEZINSCHAT}>{nieuwInChat === 1 ? "1 nieuw bericht" : `${nieuwInChat} nieuwe berichten`} in de gezinschat</Link>
+        </p>
+      ) : null}
+
+      {aanMij.length > 0 || vanMij.length > 0 ? (
+        <section className="kaart vandaagblok" aria-labelledby="vragen">
+          <h2 id="vragen">Vragen</h2>
+          <ul className="signalen">
+            {aanMij.map(({ vraag }) => (
+              <li key={vraag.id} className="signaal">
+                <div>
+                  <strong>{vraag.tekst}</strong>
+                  <span className="hulp">{persoonsnaam(vraag.van_persoon_id)} vraagt het je · {dagTekst(vraag.created_at.slice(0, 10))}</span>
+                </div>
+                <div className="knoppenrij">
+                  {(["ja", "nee", "later"] as const).map((keuze, index) => (
+                    <form action={antwoordVraagActie} key={keuze}>
+                      <input type="hidden" name="vraag" value={vraag.id} />
+                      <input type="hidden" name="keuze" value={keuze} />
+                      <button type="submit" className={index === 0 ? "klein" : "stil klein"}>
+                        {keuze === "ja" ? "Ja" : keuze === "nee" ? "Nee" : "Later"}
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              </li>
+            ))}
+            {vanMij.map(({ vraag, stand }) => (
+              <li key={vraag.id} className={stand === "seintje" ? "signaal te-laat" : "signaal"}>
+                <div>
+                  <strong>{vraag.tekst}</strong>
+                  <span className="hulp">
+                    {stand === "beantwoord"
+                      ? `${persoonsnaam(vraag.aan_persoon_id)} zei ${vraag.antwoord}`
+                      : stand === "seintje"
+                        ? `${persoonsnaam(vraag.aan_persoon_id)} antwoordde nog niet, sinds ${dagTekst(vraag.created_at.slice(0, 10))}. Spreek er even over.`
+                        : `Gevraagd aan ${persoonsnaam(vraag.aan_persoon_id)}, nog geen antwoord`}
+                  </span>
+                </div>
+                <form action={bergVraagOpActie} className="knoppenrij">
+                  <input type="hidden" name="vraag" value={vraag.id} />
+                  <button type="submit" className="stil klein">
+                    {stand === "beantwoord" ? "Gezien" : "Intrekken"}
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+          {uitgesteldeVragen > 0 ? <p className="hulp">{uitgesteldeVragen === 1 ? "1 vraag komt morgen terug." : `${uitgesteldeVragen} vragen komen morgen terug.`}</p> : null}
+        </section>
+      ) : uitgesteldeVragen > 0 ? (
+        <p className="hulp">{uitgesteldeVragen === 1 ? "1 vraag komt morgen terug." : `${uitgesteldeVragen} vragen komen morgen terug.`}</p>
+      ) : null}
+
       <section className="kaart vandaagblok" aria-labelledby="nu">
         <h2 id="nu">Nu</h2>
         {nu.length === 0 ? (
@@ -140,6 +204,32 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
           Je komt daarna in de <Link href={CHAT}>chat</Link>, waar de hub zegt wat hij onthield.
         </p>
       </form>
+
+      {anderen.length > 0 ? (
+        <details className="meer-velden">
+          <summary>Iets vragen aan {anderen.map((persoon) => persoon.naam).join(" of ")}</summary>
+          <form action={stelVraagActie} className="kaart">
+            {anderen.length === 1 ? (
+              <input type="hidden" name="aan" value={anderen[0].id} />
+            ) : (
+              <>
+                <label htmlFor="aan">Aan wie</label>
+                <select id="aan" name="aan">
+                  {anderen.map((persoon) => (
+                    <option key={persoon.id} value={persoon.id}>
+                      {persoon.naam}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <label htmlFor="vraag">Je vraag, voor een ja of een nee</label>
+            <input id="vraag" name="vraag" maxLength={MAX_VRAAG} placeholder="Bijvoorbeeld: kan jij dinsdag Finn naar het zwemmen brengen?" required />
+            <button type="submit">Vragen</button>
+            <p className="hulp">De vraag komt op Vandaag en in de eerstvolgende melding. Antwoordt er na twee dagen niemand, dan zie jij dat hier; de ander krijgt geen tweede melding. In de chat kan het ook: “vraag {anderen[0].naam} of …”.</p>
+          </form>
+        </details>
+      ) : null}
 
       {beeld.later.length > 0 ? (
         <details className="meer-velden">
