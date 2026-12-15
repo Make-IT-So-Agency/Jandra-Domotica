@@ -24,6 +24,7 @@ import {
   zoekDing,
 } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
+import { zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
 const kaartpad = (id: string) => `${GEHEUGEN}/kaart/${id}`;
@@ -77,6 +78,8 @@ export async function voegKaartToeActie(formulier: FormData): Promise<void> {
     }));
   }, "Bewaren mislukt.");
   if (fout) terug(GEHEUGEN, "fout", fout);
+  // Wat morgen al te doen is, moet niet op de nachtelijke ronde wachten.
+  await zetSignalenKlaar();
   if (fotos < bijlagen.length) {
     terug(kaartpad(id), "fout", "Onthouden, maar niet elke foto hangt eraan. Kijk hieronder welke er staan.");
   }
@@ -141,6 +144,7 @@ export async function verbeterKaartActie(formulier: FormData): Promise<void> {
     id = await verbeterKaart(persoon.id, kaartId, { zin, gegevens: gelezen.gegevens, dingen: gelezen.dingen });
   }, "Verbeteren mislukt.");
   if (fout) terug(kaartpad(kaartId), "fout", fout);
+  await zetSignalenKlaar();
   terug(kaartpad(id), "goed", "Verbeterd. De vorige versie blijft bewaard.");
 }
 

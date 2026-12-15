@@ -9,7 +9,9 @@ import { leesBijlageIds } from "@/lib/gezin/bijlagen";
 import { isNummer } from "@/lib/gezin/geheugen";
 import { wisKaart, zetKaartZichtbaar } from "@/lib/gezin/geheugen-opslag";
 import { bewaarBericht, bewaarBewijs, wisGesprek, zetOpnieuwKlaar, zoekAntwoord } from "@/lib/gezin/gesprek-opslag";
+import { dagTekst } from "@/lib/gezin/afspraak";
 import { wijzigDrager } from "@/lib/gezin/opslag";
+import { meldAfspraak } from "@/lib/gezin/signalen-opslag";
 import { verwerkBron } from "@/lib/gezin/verwerken";
 import { vereistGezinslid } from "@/lib/toegang";
 
@@ -114,6 +116,9 @@ export async function beslisVoorstelActie(formulier: FormData): Promise<void> {
     }
     await bewaarBewijs(antwoord.id, { ...antwoord.bewijs, voorstel: { ...voorstel, staat: "bevestigd" } });
   }, "De afspraak wijzigen mislukt.");
+  if (gewijzigd > 0) {
+    await meldAfspraak(persoon.id, `${persoon.naam} wijzigde de afspraak langs de chat: ${gewijzigd === 1 ? "1 fase" : `${gewijzigd} fasen`}, vanaf ${dagTekst(voorstel.vanaf)}. Kijk het na op de pagina Afspraak.`);
+  }
   if (fout) terug("fout", gewijzigd > 0 ? `${fout} Een deel is wel al gewijzigd: kijk het na op de pagina Afspraak.` : fout);
   terug("goed", gewijzigd === 0 ? "Er was niets meer te wijzigen." : "De afspraak is gewijzigd. De vorige verdeling blijft bewaard in de geschiedenis.");
 }

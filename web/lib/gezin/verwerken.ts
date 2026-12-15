@@ -28,6 +28,7 @@ import { leesFotosVanBron } from "./bijlagen-opslag";
 import type { Ding, Kaart } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
+import { zetSignalenKlaar } from "./signalen-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "./opslag";
 
 /**
@@ -219,6 +220,8 @@ export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
     const bewaard = await db().rpc("gezin_verwerk_bron", { p_bron: bron.id, p_prive: prive, p_kaarten: kaarten, p_vandaag: dag });
     if (bewaard.error) throw new Error(bewaard.error.code === "P0001" ? bewaard.error.message : `Bewaren mislukt: ${bewaard.error.message}`);
     const nummers = (bewaard.data ?? []) as string[];
+    // Wat morgen al te doen is, moet niet op de nachtelijke ronde wachten.
+    if (nummers.length > 0) await zetSignalenKlaar();
 
     const bewijs: Bewijs = {
       kaarten: nummers.map((id, index) => ({ id, wat: kaarten[index]?.vervangt ? "bijgewerkt" : "nieuw" })),

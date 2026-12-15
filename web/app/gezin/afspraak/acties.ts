@@ -24,6 +24,7 @@ import {
   zoekTaak,
   type Taakgegevens,
 } from "@/lib/gezin/opslag";
+import { meldAfspraak } from "@/lib/gezin/signalen-opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
 const AFSPRAAK = `${GEZIN}/afspraak`;
@@ -89,7 +90,7 @@ export async function bewaarTaakActie(formulier: FormData): Promise<void> {
  * anders zette dan wat het formulier toonde, worden gewijzigd.
  */
 export async function bewaarDragersActie(formulier: FormData): Promise<void> {
-  const { gebruiker } = await vereistGezinslid();
+  const { gebruiker, persoon } = await vereistGezinslid();
 
   const taak = await zoekTaak(String(formulier.get("id") ?? ""));
   if (!taak) terug(AFSPRAAK, "fout", "Deze taak bestaat niet meer.");
@@ -117,10 +118,12 @@ export async function bewaarDragersActie(formulier: FormData): Promise<void> {
       if (uitkomst !== "ongewijzigd") gewijzigd.push(FASENAMEN[fase].toLowerCase());
     }
   } catch (fout) {
+    if (gewijzigd.length > 0) await meldAfspraak(persoon.id, `${persoon.naam} wijzigde de afspraak voor ${taak.naam}: ${gewijzigd.join(", ")}, vanaf ${dagTekst(vanaf)}.`);
     const al = gewijzigd.length > 0 ? ` Wel al gewijzigd: ${gewijzigd.join(", ")}.` : "";
     terug(pad, "fout", `${boodschap(fout, "De afspraak wijzigen mislukt.")}${al}`);
   }
 
   if (gewijzigd.length === 0) terug(pad, "goed", "Er was niets te wijzigen.");
+  await meldAfspraak(persoon.id, `${persoon.naam} wijzigde de afspraak voor ${taak.naam}: ${gewijzigd.join(", ")}, vanaf ${dagTekst(vanaf)}.`);
   terug(pad, "goed", `Gewijzigd vanaf ${dagTekst(vanaf)}: ${gewijzigd.join(", ")}.`);
 }
