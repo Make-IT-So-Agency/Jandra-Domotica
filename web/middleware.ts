@@ -13,7 +13,9 @@ const { auth } = NextAuth(authConfig);
  * sleutel en zitten daarom niet achter de Google-login. De setup-routes van
  * die bots wel: die zijn enkel voor de hoofdbeheerder. /extern/<token> is
  * voor een partij met een persoonlijke link van Bouw: elke pagina en actie
- * daar kijkt het token zelf na (zie lib/bouw/links.ts).
+ * daar kijkt het token zelf na (zie lib/bouw/links.ts). Het manifest, het
+ * pictogram en de service worker bevatten niets persoonlijks, en een gsm
+ * haalt ze op zonder aanmelding als je de app op je beginscherm zet.
  */
 export default auth((request) => {
   const { pathname } = request.nextUrl;
@@ -25,6 +27,9 @@ export default auth((request) => {
     pathname === "/api/telegram" ||
     pathname === "/api/bouw/telegram" ||
     pathname.startsWith("/extern/") ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname.startsWith("/pictogram/") ||
     pathname === "/login";
 
   if (openbaar || request.auth) return;
