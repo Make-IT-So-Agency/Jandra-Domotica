@@ -7,9 +7,12 @@ import { lijktEenAdres, mailStaatAan, verstuurMail } from "@/lib/mail";
 
 import { vandaag, type Persoon } from "./afspraak";
 import { isNummer } from "./geheugen";
-import { isMeldingsdienst, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Toestel } from "./meldingen";
-import { lijstPersonen } from "./opslag";
-import { lijstPauzes, lijstVandaag } from "./signalen-opslag";
+import { isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
+import { lijstKaarten } from "./geheugen-opslag";
+import { lijstDragers, lijstPersonen } from "./opslag";
+import { plus } from "./signalen";
+import { lijstPauzes, lijstVandaag, lijstVoorOverleg } from "./signalen-opslag";
+import { WEEK, maandagVan, weekbeeld, weekmelding } from "./week";
 
 /**
  * Meldingen versturen en bijhouden. De sleutels waarmee de server zich bij de
@@ -57,13 +60,14 @@ export async function wisToestel(persoonId: string, id: string): Promise<void> {
 export interface Meldinstellingen {
   ochtend: boolean;
   avond: boolean;
+  week: boolean;
   mail: boolean;
 }
 
 export async function leesInstellingen(persoonId: string): Promise<Meldinstellingen> {
-  const { data, error } = await db().from("gezin_meldinstellingen").select("ochtend, avond, mail").eq("persoon_id", persoonId).maybeSingle();
+  const { data, error } = await db().from("gezin_meldinstellingen").select("ochtend, avond, week, mail").eq("persoon_id", persoonId).maybeSingle();
   if (error) throw new Error(`De instellingen lezen mislukt: ${error.message}`);
-  return (data as Meldinstellingen | null) ?? { ochtend: true, avond: true, mail: true };
+  return (data as Meldinstellingen | null) ?? { ochtend: true, avond: true, week: true, mail: true };
 }
 
 export async function bewaarInstellingen(persoonId: string, instellingen: Meldinstellingen): Promise<void> {
@@ -170,28 +174,38 @@ export async function stuurRonde(nu: Date = new Date()): Promise<Rondeverslag> {
   const [personen, pauzes] = await Promise.all([lijstPersonen(), lijstPauzes()]);
   for (const persoon of personen.filter((kandidaat) => kandidaat.soort === "volwassene" && kandidaat.gebruiker_id)) {
     const instellingen = await leesInstellingen(persoon.id);
-    if (!instellingen[soort]) continue;
 
-    const beeld = await lijstVandaag(persoon, pauzes);
-    const bericht = stelMeldingOp(soort, beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag })), dag);
-    if (!bericht) {
-      verslag.nietsTeMelden += 1;
-      continue;
+    const stuur = async (welke: Rondesoort, bericht: Bericht | null) => {
+      if (!bericht) {
+        verslag.nietsTeMelden += 1;
+        return;
+      }
+      const aangemaakt = await db().from("gezin_meldingen").insert({ persoon_id: persoon.id, soort: welke, dag, aantal: bericht.aantal }).select("id").single();
+      if (aangemaakt.error) {
+        if (aangemaakt.error.code === "23505") verslag.alGedaan += 1;
+        else console.error("Gezin: een melding aanmaken mislukt:", aangemaakt.error.message);
+        return;
+      }
+      const uitkomst = await bezorg(persoon, bericht, instellingen.mail).catch((fout) => ({ kanaal: "geen" as Kanaal, fout: fout instanceof Error ? fout.message : "onbekende fout" }));
+      if (uitkomst.kanaal === "toestel") verslag.verstuurd += 1;
+      else if (uitkomst.kanaal === "mail") verslag.perMail += 1;
+      else verslag.nietBezorgd += 1;
+      const bewaard = await db().from("gezin_meldingen").update({ kanaal: uitkomst.kanaal, fout: uitkomst.fout?.slice(0, 500) ?? null }).eq("id", aangemaakt.data.id);
+      if (bewaard.error) console.error("Gezin: het resultaat van een melding bewaren mislukt:", bewaard.error.message);
+    };
+
+    if (instellingen[soort]) {
+      const beeld = await lijstVandaag(persoon, pauzes);
+      await stuur(soort, stelMeldingOp(soort, beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag })), dag));
     }
 
-    const aangemaakt = await db().from("gezin_meldingen").insert({ persoon_id: persoon.id, soort, dag, aantal: bericht.aantal }).select("id").single();
-    if (aangemaakt.error) {
-      if (aangemaakt.error.code === "23505") verslag.alGedaan += 1;
-      else console.error("Gezin: een melding aanmaken mislukt:", aangemaakt.error.message);
-      continue;
+    // Op zondagavond ook: De week staat klaar, voor het overleg.
+    if (soort === "avond" && isZondag(dag) && instellingen.week) {
+      const [kaarten, dragers, overleg] = await Promise.all([lijstKaarten(persoon.id), lijstDragers(), lijstVoorOverleg(persoon.id)]);
+      const aantal = weekbeeld(kaarten, plus(maandagVan(dag), 7), dragers, personen).reduce((som, weekdag) => som + weekdag.items.length, 0);
+      const teBespreken = overleg.bleefLiggen.length + overleg.kanNiet.length;
+      await stuur("week", { ...weekmelding(aantal, teBespreken), aantal, pad: `${WEEK}?week=volgende` });
     }
-
-    const uitkomst = await bezorg(persoon, bericht, instellingen.mail).catch((fout) => ({ kanaal: "geen" as Kanaal, fout: fout instanceof Error ? fout.message : "onbekende fout" }));
-    if (uitkomst.kanaal === "toestel") verslag.verstuurd += 1;
-    else if (uitkomst.kanaal === "mail") verslag.perMail += 1;
-    else verslag.nietBezorgd += 1;
-    const bewaard = await db().from("gezin_meldingen").update({ kanaal: uitkomst.kanaal, fout: uitkomst.fout?.slice(0, 500) ?? null }).eq("id", aangemaakt.data.id);
-    if (bewaard.error) console.error("Gezin: het resultaat van een melding bewaren mislukt:", bewaard.error.message);
   }
   return verslag;
 }
@@ -205,7 +219,7 @@ export async function stuurTest(persoon: Persoon): Promise<number> {
 }
 
 export interface Meldregel {
-  soort: Meldsoort | "test";
+  soort: Rondesoort | "test";
   dag: string;
   kanaal: "bezig" | Kanaal;
   aantal: number;

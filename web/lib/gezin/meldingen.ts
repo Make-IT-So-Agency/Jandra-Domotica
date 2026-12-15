@@ -12,8 +12,15 @@ import { plus, type Signaalsoort } from "./signalen";
 export const MELDINGEN = "/gezin/meldingen";
 
 export type Meldsoort = "ochtend" | "avond";
+/** Ook de melding van zondagavond dat De week klaarstaat. */
+export type Rondesoort = Meldsoort | "week";
 
-export const MELDNAMEN: Record<Meldsoort | "test", string> = { ochtend: "’s ochtends", avond: "de avond vooraf", test: "test" };
+export const MELDNAMEN: Record<Rondesoort | "test", string> = { ochtend: "’s ochtends", avond: "de avond vooraf", week: "De week", test: "test" };
+
+/** Of het zondag is in België: dan komt 's avonds ook De week. */
+export function isZondag(dag: string): boolean {
+  return new Date(`${dag}T00:00:00Z`).getUTCDay() === 0;
+}
 
 /** Het uur in België, 0 tot 23. */
 export function uurInBelgie(nu: Date): number {

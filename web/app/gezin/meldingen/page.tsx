@@ -29,7 +29,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
   return (
     <>
       <h1>Meldingen</h1>
-      <p className="inleiding">Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets.</p>
+      <p className="inleiding">Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij.</p>
 
       {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
       {!aan ? <div className="melding fout">Meldingen staan nog niet aan: de sleutels VAPID_PUBLIC_KEY en VAPID_PRIVATE_KEY ontbreken op de server. {mailStaatAan() ? "Tot dan komt de bundel per mail." : ""}</div> : null}
@@ -93,6 +93,10 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
         <label className="keuzevak">
           <input type="checkbox" name="avond" value="ja" defaultChecked={instellingen.avond} />
           ’s Avonds, rond 19 uur: wat morgen komt
+        </label>
+        <label className="keuzevak">
+          <input type="checkbox" name="week" value="ja" defaultChecked={instellingen.week} />
+          Op zondagavond: De week staat klaar, voor jullie overleg
         </label>
         <label className="keuzevak" style={{ marginBottom: 14 }}>
           <input type="checkbox" name="mail" value="ja" defaultChecked={instellingen.mail} />

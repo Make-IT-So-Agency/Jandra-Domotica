@@ -33,13 +33,15 @@ create table if not exists gezin_meldinstellingen (
   persoon_id  uuid     primary key references gezin_personen (id) on delete cascade,
   ochtend     boolean  not null default true,
   avond       boolean  not null default true,
+  -- Op zondagavond: De week staat klaar.
+  week        boolean  not null default true,
   mail        boolean  not null default true
 );
 
 create table if not exists gezin_meldingen (
   id          uuid         primary key default gen_random_uuid(),
   persoon_id  uuid         not null references gezin_personen (id) on delete cascade,
-  soort       text         not null check (soort in ('ochtend', 'avond', 'test')),
+  soort       text         not null check (soort in ('ochtend', 'avond', 'week', 'test')),
   dag         date         not null,
   -- Hoe ze aankwam: op een toestel, per mail, of niet.
   kanaal      text         not null default 'bezig' check (kanaal in ('bezig', 'toestel', 'mail', 'geen')),
@@ -48,7 +50,7 @@ create table if not exists gezin_meldingen (
   created_at  timestamptz  not null default now()
 );
 
--- Eén ochtend- en één avondmelding per persoon per dag. Een test mag zo vaak je wil.
+-- Eén melding van elke soort per persoon per dag. Een test mag zo vaak je wil.
 create unique index if not exists gezin_meldingen_uniek on gezin_meldingen (persoon_id, soort, dag) where soort <> 'test';
 create index if not exists gezin_meldingen_persoon on gezin_meldingen (persoon_id, created_at desc);
 
