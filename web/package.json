@@ -21,6 +21,7 @@
     "polygon-clipping": "^0.15.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "^0.34.5",
     "three": "0.186.1",
     "web-push": "^3.6.7",
     "zod": "^3.24.1"

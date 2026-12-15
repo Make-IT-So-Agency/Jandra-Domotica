@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { signOut } from "@/auth";
+import { Werker } from "@/components/werker";
 import { Zijmenu } from "@/components/zijmenu";
 import { lijstHuizen } from "@/lib/bouw/huizen";
 import { menuVoor } from "@/lib/navigatie";
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </form>
             }
           >
+            <Werker />
             {children}
           </Zijmenu>
         ) : (

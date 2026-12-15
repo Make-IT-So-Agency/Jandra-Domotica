@@ -16,6 +16,8 @@ const { auth } = NextAuth(authConfig);
  * daar kijkt het token zelf na (zie lib/bouw/links.ts). Het manifest, het
  * pictogram en de service worker bevatten niets persoonlijks, en een gsm
  * haalt ze op zonder aanmelding als je de app op je beginscherm zet.
+ * /api/gezin/in is voor een Opdracht op iPhone of iPad en kijkt zelf de
+ * persoonlijke sleutel na (zie lib/gezin/ingangen-opslag.ts).
  */
 export default auth((request) => {
   const { pathname } = request.nextUrl;
@@ -29,6 +31,7 @@ export default auth((request) => {
     pathname.startsWith("/extern/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
+    pathname === "/api/gezin/in" ||
     pathname.startsWith("/pictogram/") ||
     pathname === "/login";
 

@@ -6,6 +6,7 @@ import { isJpegBegin } from "@/lib/bouw/bestanden";
 import { db } from "@/lib/supabase";
 
 import {
+  FOTO_ZIJDE,
   EMMER,
   KOPIE,
   MAP,
@@ -114,6 +115,38 @@ export async function startBijlage(kijker: string, grootte: number): Promise<Ges
     throw new Error(`Opladen voorbereiden mislukt: ${toelating.error?.message ?? "geen antwoord van de opslag"}`);
   }
   return { id, uploadUrl: toelating.data.signedUrl, contentType: "image/jpeg" };
+}
+
+/**
+ * Een foto die langs de server binnenkomt (een Opdracht op iPhone of iPad)
+ * in plaats van uit de browser. De server verkleint ze zelf tot dezelfde
+ * maat, draait ze recht en laat alles vallen wat erin verstopt zit, ook de
+ * plaats waar ze genomen is. Geeft het nummer van de foto, klaar om aan een
+ * bron te hangen.
+ */
+export async function bewaarFotoVanBuiten(kijker: string, bytes: Uint8Array): Promise<string> {
+  let foto: Buffer;
+  try {
+    const { default: sharp } = await import("sharp");
+    foto = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize({ width: FOTO_ZIJDE, height: FOTO_ZIJDE, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+  } catch {
+    throw new Error("Dit bestand is geen foto die de hub kan lezen. Zet ze eerst om naar JPEG.");
+  }
+  const bezwaar = controleerAanbod(foto.length);
+  if (bezwaar) throw new Error(bezwaar);
+
+  const id = randomUUID();
+  const pad = maakPad(id);
+  const { error } = await db().from("gezin_bijlagen").insert({ id, van_persoon_id: kijker, pad, mime_type: "image/jpeg", grootte_bytes: foto.length });
+  if (error) throw new Error(`De foto bewaren mislukt: ${error.message}`);
+  const opgeladen = await emmer().upload(pad, foto, { contentType: "image/jpeg", upsert: false });
+  if (opgeladen.error) {
+    await db().from("gezin_bijlagen").delete().eq("id", id);
+    throw new Error(`De foto bewaren mislukt: ${opgeladen.error.message}`);
+  }
+  const klaar = await db().from("gezin_bijlagen").update({ status: "klaar" }).eq("id", id);
+  if (klaar.error) throw new Error(`De foto bewaren mislukt: ${klaar.error.message}`);
+  return id;
 }
 
 async function eigenBijlage(kijker: string, id: string): Promise<Bijlage | null> {

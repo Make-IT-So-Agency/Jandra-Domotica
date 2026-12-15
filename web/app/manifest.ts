@@ -12,6 +12,13 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#eef1ee",
     theme_color: "#1f2a26",
+    // Android: Jandra staat in het deelblad van elke app. De service worker vangt het gedeelde op.
+    share_target: {
+      action: "/gezin/delen/in",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "titel", text: "tekst", url: "url", files: [{ name: "fotos", accept: ["image/*"] }] },
+    },
     icons: [
       { src: "/pictogram/192", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/pictogram/512", sizes: "512x512", type: "image/png", purpose: "any" },
