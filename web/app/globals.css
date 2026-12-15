@@ -4188,3 +4188,107 @@ details.palet:not([open]) {
   max-height: 320px;
   object-fit: contain;
 }
+
+/* De chat van Gezin: wat jij zei staat rechts, wat de hub antwoordt links. */
+.gesprek {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.gesprek .beurt {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  max-width: min(640px, 92%);
+}
+
+.gesprek .beurt.ik {
+  justify-self: end;
+  justify-items: end;
+}
+
+.gesprek .ballon {
+  padding: 12px 14px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--radius-kaart, 14px);
+  background: var(--vlak);
+  overflow-wrap: anywhere;
+}
+
+.gesprek .beurt.ik .ballon {
+  background: var(--accent-zacht);
+  border-color: transparent;
+}
+
+.gesprek .ballon > p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.gesprek .ballon > :last-child {
+  margin-bottom: 0;
+}
+
+.gesprek .ballon h3 {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  color: var(--zacht);
+  font-weight: 600;
+}
+
+.gesprek .ballon h3:first-child {
+  margin-top: 0;
+}
+
+.gesprek .beurt > .melding {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0;
+}
+
+.bewijs {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.bewijs li {
+  display: grid;
+  gap: 3px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+}
+
+.bewijs q {
+  color: var(--zacht);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.bewijs .knoppenrij {
+  margin-top: 4px;
+  gap: 6px;
+}
+
+.chatveld textarea {
+  min-height: 72px;
+  margin-bottom: 12px;
+}
+
+.chatveld > .knoppenrij {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+/* Ook op de gsm blijven de knoppen van een item klein en naast elkaar. */
+.bewijs .knoppenrij > *,
+.bewijs .knoppenrij > form > button {
+  flex: 0 0 auto;
+  width: auto;
+}

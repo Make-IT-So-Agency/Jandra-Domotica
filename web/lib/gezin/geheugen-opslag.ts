@@ -325,3 +325,14 @@ export async function wisVerband(kijker: string, dingId: string, verbandId: stri
   const { error } = await db().from("gezin_verbanden").delete().eq("id", verbandId).or(`van_ding_id.eq.${dingId},naar_ding_id.eq.${dingId}`);
   if (error) throw zin(error, "Het verband wissen mislukt");
 }
+
+/** Deze kaarten, voor zover de kijker ze mag zien; ook wat voorbij of verbeterd is. Wat gewist is, ontbreekt. */
+export async function kaartenMetNummers(kijker: string, ids: string[]): Promise<Kaart[]> {
+  const geldig = [...new Set(ids.filter(isNummer))];
+  if (geldig.length === 0) return [];
+  const { data, error } = await db()
+    .rpc("gezin_kaarten_voor", { p_kijker: kijker, p_vandaag: vandaag(), p_zoek: null, p_soort: null, p_ding: null, p_kaart: null, p_ook_voorbij: true, p_max: 1000 })
+    .in("id", geldig);
+  if (error) throw zin(error, "Het geheugen lezen mislukt");
+  return (data ?? []) as Kaart[];
+}

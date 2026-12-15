@@ -78,7 +78,7 @@ export const claude: Dienst = {
         max_tokens: opdracht.maxTokens ?? STANDAARD_MAX_TOKENS,
         ...(opdracht.systeem ? { system: opdracht.systeem } : {}),
         messages: naarClaude(opdracht.berichten),
-        output_config: { effort: inspanning },
+        output_config: { effort: inspanning, ...(opdracht.vorm ? { format: { type: "json_schema" as const, schema: opdracht.vorm } } : {}) },
         ...(MET_UITWIJK.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       });
     } catch (fout) {

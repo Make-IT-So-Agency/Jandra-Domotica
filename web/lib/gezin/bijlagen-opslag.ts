@@ -282,3 +282,23 @@ export async function laatsteNazicht(): Promise<Nazicht | null> {
   if (error) throw new Error(`Het nazicht ophalen mislukt: ${error.message}`);
   return (data as Nazicht | null) ?? null;
 }
+
+/**
+ * De foto's van één bron als base64, om ze aan de AI-dienst te laten lezen.
+ * Enkel voor de server zelf: wie de bron mag zien, is dan al nagekeken. Een
+ * foto die niet te lezen valt, wordt overgeslagen.
+ */
+export async function leesFotosVanBron(bronId: string): Promise<string[]> {
+  const { data, error } = await db().from("gezin_bijlagen").select("pad").eq("bron_id", bronId).eq("status", "klaar").order("created_at");
+  if (error) throw new Error(`Foto's ophalen mislukt: ${error.message}`);
+  const fotos: string[] = [];
+  for (const { pad } of data ?? []) {
+    const { data: bestand, error: leesfout } = await emmer().download(pad as string);
+    if (leesfout || !bestand) {
+      console.error("Gezin: een foto lezen voor de AI-dienst mislukt", leesfout?.message ?? "leeg");
+      continue;
+    }
+    fotos.push(Buffer.from(await bestand.arrayBuffer()).toString("base64"));
+  }
+  return fotos;
+}

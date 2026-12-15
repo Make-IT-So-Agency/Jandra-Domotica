@@ -167,12 +167,13 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       naam: "Gezin",
       kort: "Gezin",
       icoon: "hart",
-      uitleg: "Wie wat draagt in ons gezin, en wat de hub daarover onthoudt.",
+      uitleg: "Wie wat draagt in ons gezin, wat de hub onthoudt, en het gesprek met de hub.",
       start: `${GEZIN}/afspraak`,
       secties: [
         {
           naam: null,
           paginas: [
+            { pad: `${GEZIN}/chat`, naam: "Chat" },
             { pad: `${GEZIN}/geheugen`, naam: "Geheugen" },
             { pad: `${GEZIN}/afspraak`, naam: "Afspraak" },
           ],
