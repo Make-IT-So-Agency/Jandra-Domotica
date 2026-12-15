@@ -29,7 +29,7 @@ Waar je iets niet weet of waar we niets over beslist hebben: zet het onder
 - **Wat het is**: een webapp voor ons gezin, met per functie een module.
   Nu: **Laadpalen** (laadkosten per vennootschap), **Vastgoed** (onze huizen,
   van plan tot woningdossier), **Gezin** (wie wat draagt, per taak en per
-  fase) en **Opvang** (enkel een Telegram-bot, nog zonder schermen).
+  fase, en het geheugen van de hub) en **Opvang** (enkel een Telegram-bot, nog zonder schermen).
 - **Stack**: Next.js 15 met de App Router en serveracties, React 19,
   TypeScript, op Vercel. Gegevens in Supabase (Postgres), enkel server-side
   met de service-sleutel; bestanden in een privé-bucket per module in Supabase

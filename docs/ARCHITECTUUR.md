@@ -220,6 +220,7 @@ bewaarde rapporten toont per kwartaalrapport of het vertrokken is.
 | `scripts/sql/` | Vragen aan de databank, via de workflow SQL uitvoeren |
 | `web/lib/rollen.ts` | Wie wat mag; puur, zonder databank, volledig getest |
 | `web/lib/mail.ts` | Mail versturen via Resend; staat uit zonder `RESEND_API_KEY` |
+| `web/lib/gezin/geheugen.ts`, `geheugen-opslag.ts` | Het geheugen van Gezin: bronnen, kaarten, dingen en verbanden. Lezen loopt langs `gezin_kaarten_voor` en `gezin_dingen_voor`, die de kijker meekrijgen: “enkel voor mij” wordt in de databank afgedwongen |
 | `web/lib/gezin/ai/` | De AI-dienst van Gezin: één deur (`vraagAi`), model en inspanning per soort werk in de databank, elk verbruik gelogd; staat uit zonder `ANTHROPIC_API_KEY` |
 | `web/lib/rapport-mail.ts` | Het bericht en de bijlagen van één kwartaalrapport |
 | `web/lib/toegang.ts` | De aangemelde gebruiker met zijn actuele rol |
