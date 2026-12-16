@@ -162,7 +162,7 @@ export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
 
     // Zonder sleutel wacht het bericht gewoon: er gaat geen poging verloren.
     const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
-    if (!heeftSleutel(lezen.dienst)) return "geen_sleutel";
+    if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
 
     const genomen = await db().rpc("gezin_neem_bron", { p_bron: bronId });
     if (genomen.error) throw new Error(genomen.error.message);
@@ -292,7 +292,7 @@ export async function verwerkGezinschat(meteen = false): Promise<Gezinschatuitko
   let regels: Chatregel[] = [];
   try {
     const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
-    if (!heeftSleutel(lezen.dienst)) return "geen_sleutel";
+    if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
     const genomen = await db().rpc("gezin_neem_gezinschat", { p_stil_seconden: meteen ? 0 : STIL_SECONDEN });
     if (genomen.error) throw new Error(genomen.error.message);
     regels = ((genomen.data ?? []) as Parameters<typeof alsRegel>[0][]).map(alsRegel).sort((a, b) => a.created_at.localeCompare(b.created_at));

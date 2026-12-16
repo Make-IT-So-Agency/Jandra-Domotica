@@ -2,11 +2,14 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { leesGeheim } from "../kluis";
+import { KLUIS_CLAUDE } from "../kluisregels";
 import { AiFout, type Antwoord, type Bericht, type Dienst, type Inspanning, type Opdracht } from "./soorten";
 
 /**
- * De adapter voor Claude, met de officiële SDK. De sleutel komt uit
- * ANTHROPIC_API_KEY, een geheim bij Vercel; hij staat nergens anders.
+ * De adapter voor Claude, met de officiële SDK. De sleutel komt uit de kluis
+ * (ingegeven op de pagina AI-dienst, versleuteld in de databank), en anders
+ * uit ANTHROPIC_API_KEY, een geheim bij Vercel. Wat in de app staat, wint.
  *
  * Wat hier bewust zo is:
  * - geen `thinking`-instelling: de huidige modellen denken altijd na, en hoe
@@ -19,16 +22,17 @@ import { AiFout, type Antwoord, type Bericht, type Dienst, type Inspanning, type
 const MET_UITWIJK = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
 const STANDAARD_MAX_TOKENS = 16_000;
 
-let client: Anthropic | null = null;
+let client: { sleutel: string; verbinding: Anthropic } | null = null;
 
-function sleutel(): string {
-  return (process.env.ANTHROPIC_API_KEY ?? "").trim();
+async function sleutel(): Promise<string> {
+  return (await leesGeheim(KLUIS_CLAUDE)) ?? (process.env.ANTHROPIC_API_KEY ?? "").trim();
 }
 
-function verbinding(): Anthropic {
-  // Twee minuten per poging: langer wacht geen enkel scherm van de hub.
-  client ??= new Anthropic({ apiKey: sleutel(), timeout: 120_000, maxRetries: 2 });
-  return client;
+async function verbinding(): Promise<Anthropic> {
+  const nu = await sleutel();
+  // Twee minuten per poging: langer wacht geen enkel scherm van de hub. Een andere sleutel is een nieuwe verbinding.
+  if (!client || client.sleutel !== nu) client = { sleutel: nu, verbinding: new Anthropic({ apiKey: nu, timeout: 120_000, maxRetries: 2 }) };
+  return client.verbinding;
 }
 
 function naarClaude(berichten: Bericht[]): Anthropic.Beta.BetaMessageParam[] {
@@ -66,14 +70,14 @@ function vertaal(fout: unknown): AiFout {
 export const claude: Dienst = {
   id: "claude",
 
-  heeftSleutel() {
-    return sleutel() !== "";
+  async heeftSleutel() {
+    return (await sleutel()) !== "";
   },
 
   async vraag(opdracht: Opdracht, model: string, inspanning: Inspanning): Promise<Antwoord> {
     let bericht: Anthropic.Beta.BetaMessage;
     try {
-      bericht = await verbinding().beta.messages.create({
+      bericht = await (await verbinding()).beta.messages.create({
         model,
         max_tokens: opdracht.maxTokens ?? STANDAARD_MAX_TOKENS,
         ...(opdracht.systeem ? { system: opdracht.systeem } : {}),

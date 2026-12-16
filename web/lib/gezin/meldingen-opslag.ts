@@ -10,6 +10,8 @@ import { isNummer } from "./geheugen";
 import { extraRegels, isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
 import { lijstKaarten } from "./geheugen-opslag";
 import { vraagstand, vraagzin } from "./gezinschat";
+import { bewaarGeheim, kluisstand, leesGeheim } from "./kluis";
+import { KLUIS_MELDINGEN, bronVanSleutel, leesMeldsleutels, type Bronvansleutel, type Meldsleutels } from "./kluisregels";
 import { lijstVragen, ongelezen, zetGemeld } from "./gezinschat-opslag";
 import { lijstDragers, lijstPersonen } from "./opslag";
 import { plus } from "./signalen";
@@ -17,20 +19,59 @@ import { lijstPauzes, lijstVandaag, lijstVoorOverleg } from "./signalen-opslag";
 import { WEEK, maandagVan, weekbeeld, weekmelding } from "./week";
 
 /**
- * Meldingen versturen en bijhouden. De sleutels waarmee de server zich bij de
- * meldingsdiensten bekendmaakt, staan enkel in de omgeving: VAPID_PUBLIC_KEY
- * en VAPID_PRIVATE_KEY. Zonder die twee staan meldingen uit, en zegt de
- * pagina Meldingen dat.
+ * Meldingen versturen en bijhouden. Het sleutelpaar waarmee de server zich
+ * bij de meldingsdiensten bekendmaakt, maakt de app zelf en bewaart ze in de
+ * kluis (versleuteld in de databank). Staat er geen in de kluis, dan gelden
+ * VAPID_PUBLIC_KEY en VAPID_PRIVATE_KEY uit de omgeving. Zonder sleutelpaar
+ * staan meldingen uit, en zegt de pagina Meldingen dat.
  */
 
 const TOESTELVELDEN = "id, naam, eindpunt, laatst_gelukt, laatst_mislukt, laatste_fout, mislukt_op_rij, created_at";
 
-export function publiekeSleutel(): string | null {
-  return process.env.VAPID_PUBLIC_KEY?.trim() || null;
+function uitOmgeving(): Meldsleutels | null {
+  const publiek = process.env.VAPID_PUBLIC_KEY?.trim();
+  const geheim = process.env.VAPID_PRIVATE_KEY?.trim();
+  return publiek && geheim ? { publiek, geheim } : null;
 }
 
-export function meldingenStaanAan(): boolean {
-  return Boolean(publiekeSleutel() && process.env.VAPID_PRIVATE_KEY?.trim() && adresVanDeApp());
+/** Het sleutelpaar: wat de app zelf maakte, wint van wat in de omgeving staat. */
+async function meldsleutels(): Promise<Meldsleutels | null> {
+  return leesMeldsleutels(await leesGeheim(KLUIS_MELDINGEN)) ?? uitOmgeving();
+}
+
+export async function publiekeSleutel(): Promise<string | null> {
+  return (await meldsleutels())?.publiek ?? null;
+}
+
+export async function meldingenStaanAan(): Promise<boolean> {
+  return Boolean(adresVanDeApp() && (await meldsleutels()));
+}
+
+export interface Meldsleutelstand {
+  bron: Bronvansleutel;
+  /** Of de app een adres heeft dat met https begint; zonder kan geen meldingsdienst ze terugvinden. */
+  adres: boolean;
+}
+
+export async function meldsleutelstand(): Promise<Meldsleutelstand> {
+  const stand = await kluisstand(KLUIS_MELDINGEN);
+  return { bron: bronVanSleutel(stand.aanwezig, stand.leesbaar && leesMeldsleutels(await leesGeheim(KLUIS_MELDINGEN)) !== null, uitOmgeving() !== null), adres: adresVanDeApp() !== null };
+}
+
+/**
+ * Maakt het sleutelpaar voor de meldingen en bewaart het in de kluis. Met
+ * `opnieuw` vervangt het een paar dat er al stond: dan moet elk toestel
+ * meldingen opnieuw aanzetten, dus de oude aanmeldingen gaan weg. Geeft false
+ * terug als er al een paar stond en `opnieuw` niet gevraagd is.
+ */
+export async function maakMeldsleutels(door: string, opnieuw = false): Promise<boolean> {
+  const paar = webpush.generateVAPIDKeys();
+  const bewaard = await bewaarGeheim(KLUIS_MELDINGEN, JSON.stringify({ publiek: paar.publicKey, geheim: paar.privateKey }), { zichtbaar: paar.publicKey, door, enkelNieuw: !opnieuw });
+  if (!bewaard) return false;
+  // Een aanmelding hoort bij het sleutelpaar waarmee ze gemaakt is: met een ander paar werkt ze niet meer.
+  const { error } = await db().from("gezin_toestellen").delete().not("id", "is", null);
+  if (error) console.error("Gezin: de oude aanmeldingen wissen mislukt:", error.message);
+  return true;
 }
 
 /** Het adres van de app: wie de meldingsdienst kan aanspreken als er iets misloopt. */
@@ -83,10 +124,9 @@ export async function bewaarInstellingen(persoonId: string, instellingen: Meldin
  * Geeft terug op hoeveel toestellen het aankwam.
  */
 export async function stuurNaarToestellen(persoonId: string, bericht: Bericht): Promise<number> {
-  const sleutel = publiekeSleutel();
-  const geheim = process.env.VAPID_PRIVATE_KEY?.trim();
+  const paar = await meldsleutels();
   const adres = adresVanDeApp();
-  if (!sleutel || !geheim || !adres) return 0;
+  if (!paar || !adres) return 0;
 
   const { data, error } = await db().from("gezin_toestellen").select(`${TOESTELVELDEN}, p256dh, auth`).eq("persoon_id", persoonId);
   if (error) throw new Error(`De toestellen lezen mislukt: ${error.message}`);
@@ -103,7 +143,7 @@ export async function stuurNaarToestellen(persoonId: string, bericht: Bericht): 
         const antwoord = await webpush.sendNotification(
           { endpoint: toestel.eindpunt, keys: { p256dh: toestel.p256dh, auth: toestel.auth } },
           JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad }),
-          { vapidDetails: { subject: adres, publicKey: sleutel, privateKey: geheim }, TTL: 6 * 60 * 60, urgency: "normal", timeout: 10_000 },
+          { vapidDetails: { subject: adres, publicKey: paar.publiek, privateKey: paar.geheim }, TTL: 6 * 60 * 60, urgency: "normal", timeout: 10_000 },
         );
         status = antwoord.statusCode;
       } catch (gevangen) {

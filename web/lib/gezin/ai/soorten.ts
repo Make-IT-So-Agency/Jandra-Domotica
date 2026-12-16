@@ -280,7 +280,7 @@ export class AiFout extends Error {
 /** Wat een adapter moet kunnen: zeggen of hij een sleutel heeft, en een opdracht uitvoeren. */
 export interface Dienst {
   id: string;
-  heeftSleutel(): boolean;
+  heeftSleutel(): boolean | Promise<boolean>;
   vraag(opdracht: Opdracht, model: string, inspanning: Inspanning): Promise<Antwoord>;
 }
 
@@ -327,9 +327,9 @@ export async function voerUit(
     kost(instelling.dienst, zoekModel(instelling.dienst, model) ? model : instelling.model, tokensIn, tokensUit);
 
   try {
-    if (!dienst.heeftSleutel()) {
+    if (!(await dienst.heeftSleutel())) {
       const naam = zoekDienst(instelling.dienst)?.sleutelnaam ?? "de sleutel";
-      throw new AiFout("geen_sleutel", `De sleutel van de AI-dienst ontbreekt (${naam}).`);
+      throw new AiFout("geen_sleutel", `De sleutel van de AI-dienst ontbreekt. Geef hem in op de pagina AI-dienst (of zet het geheim ${naam}).`);
     }
     const antwoord = await dienst.vraag(opdracht, instelling.model, instelling.inspanning);
     const bedrag = prijs(antwoord.model, antwoord.tokensIn, antwoord.tokensUit);

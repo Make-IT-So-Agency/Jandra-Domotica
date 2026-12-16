@@ -31,7 +31,7 @@ export default async function Chatpagina({ searchParams }: { searchParams: Promi
   const ik = lid.persoon.id;
 
   const [regels, personen, taken, instellingen] = await Promise.all([lijstGesprek(ik), lijstPersonen(), lijstTaken(), lijstInstellingen()]);
-  const sleutel = heeftSleutel(instellingen.find((instelling) => instelling.werk === "lezen")!.dienst);
+  const sleutel = await heeftSleutel(instellingen.find((instelling) => instelling.werk === "lezen")!.dienst);
   const dag = vandaag();
 
   const nummers = regels.flatMap((regel) => [...regel.bewijs.kaarten.map((kaart) => kaart.id), ...regel.bewijs.dubbels, ...regel.bewijs.vergeten]);
