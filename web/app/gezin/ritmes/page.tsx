@@ -6,12 +6,12 @@ import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { GEHEUGEN, ZEKERHEIDNAMEN, draagtTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
-import { BEGINRITME, geldendeRitmes, hoeVaak, openVoorstellen, type OpenVoorstel } from "@/lib/gezin/ritmes";
-import { lijstBeslist } from "@/lib/gezin/ritmes-opslag";
+import { BEGINRITME, geldendeRitmes, hoeVaak, openVoorstellen, zekerheidstekst, type OpenVoorstel } from "@/lib/gezin/ritmes";
+import { gehouden, geleerdOver, lijstBeslist, lijstHerkend } from "@/lib/gezin/ritmes-opslag";
 import { dragerVan } from "@/lib/gezin/week";
 import { gezinslid } from "@/lib/toegang";
 
-import { jaActie, neeActie, terughalenActie } from "./acties";
+import { jaActie, neeActie, nogNodigActie, terughalenActie } from "./acties";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ritmes" };
@@ -26,6 +26,9 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
   const dag = vandaag();
   const [kaarten, taken, personen, dragers, beslist] = await Promise.all([lijstKaarten(lid.persoon.id), lijstTaken(), lijstPersonen(), lijstDragers(), lijstBeslist()]);
   const ritmes = geldendeRitmes(kaarten, dag);
+  const [herkend, geleerd] = await Promise.all([lijstHerkend(lid.persoon.id, new Set(beslist.keys())), geleerdOver(ritmes.map((regel) => regel.kaart))]);
+  const blijft = gehouden(beslist);
+  const nogNodig = ritmes.filter((regel) => geleerd.get(regel.kaart.id)?.nogNodig && !blijft.has(regel.kaart.id));
   const open = openVoorstellen(taken, new Set(beslist.keys()), dag);
   const geweigerd = BEGINRITME.filter((voorstel) => beslist.get(voorstel.sleutel) === "nee");
   const taaknaam = new Map(taken.map((taak) => [taak.id, taak.naam]));
@@ -75,7 +78,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
                     <td>{volgende ? dagTekst(volgende) : "geen vaste dag"}</td>
                     <td>{kaart.taak_id ? (taaknaam.get(kaart.taak_id) ?? "") : ""}</td>
                     <td>{draagtTekst(kaart, personen) || (volgende ? dragerVan(kaart, volgende, dragers, personen).naam : "")}</td>
-                    <td>{ZEKERHEIDNAMEN[kaart.zekerheid]}</td>
+                    <td>{zekerheidstekst(ZEKERHEIDNAMEN[kaart.zekerheid], geleerd.get(kaart.id)?.gedaan ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -84,6 +87,84 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
         )}
         <p className="hulp">Een ritme wijzigen of stoppen doe je op zijn kaart: tik op de naam.</p>
       </section>
+
+      {nogNodig.length > 0 ? (
+        <section className="kaart vandaagblok" aria-labelledby="nognodig">
+          <h2 id="nognodig">Nog nodig?</h2>
+          <p className="hulp">Bij deze ritmes zeiden jullie de laatste twee keren “niet nodig”. De hub stopt niets zelf.</p>
+          <ul className="signalen">
+            {nogNodig.map(({ kaart }) => (
+              <li key={kaart.id} className="signaal">
+                <div>
+                  <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
+                    <strong>{kaart.titel}</strong>
+                  </Link>
+                  <span className="hulp">{hoeVaak(kaart.herhaling!)}</span>
+                </div>
+                <div className="knoppenrij">
+                  <form action={nogNodigActie}>
+                    <input type="hidden" name="kaart" value={kaart.id} />
+                    <input type="hidden" name="keuze" value="stop" />
+                    <button type="submit" className="klein">
+                      Stop dit ritme
+                    </button>
+                  </form>
+                  <form action={nogNodigActie}>
+                    <input type="hidden" name="kaart" value={kaart.id} />
+                    <input type="hidden" name="keuze" value="houden" />
+                    <button type="submit" className="stil klein">
+                      Houden
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {herkend.length > 0 ? (
+        <section className="kaart vandaagblok" aria-labelledby="herkend">
+          <h2 id="herkend">Herkend uit wat jullie ingaven</h2>
+          <p className="hulp">Dit kwam minstens drie keer terug, telkens even ver uit elkaar. Zeg ja en de hub zet het voortaan zelf klaar.</p>
+          <ul className="signalen">
+            {herkend.map((rij) => (
+              <li key={rij.sleutel} className="signaal">
+                <div>
+                  <strong>{rij.titel}</strong>
+                  <span className="hulp">
+                    {hoeVaak(rij.herhaling)}
+                    {rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op {rij.gezien.map(dagTekst).join(", ")}
+                  </span>
+                </div>
+                <div className="ritmeknoppen">
+                  <form action={jaActie} className="ritmeja">
+                    <input type="hidden" name="sleutel" value={rij.sleutel} />
+                    <input type="hidden" name="titel" value={rij.titel} />
+                    <input name="dag" type="date" defaultValue={rij.dag} required aria-label={`Volgende keer voor ${rij.titel}`} />
+                    <select name="herhaling" defaultValue={rij.herhaling} aria-label={`Hoe vaak voor ${rij.titel}`}>
+                      {KEUZES.map((keuze) => (
+                        <option key={keuze} value={keuze}>
+                          {hoeVaak(keuze)}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit" className="klein">
+                      Ja
+                    </button>
+                  </form>
+                  <form action={neeActie}>
+                    <input type="hidden" name="sleutel" value={rij.sleutel} />
+                    <button type="submit" className="stil klein">
+                      Nee
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="kaart vandaagblok" aria-labelledby="voorstellen">
         <h2 id="voorstellen">Voorstellen van de hub</h2>

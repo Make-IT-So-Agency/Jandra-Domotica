@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Taak } from "@/lib/gezin/afspraak";
 import type { Kaart } from "@/lib/gezin/geheugen";
-import { BEGINRITME, eersteKeer, geldendeRitmes, leesJa, openVoorstellen, taakVoor } from "@/lib/gezin/ritmes";
+import { BEGINRITME, eersteKeer, geldendeRitmes, herkenRitmes, kern, leerUitReacties, leesJa, openVoorstellen, ritmeIn, taakVoor, zekerheidstekst } from "@/lib/gezin/ritmes";
 
 const taak = (naam: string, over: Partial<Taak> = {}): Taak => ({ id: `t-${naam}`, naam, domein: "", volgorde: 10, af_is: null, actief: true, ...over });
 // De namen van blad 1.
@@ -119,5 +119,76 @@ describe("ja zeggen op een voorstel", () => {
     expect(typeof leesJa("2027-01-20", "dagelijks", "2026-12-16")).toBe("string");
     expect(typeof leesJa("2027-01-20", "", "2026-12-16")).toBe("string");
     expect(typeof leesJa("2020-01-20", "jaarlijks", "2026-12-16")).toBe("string");
+  });
+});
+
+describe("een ritme herkennen", () => {
+  const sleutel = (naam: string, herhaling: string) => `herkend:${naam}:${herhaling}`;
+  const keer = (id: string, wanneer: string, over: Partial<Kaart> = {}) => kaart({ id, soort: "gebeurtenis", titel: "Zwemmen Finn", herhaling: null, wanneer, ...over });
+
+  it("haalt de kern uit een titel: zonder hoofdletters, cijfers en leestekens", () => {
+    expect(kern("  Zwemmen  Finn (3)! ")).toBe("zwemmen finn");
+    expect(kern("Tandarts Noé")).toBe("tandarts noe");
+    expect(kern("12/01")).toBe("");
+  });
+
+  it("ziet enkel een ritme als elke stap even groot is, na minstens drie keer", () => {
+    expect(ritmeIn(["2026-12-01", "2026-12-08", "2026-12-15"])).toBe("wekelijks");
+    expect(ritmeIn(["2026-11-03", "2026-11-17", "2026-12-01"])).toBe("tweewekelijks");
+    expect(ritmeIn(["2026-10-01", "2026-11-01", "2026-12-02"])).toBe("maandelijks");
+    expect(ritmeIn(["2024-12-10", "2025-12-12", "2026-12-11"])).toBe("jaarlijks");
+    expect(ritmeIn(["2026-12-01", "2026-12-08"])).toBeNull();
+    expect(ritmeIn(["2026-12-01", "2026-12-08", "2026-12-08"])).toBeNull();
+    expect(ritmeIn(["2026-12-01", "2026-12-08", "2026-12-22"])).toBeNull();
+    expect(ritmeIn(["2026-12-01", "2026-12-04", "2026-12-07"])).toBeNull();
+  });
+
+  it("stelt een ritme voor met het bewijs en de eerstvolgende keer", () => {
+    const kaarten = [keer("a", "2026-12-01"), keer("b", "2026-12-08", { titel: "zwemmen Finn" }), keer("c", "2026-12-15")];
+    expect(herkenRitmes(kaarten, new Set(), "2026-12-16", sleutel)).toEqual([
+      { sleutel: "herkend:zwemmen finn:wekelijks", titel: "Zwemmen Finn", taak_id: null, herhaling: "wekelijks", gezien: ["2026-12-01", "2026-12-08", "2026-12-15"], dag: "2026-12-22" },
+    ]);
+    // De titel die het vaakst voorkomt wint; bij gelijkspel de kortste.
+    const namen = [keer("a", "2026-12-01", { titel: "Muziekles Noé" }), keer("b", "2026-12-08", { titel: "muziekles Noé" }), keer("c", "2026-12-15", { titel: "Muziekles Noé 3" }), keer("d", "2026-12-22", { titel: "Muziekles Noé" })];
+    expect(herkenRitmes(namen, new Set(), "2026-12-16", sleutel)[0].titel).toBe("Muziekles Noé");
+    // Staat de laatste keer nog voor de deur, dan is de volgende de keer daarna.
+    const straks = [keer("a", "2026-12-08"), keer("b", "2026-12-15"), keer("c", "2026-12-22")];
+    expect(herkenRitmes(straks, new Set(), "2026-12-16", sleutel)[0].dag).toBe("2026-12-29");
+  });
+
+  it("zwijgt als het al een ritme is, als er al over beslist is, of als het al lang stilviel", () => {
+    const kaarten = [keer("a", "2026-12-01"), keer("b", "2026-12-08"), keer("c", "2026-12-15")];
+    expect(herkenRitmes([...kaarten, kaart({ id: "r", titel: "Zwemmen Finn", herhaling: "wekelijks" })], new Set(), "2026-12-16", sleutel)).toEqual([]);
+    expect(herkenRitmes(kaarten, new Set(["herkend:zwemmen finn:wekelijks"]), "2026-12-16", sleutel)).toEqual([]);
+    expect(herkenRitmes(kaarten, new Set(), "2027-02-01", sleutel)).toEqual([]);
+  });
+
+  it("houdt taken uit elkaar en telt geen verbeterde of onzekere kaarten", () => {
+    const gemengd = [keer("a", "2026-12-01", { taak_id: "t1" }), keer("b", "2026-12-08", { taak_id: "t2" }), keer("c", "2026-12-15", { taak_id: "t1" })];
+    expect(herkenRitmes(gemengd, new Set(), "2026-12-16", sleutel)).toEqual([]);
+    const metOud = [keer("a", "2026-12-01"), keer("b", "2026-12-08", { opgevolgd_door: "x" }), keer("c", "2026-12-15", { staat: "te_bekijken" }), keer("d", "2026-12-22", { soort: "weetje" })];
+    expect(herkenRitmes(metOud, new Set(), "2026-12-16", sleutel)).toEqual([]);
+  });
+});
+
+describe("leren uit wat jullie afvinken", () => {
+  it("telt hoe vaak een ritme gedaan werd, één keer per dag", () => {
+    const geleerd = leerUitReacties([
+      { kaart_id: "k1", dag: "2026-12-01", reactie: "gedaan" },
+      { kaart_id: "k1", dag: "2026-12-01", reactie: "niet_nodig" },
+      { kaart_id: "k1", dag: "2026-12-08", reactie: "gedaan" },
+      { kaart_id: "k2", dag: "2026-12-08", reactie: "niet_nodig" },
+    ]);
+    expect(geleerd.get("k1")).toEqual({ gedaan: 2, nogNodig: false });
+    expect(geleerd.get("k2")).toEqual({ gedaan: 0, nogNodig: false });
+    expect(zekerheidstekst("gezegd", 2)).toBe("gezegd · 2 keer gedaan");
+    expect(zekerheidstekst("gezegd", 0)).toBe("gezegd");
+  });
+
+  it("vraagt of het nog nodig is na twee keer niet nodig op rij, niet eerder", () => {
+    const rij = (dag: string, reactie: "gedaan" | "niet_nodig") => ({ kaart_id: "k1", dag, reactie });
+    expect(leerUitReacties([rij("2026-12-01", "gedaan"), rij("2026-12-08", "niet_nodig"), rij("2026-12-15", "niet_nodig")]).get("k1")?.nogNodig).toBe(true);
+    expect(leerUitReacties([rij("2026-12-01", "niet_nodig"), rij("2026-12-08", "niet_nodig"), rij("2026-12-15", "gedaan")]).get("k1")?.nogNodig).toBe(false);
+    expect(leerUitReacties([rij("2026-12-15", "niet_nodig")]).get("k1")?.nogNodig).toBe(false);
   });
 });
