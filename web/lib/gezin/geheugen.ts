@@ -67,6 +67,8 @@ export interface Kaart {
   opgevolgd_door: string | null;
   vervalt_op: string | null;
   citaat: string | null;
+  /** Het vrije deel van een kaart. Nu: wie rijdt en wat mee moet (zie leesExtra). */
+  kenmerken?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -170,9 +172,50 @@ export function draagtTekst(kaart: Pick<Kaart, "draagt_soort" | "draagt_persoon_
   return "";
 }
 
+/** Hoeveel dingen "mee" hoogstens telt, en hoe lang één ding mag zijn. */
+export const MAX_MEE = 10;
+export const MAX_MEE_LENGTE = 60;
+
+/** Wat een afspraak meer zegt dan wanneer en wie: wie rijdt en wat mee moet. */
+export interface Extra {
+  /** Het nummer van de volwassene die rijdt. */
+  rijdt: string | null;
+  mee: string[];
+}
+
+/** Maakt een lijst van wat mee moet proper: korte woorden, geen dubbels, hoogstens tien. */
+export function schoonMee(lijst: unknown): string[] {
+  const uit: string[] = [];
+  for (const deel of Array.isArray(lijst) ? lijst : []) {
+    if (typeof deel !== "string") continue;
+    const woord = deel.trim().replace(/\s+/g, " ").slice(0, MAX_MEE_LENGTE);
+    if (woord && !uit.some((bestaand) => bestaand.toLowerCase() === woord.toLowerCase())) uit.push(woord);
+  }
+  return uit.slice(0, MAX_MEE);
+}
+
+/** Leest wie rijdt en wat mee moet uit het vrije deel van een kaart. Wie rijdt, moet een volwassene van het gezin zijn. */
+export function leesExtra(kenmerken: unknown, personen: Persoon[]): Extra {
+  const ruw = typeof kenmerken === "object" && kenmerken !== null ? (kenmerken as { rijdt?: unknown; mee?: unknown }) : {};
+  const rijdt = personen.find((persoon) => persoon.id === ruw.rijdt && persoon.soort === "volwassene");
+  return { rijdt: rijdt?.id ?? null, mee: schoonMee(ruw.mee) };
+}
+
+/** Het vrije deel zoals het bewaard wordt: enkel wat ingevuld is. */
+export function maakKenmerken(extra: Extra): Record<string, unknown> {
+  return { ...(extra.rijdt ? { rijdt: extra.rijdt } : {}), ...(extra.mee.length > 0 ? { mee: extra.mee } : {}) };
+}
+
+/** "Jan rijdt · mee: zwemzak, handdoek", of leeg. */
+export function extraTekst(kaart: Pick<Kaart, "kenmerken">, personen: Persoon[]): string {
+  const extra = leesExtra(kaart.kenmerken, personen);
+  const rijdt = personen.find((persoon) => persoon.id === extra.rijdt)?.naam;
+  return [rijdt ? `${rijdt} rijdt` : "", extra.mee.length > 0 ? `mee: ${extra.mee.join(", ")}` : ""].filter(Boolean).join(" · ");
+}
+
 /** De regel onder de titel in een lijst: soort, wanneer, wie, en wat opvalt. */
 export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string): string {
-  const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen)];
+  const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen), extraTekst(kaart, personen)];
   if (kaart.vervalt_op) delen.push(`vervalt op ${dagVoluit(kaart.vervalt_op)}`);
   if (kaart.zekerheid !== "gezegd") delen.push(ZEKERHEIDNAMEN[kaart.zekerheid]);
   if (kaart.staat === "voorgesteld") delen.push("voorgesteld");
@@ -206,6 +249,8 @@ export interface Kaartgegevens {
   tijdstip: string | null;
   herhaling: Herhaling | null;
   vervalt_op: string | null;
+  /** Wie rijdt en wat mee moet. Niet meegegeven bij een verbetering: dan blijft wat de kaart had. */
+  kenmerken?: Record<string, unknown>;
 }
 
 export interface Kaartformulier {
@@ -231,6 +276,8 @@ export function leesKaartformulier(
   const vervaltOp = veld("vervalt_op");
   const taak = veld("taak");
   const draagt = veld("draagt");
+  const rijdt = veld("rijdt");
+  const mee = veld("mee");
 
   if (!isKaartsoort(soort)) return "Kies wat het is: een gebeurtenis, iets te doen, een weetje, een voorkeur of een ritme.";
   if (!titel) return "Geef het een titel.";
@@ -244,6 +291,8 @@ export function leesKaartformulier(
   if (soort === "gebeurtenis" && !wanneer) return "Een gebeurtenis heeft een dag nodig.";
   if (soort === "ritme" && !herhaling) return "Een ritme komt terug: kies hoe vaak.";
   if (taak && !taken.some((kandidaat) => kandidaat.id === taak)) return "Die taak bestaat niet meer.";
+  if (rijdt && !personen.some((kandidaat) => kandidaat.id === rijdt && kandidaat.soort === "volwassene")) return "Kies wie rijdt uit de lijst.";
+  if ((rijdt || mee.trim()) && !wanneer) return "Wie rijdt en wat mee moet, hoort bij een dag: kies ook een dag.";
 
   let draagtSoort: Kaartgegevens["draagt_soort"] = null;
   let draagtPersoon: string | null = null;
@@ -268,6 +317,7 @@ export function leesKaartformulier(
       tijdstip: tijdstip || null,
       herhaling: herhaling ? (herhaling as Herhaling) : null,
       vervalt_op: vervaltOp || null,
+      kenmerken: maakKenmerken({ rijdt: rijdt || null, mee: schoonMee(mee.split(/[,;\n]/)) }),
     },
     dingen: splitsDingen(veld("dingen")),
   };

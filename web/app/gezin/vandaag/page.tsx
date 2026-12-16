@@ -4,7 +4,7 @@ import Link from "next/link";
 import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { CHAT, MAX_BERICHT } from "@/lib/gezin/begrijpen";
-import { GEHEUGEN, dagVoluit, draagtTekst } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, dagVoluit, draagtTekst, extraTekst } from "@/lib/gezin/geheugen";
 import { GEZINSCHAT, MAX_VRAAG, vraagstand } from "@/lib/gezin/gezinschat";
 import { lijstVragen, ongelezen } from "@/lib/gezin/gezinschat-opslag";
 import { MAIL } from "@/lib/gezin/mail-in";
@@ -61,6 +61,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       signaal.soort === "vervalt" ? `op ${dagTekst(signaal.dag)}` : [wanneer, kaart.tijdstip?.slice(0, 5)].filter(Boolean).join(" om "),
       kaart.taak_id ? taaknaam.get(kaart.taak_id) : "",
       draagtTekst(kaart, personen),
+      extraTekst(kaart, personen),
     ]
       .filter(Boolean)
       .join(" · ");

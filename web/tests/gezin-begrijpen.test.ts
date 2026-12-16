@@ -6,6 +6,7 @@ import {
   dragerVoor,
   geheugenblok,
   haalJson,
+  kaartenTekst,
   leesBewijs,
   leesKeuze,
   leesUitkomst,
@@ -371,5 +372,38 @@ describe("het gesprek", () => {
     expect(verwerking(bron({ pogingen: 1, gestart_op: "2026-12-15T09:40:00Z" }), true, nu)).toBe("wacht");
     // Nooit begonnen en al een tijd oud: de poging na het antwoord is verloren gegaan.
     expect(verwerking(bron({ created_at: "2026-12-15T09:50:00Z" }), true, nu)).toBe("wacht");
+  });
+});
+
+describe("wie rijdt en wat mee moet", () => {
+  const eerste = (ruw: unknown, ctx = context()) => gelezen(ruw, ctx).items[0].gegevens;
+
+  it("neemt een volwassene als chauffeur en een propere lijst van wat mee moet", () => {
+    const gegevens = eerste(antwoord({ items: [item({ rijdt: "sandra", mee: [" zwemzak ", "Zwemzak", "handdoek", "", 7] })] }));
+    expect(gegevens.kenmerken).toEqual({ rijdt: SANDRA.id, mee: ["zwemzak", "handdoek"] });
+  });
+
+  it("laat weg wie geen volwassene van het gezin is, en alles bij wat geen gebeurtenis op een dag is", () => {
+    expect(eerste(antwoord({ items: [item({ rijdt: "Finn", mee: [] })] })).kenmerken).toEqual({});
+    expect(eerste(antwoord({ items: [item({ rijdt: "de buurvrouw" })] })).kenmerken).toEqual({});
+    expect(eerste(antwoord({ items: [item({ soort: "te_doen", rijdt: "Jan", mee: ["zwemzak"] })] })).kenmerken).toEqual({});
+    expect(eerste(antwoord({ items: [item({ wanneer: GEEN, rijdt: "Jan", mee: ["zwemzak"] })] })).kenmerken).toEqual({});
+  });
+
+  it("werkt ook als de AI de velden niet meegeeft", () => {
+    expect(eerste(antwoord({ items: [item()] })).kenmerken).toEqual({});
+  });
+
+  it("houdt bij een verbetering wat de kaart had, tenzij het bericht iets anders zegt", () => {
+    const ctx = context({ kaarten: [{ kaart: kaart("k1", { kenmerken: { rijdt: JAN.id, mee: ["zwemzak"] } }), dingen: [] }] });
+    const zelfde = eerste(antwoord({ items: [item({ verhouding: "vervangt", bestaand: "K1", tijdstip: "15:00" })] }), ctx);
+    expect(zelfde.kenmerken).toEqual({ rijdt: JAN.id, mee: ["zwemzak"] });
+    const anders = eerste(antwoord({ items: [item({ verhouding: "vervangt", bestaand: "K1", rijdt: "Sandra", mee: ["duikbril"] })] }), ctx);
+    expect(anders.kenmerken).toEqual({ rijdt: SANDRA.id, mee: ["duikbril"] });
+  });
+
+  it("toont aan de AI wat de kaart al zegt", () => {
+    const ctx = context({ kaarten: [{ kaart: kaart("k1", { kenmerken: { rijdt: JAN.id, mee: ["zwemzak"] } }), dingen: [] }] });
+    expect(kaartenTekst(ctx)).toContain("Jan rijdt · mee: zwemzak");
   });
 });

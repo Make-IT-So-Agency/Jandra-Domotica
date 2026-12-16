@@ -32,7 +32,7 @@ import {
   type Bezet,
   type Gelezen,
 } from "./agenda";
-import { GEHEUGEN } from "./geheugen";
+import { GEHEUGEN, extraTekst } from "./geheugen";
 import { dingenVanKaart, lijstKaarten, verbeterKaart, voegKaartToe, zoekKaart } from "./geheugen-opslag";
 import { bewaarGeheim, leesGeheim, wisGeheim } from "./kluis";
 import { lijstDragers, lijstPersonen } from "./opslag";
@@ -359,7 +359,7 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
     const basis = (process.env.AUTH_URL ?? "").trim().replace(/\/+$/, "");
     const gewenst = kaarten
       .filter((kaart) => hoortInAgenda(kaart, dag))
-      .map((kaart) => ({ kaartId: kaart.id, afspraak: alsAfspraak(kaart, dragerVan(kaart, kaart.wanneer! >= dag ? kaart.wanneer! : dag, dragers, personen).naam, `${basis}${GEHEUGEN}/kaart/${kaart.id}`) }));
+      .map((kaart) => ({ kaartId: kaart.id, afspraak: alsAfspraak(kaart, dragerVan(kaart, kaart.wanneer! >= dag ? kaart.wanneer! : dag, dragers, personen).naam, `${basis}${GEHEUGEN}/kaart/${kaart.id}`, extraTekst(kaart, personen)) }));
     const wil = new Set(gewenst.map((rij) => rij.kaartId));
     const plan = planRonde(gewenst, items, await opvolgers(items.filter((item) => !wil.has(item.kaart_id)).map((item) => item.kaart_id)));
     verslag.wacht = plan.rest;

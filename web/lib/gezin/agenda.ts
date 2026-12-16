@@ -72,14 +72,15 @@ function plusMinuten(dag: string, tijdstip: string, minuten: number): string {
 /**
  * Een kaart als afspraak voor Google. Zonder uur is het een hele dag (het
  * einde is bij Google de dag erna); met een uur duurt ze een uur. `drager`
- * is de naam van wie het draagt, `link` het adres van de kaart in de hub.
+ * is de naam van wie het draagt, `link` het adres van de kaart in de hub,
+ * `extra` wie rijdt en wat mee moet.
  */
-export function alsAfspraak(kaart: Kaart, drager: string, link: string): Afspraak {
+export function alsAfspraak(kaart: Kaart, drager: string, link: string, extra = ""): Afspraak {
   const dag = kaart.wanneer!;
   const tijdstip = kaart.tijdstip && /^\d{2}:\d{2}/.test(kaart.tijdstip) ? kaart.tijdstip.slice(0, 5) : null;
   const afspraak: Afspraak = {
     summary: kaart.titel.slice(0, 300),
-    description: [kaart.tekst.trim(), drager ? `Draagt: ${drager}` : "", link].filter(Boolean).join("\n\n").slice(0, 4000),
+    description: [kaart.tekst.trim(), drager ? `Draagt: ${drager}` : "", extra, link].filter(Boolean).join("\n\n").slice(0, 4000),
     start: tijdstip ? { dateTime: `${dag}T${tijdstip}:00`, timeZone: TIJDZONE } : { date: dag },
     end: tijdstip ? { dateTime: plusMinuten(dag, tijdstip, DUUR_MINUTEN), timeZone: TIJDZONE } : { date: plus(dag, 1) },
     extendedProperties: { private: { jandraKaart: kaart.id } },
