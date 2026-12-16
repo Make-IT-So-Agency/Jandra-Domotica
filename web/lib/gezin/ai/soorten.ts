@@ -234,7 +234,9 @@ export function duurTekst(ms: number | null): string {
 /** Eén deel van een bericht: tekst, of een beeld als base64. */
 export type Berichtdeel =
   | { soort: "tekst"; tekst: string }
-  | { soort: "beeld"; mediatype: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; base64: string };
+  | { soort: "beeld"; mediatype: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; base64: string }
+  /** Een pdf, zoals een factuur in bijlage bij een mail. */
+  | { soort: "document"; mediatype: "application/pdf"; base64: string };
 
 export interface Bericht {
   rol: "gebruiker" | "hub";

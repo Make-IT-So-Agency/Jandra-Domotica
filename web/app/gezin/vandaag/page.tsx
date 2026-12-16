@@ -7,6 +7,10 @@ import { CHAT, MAX_BERICHT } from "@/lib/gezin/begrijpen";
 import { GEHEUGEN, dagVoluit, draagtTekst } from "@/lib/gezin/geheugen";
 import { GEZINSCHAT, MAX_VRAAG, vraagstand } from "@/lib/gezin/gezinschat";
 import { lijstVragen, ongelezen } from "@/lib/gezin/gezinschat-opslag";
+import { MAIL } from "@/lib/gezin/mail-in";
+import { AGENDA } from "@/lib/gezin/agenda";
+import { zoekKoppeling } from "@/lib/gezin/agenda-opslag";
+import { telWachtend } from "@/lib/gezin/mail-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { REACTIENAMEN, SIGNAALNAMEN, knoppenVoor, rondeTekst, wanneerKort } from "@/lib/gezin/signalen";
 import { laatsteRonde, lijstPauzes, lijstVandaag, type Vandaagregel } from "@/lib/gezin/signalen-opslag";
@@ -28,7 +32,17 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
 
   const dag = vandaag();
-  const [pauzes, personen, taken, ronde, vragen, nieuwInChat] = await Promise.all([lijstPauzes(), lijstPersonen(), lijstTaken(), laatsteRonde(), lijstVragen(lid.persoon.id), ongelezen(lid.persoon.id)]);
+  const [pauzes, personen, taken, ronde, vragen, nieuwInChat, wachtendeMail, koppeling] = await Promise.all([
+    lijstPauzes(),
+    lijstPersonen(),
+    lijstTaken(),
+    laatsteRonde(),
+    lijstVragen(lid.persoon.id),
+    ongelezen(lid.persoon.id),
+    telWachtend().catch(() => 0),
+    zoekKoppeling(lid.persoon.id).catch(() => null),
+  ]);
+  const agendaVerlopen = koppeling?.staat === "verlopen";
   const persoonsnaam = (id: string) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
   const anderen = personen.filter((persoon) => persoon.soort === "volwassene" && persoon.id !== lid.persoon.id);
   const metStand = vragen.map((vraag) => ({ vraag, stand: vraagstand(vraag, lid.persoon.id, dag) }));
@@ -121,6 +135,18 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       {nieuwInChat > 0 ? (
         <p className="melding let-op">
           <Link href={GEZINSCHAT}>{nieuwInChat === 1 ? "1 nieuw bericht" : `${nieuwInChat} nieuwe berichten`} in de gezinschat</Link>
+        </p>
+      ) : null}
+
+      {agendaVerlopen ? (
+        <p className="melding let-op">
+          <Link href={AGENDA}>Je Google Agenda is losgeraakt</Link>: koppel opnieuw om ze bij te houden.
+        </p>
+      ) : null}
+
+      {wachtendeMail > 0 ? (
+        <p className="melding let-op">
+          <Link href={MAIL}>{wachtendeMail === 1 ? "1 mail wacht" : `${wachtendeMail} mails wachten`} op jullie keuze</Link>
         </p>
       ) : null}
 

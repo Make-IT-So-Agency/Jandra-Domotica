@@ -32,6 +32,7 @@ export default auth((request) => {
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
     pathname === "/api/gezin/in" ||
+    pathname === "/api/gezin/mail" ||
     pathname.startsWith("/pictogram/") ||
     pathname === "/login";
 

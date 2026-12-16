@@ -30,6 +30,17 @@ import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
 import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
 import { alsRegel, bewaarHubregel, eerderBegonnen, geefTerug, lijstGezinschat, sluitAf, type Chatregel } from "./gezinschat-opslag";
+import {
+  MAX_BEELD_BYTES,
+  MAX_MAILPOGINGEN,
+  MAX_MAILS_PER_DAG,
+  MAX_PDF_BYTES,
+  brontekst,
+  keurMail,
+  kiesBijlagen,
+  mailtekst,
+} from "./mail-in";
+import { gelezenVandaag, gezinsadressen, haalBijlage, haalBijlagen, haalMail, lijstAfzenders, lijstTeLezen, werkMailBij, zoekMail, type Mail } from "./mail-opslag";
 import { rondeOp, uurInBelgie } from "./meldingen";
 import { opPauze } from "./signalen";
 import { weekbeeld } from "./week";
@@ -77,8 +88,8 @@ async function metDingen(kaarten: Kaart[], dingen: Ding[]): Promise<Geheugenkaar
   return kaarten.map((kaart) => ({ kaart, dingen: perKaart.get(kaart.id) ?? [] }));
 }
 
-function bericht(tekst: string, fotos: string[]): Berichtdeel[] {
-  return [...fotos.map((base64) => ({ soort: "beeld" as const, mediatype: "image/jpeg" as const, base64 })), { soort: "tekst" as const, tekst }];
+function bericht(tekst: string, fotos: string[], pdfs: string[] = []): Berichtdeel[] {
+  return [...pdfs.map((base64) => ({ soort: "document" as const, mediatype: "application/pdf" as const, base64 })), ...fotos.map((base64) => ({ soort: "beeld" as const, mediatype: "image/jpeg" as const, base64 })), { soort: "tekst" as const, tekst }];
 }
 
 /**
@@ -436,4 +447,187 @@ export async function laatHubBeginnen(nu: Date = new Date()): Promise<number> {
   if (punten.length === 0) return 0;
   await bewaarHubregel({ soort: "begin", tekst: begintekst(punten, dag), gegevens: { punten }, bronId: null });
   return punten.length;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mail                                                                */
+/* ------------------------------------------------------------------ */
+
+export type Mailuitkomst = "verwerkt" | "wacht" | "geen_sleutel" | "vol" | "bezet" | "niets" | "mislukt";
+
+async function meldMailMislukt(mail: Mail, fout: unknown): Promise<void> {
+  const zin = fout instanceof AiFout || fout instanceof Error ? fout.message : "Het lezen liep mis.";
+  if (!(fout instanceof AiFout)) console.error("Gezin: een mail lezen mislukt:", fout instanceof Error ? fout.message : fout);
+  // De poging is al geteld toen ze begon.
+  const op = mail.pogingen + 1 >= MAX_MAILPOGINGEN;
+  await werkMailBij(mail.id, { gestart_op: null, laatste_fout: zin.slice(0, 300), ...(op ? { staat: "mislukt" } : {}) }, ["te_lezen"]).catch((gevangen) =>
+    console.error("Gezin: de mislukte mail noteren mislukt:", gevangen instanceof Error ? gevangen.message : gevangen),
+  );
+}
+
+/** Een foto uit een mail, verkleind en rechtgezet zoals elke foto die de hub leest. Wordt niet bewaard. */
+async function alsFoto(bytes: Uint8Array): Promise<string | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    return (await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer()).toString("base64");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Leest één mail die binnenkwam. De tekst en de bijlagen worden bij Resend
+ * opgehaald en gaan naar de AI-dienst; bewaard wordt enkel wat de hub eruit
+ * onthoudt, met de tekst van de mail als bron. Een mail is van het hele
+ * gezin: de AI krijgt enkel mee wat het hele gezin ziet, en een mail levert
+ * nooit een voorkeur, een wijziging van de afspraak of iets om te vergeten op.
+ * Gooit nooit.
+ */
+export async function verwerkMail(mailId: string): Promise<Mailuitkomst> {
+  let mail: Mail | null = null;
+  try {
+    mail = await zoekMail(mailId);
+    if (!mail || mail.staat !== "te_lezen") return "niets";
+    const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
+    if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
+    // Een stortvloed aan mail mag de rekening van de AI-dienst niet doen oplopen: de rest wacht tot morgen.
+    if ((await gelezenVandaag()) >= MAX_MAILS_PER_DAG) return "vol";
+    const genomen = await db().rpc("gezin_neem_mail", { p_mail: mailId });
+    if (genomen.error) throw new Error(genomen.error.message);
+    if (genomen.data !== true) return "bezet";
+  } catch (fout) {
+    console.error("Gezin: een mail nemen om te lezen mislukt:", fout instanceof Error ? fout.message : fout);
+    return "mislukt";
+  }
+
+  let bronId: string | null = null;
+  try {
+    const inhoud = await haalMail(mail.resend_id);
+    let doorgestuurdDoor = mail.van_persoon_id;
+    // Koos een gezinslid zelf om deze mail te lezen, dan is de keuring voorbij.
+    if (!mail.reden) {
+      const keuring = keurMail(mail.van, inhoud.echtheid, await gezinsadressen(), await lijstAfzenders());
+      if (keuring.wat === "weg") {
+        await werkMailBij(mail.id, { staat: "weg", gestart_op: null });
+        return "niets";
+      }
+      if (keuring.wat === "wacht") {
+        await werkMailBij(mail.id, { staat: "wacht", reden: keuring.reden, van_persoon_id: null, gestart_op: null, pogingen: 0 });
+        return "wacht";
+      }
+      doorgestuurdDoor = keuring.persoonId;
+    }
+
+    const tekst = mailtekst(inhoud);
+    const gekozenBijlagen = mail.bijlagen > 0 ? kiesBijlagen(await haalBijlagen(mail.resend_id)) : { pdfs: [], beelden: [], overgeslagen: 0 };
+    let overgeslagen = gekozenBijlagen.overgeslagen;
+    const pdfs: string[] = [];
+    for (const pdf of gekozenBijlagen.pdfs) {
+      const bytes = await haalBijlage(pdf, MAX_PDF_BYTES).catch(() => null);
+      // Een pdf begint met "%PDF"; al de rest is iets anders met die naam.
+      if (bytes && Buffer.from(bytes.subarray(0, 4)).toString("latin1") === "%PDF") pdfs.push(Buffer.from(bytes).toString("base64"));
+      else overgeslagen += 1;
+    }
+    const fotos: string[] = [];
+    for (const beeld of gekozenBijlagen.beelden) {
+      const bytes = await haalBijlage(beeld, MAX_BEELD_BYTES).catch(() => null);
+      const foto = bytes ? await alsFoto(bytes) : null;
+      if (foto) fotos.push(foto);
+      else overgeslagen += 1;
+    }
+    if (!tekst && pdfs.length === 0 && fotos.length === 0) throw new Error("In de mail stond niets dat de hub kan lezen.");
+
+    const dag = vandaag();
+    const personen = await lijstPersonen();
+    const kijker = personen.find((persoon) => persoon.id === doorgestuurdDoor) ?? personen.find((persoon) => persoon.soort === "volwassene");
+    if (!kijker) throw new Error("Er is geen gezinslid om de mail voor te lezen.");
+    const door = doorgestuurdDoor ? (personen.find((persoon) => persoon.id === doorgestuurdDoor)?.naam ?? null) : null;
+
+    const [taken, dragers, alleDingen, alleKaarten] = await Promise.all([lijstTaken(), lijstDragers(), lijstDingen(kijker.id), lijstKaarten(kijker.id)]);
+    // Enkel wat het hele gezin ziet.
+    const dingen = alleDingen.filter((ding) => !ding.prive);
+    const zonderPrive = async (kaarten: Kaart[]) => {
+      const prive = await priveKaarten(kaarten);
+      return kaarten.filter((kaart) => !prive.has(kaart.id));
+    };
+    const heleTekst = brontekst({ onderwerp: mail.onderwerp, van: mail.van, vanNaam: mail.van_naam }, tekst);
+    const inhoudsdingen: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
+    const gekozen = await zonderPrive(await kiesKaarten(kijker.id, await zonderPrive(alleKaarten), dingen, inhoudsdingen, heleTekst, []));
+    const context: Context = {
+      vandaag: dag,
+      kijker,
+      personen,
+      taken,
+      dragers,
+      dingen: inhoudsdingen,
+      kaarten: await metDingen(gekozen, dingen),
+      heeftTekst: true,
+      fotos: fotos.length + pdfs.length,
+      mail: { van: mail.van_naam ? `${mail.van_naam} (${mail.van})` : mail.van, door },
+    };
+
+    const gelezen = await vraagAi("lezen", {
+      systeem: LEES_SYSTEEM,
+      berichten: [{ rol: "gebruiker", delen: bericht(`${geheugenblok(context)}\n\nDe mail:\n${heleTekst}`, fotos, pdfs) }],
+      vorm: LEESVORM,
+    });
+    const uitkomst = leesUitkomst(haalJson(gelezen.tekst), context);
+    // Een nieuwsbrief waar niets in staat, is geen fout.
+    const items = typeof uitkomst === "string" ? null : uitkomst.items.filter((item) => item.gegevens.soort !== "voorkeur");
+    if (items === null && !/niets bruikbaars/.test(uitkomst as string)) throw new Error(uitkomst as string);
+
+    const kaarten = (items ?? []).map((item) => ({
+      kaart: { ...item.gegevens, zekerheid: item.zekerheid, staat: item.staat, citaat: item.citaat },
+      dingen: item.dingen,
+      vervangt: item.vervangt,
+    }));
+    let nummers: string[] = [];
+    if (kaarten.length > 0) {
+      const bron = await db()
+        .from("gezin_bronnen")
+        .insert({ kanaal: "mail", van_persoon_id: doorgestuurdDoor, afzender: mail.van.slice(0, 200), tekst: heleTekst.slice(0, 20000), vertrouwen: doorgestuurdDoor ? "doorgestuurd" : "van_buiten", zichtbaar: "gezin", soort: "invoer" })
+        .select("id")
+        .single();
+      if (bron.error) throw new Error(`Bewaren mislukt: ${bron.error.message}`);
+      bronId = bron.data.id as string;
+      const bewaard = await db().rpc("gezin_verwerk_bron", { p_bron: bronId, p_prive: false, p_kaarten: kaarten, p_vandaag: dag });
+      if (bewaard.error) {
+        await db().from("gezin_bronnen").delete().eq("id", bronId);
+        bronId = null;
+        throw new Error(bewaard.error.code === "P0001" ? bewaard.error.message : `Bewaren mislukt: ${bewaard.error.message}`);
+      }
+      nummers = (bewaard.data ?? []) as string[];
+      if (nummers.length > 0) await zetSignalenKlaar();
+    }
+
+    const bewijs: Bewijs = {
+      kaarten: nummers.map((id, index) => ({ id, wat: kaarten[index]?.vervangt ? "bijgewerkt" : "nieuw" })),
+      dubbels: typeof uitkomst === "string" ? [] : uitkomst.dubbels,
+      vergeten: [],
+      voorstel: null,
+    };
+    await werkMailBij(mail.id, { staat: "verwerkt", bron_id: bronId, van_persoon_id: doorgestuurdDoor, gegevens: { ...bewijs, overgeslagen }, gestart_op: null, laatste_fout: null });
+    return "verwerkt";
+  } catch (fout) {
+    // Staan de kaarten er al, dan is de mail gelezen: niet opnieuw, anders komen ze dubbel.
+    if (bronId) {
+      await werkMailBij(mail.id, { staat: "verwerkt", bron_id: bronId, gestart_op: null }).catch(() => undefined);
+      return "verwerkt";
+    }
+    await meldMailMislukt(mail, fout);
+    return "mislukt";
+  }
+}
+
+/** De nachtelijke ronde: leest de mails die nog wachten op de hub. Stopt als de sleutel ontbreekt of de dag vol is. */
+export async function herneemMail(): Promise<Hernomen> {
+  const wachtend = await lijstTeLezen();
+  const verslag: Hernomen = { wachtend: wachtend.length, verwerkt: 0, mislukt: 0 };
+  for (const id of wachtend) {
+    const uitkomst = await verwerkMail(id);
+    if (uitkomst === "geen_sleutel" || uitkomst === "vol") break;
+    if (uitkomst === "verwerkt") verslag.verwerkt += 1;
+    if (uitkomst === "mislukt") verslag.mislukt += 1;
+  }
+  return verslag;
 }

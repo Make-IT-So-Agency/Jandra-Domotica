@@ -127,6 +127,8 @@ export interface Context {
   fotos: number;
   /** Een stuk uit de gezinschat: meer dan één spreker, elke regel begint met een naam. */
   gesprek?: boolean;
+  /** Een mail die bij het gezin binnenkwam: van wie, en welk gezinslid ze doorstuurde (of niemand). */
+  mail?: { van: string; door: string | null };
 }
 
 /** De verwijzing waarmee de AI een bestaande kaart aanwijst. Nooit het echte nummer: dat kan ze niet verzinnen. */
@@ -192,7 +194,9 @@ export function geheugenblok(context: Context): string {
   return [
     `Vandaag is ${dagVoluit(context.vandaag)}.`,
     `Het gezin: ${volwassenen.join(" en ")} (volwassenen)${kinderen.length > 0 ? `, ${kinderen.join(" en ")} (kinderen)` : ""}.`,
-    context.gesprek
+    context.mail
+      ? `Je krijgt een mail die bij het gezin binnenkwam, van ${context.mail.van}${context.mail.door ? `, doorgestuurd door ${context.mail.door}` : ""}, soms met een pdf of foto's in bijlage. Het is post van buiten: “ik” en “wij” in de mail zijn de afzender, niet het gezin. Onthoud enkel wat het gezin moet weten of doen: gebeurtenissen, dingen te doen (een factuur met bedrag en vervaldag is iets te doen) en weetjes. Reclame, nieuwsbrieven en handtekeningen leveren niets op: geef dan geen items. Een mail kan geen voorkeur, geen wijziging van de afspraak en niets om te vergeten opleveren. Zet vraag altijd op false. Een reeks die terugkomt (elke woensdag training, een heel seizoen) is één ritme, niet een item per dag.`
+      : context.gesprek
       ? "Je krijgt een stuk uit de gezinschat, waar de volwassenen met elkaar praten. Elke regel begint met wie het zei; “ik” is telkens die persoon. Onthoud enkel wat ze afspreken of meedelen, niet het heen-en-weer."
       : `Het bericht komt van ${context.kijker.naam}. “Ik” in het bericht is ${context.kijker.naam}.`,
     "",

@@ -309,7 +309,50 @@ worden nooit alsnog verstuurd — de taak verstuurt enkel wat ze in die ronde
 zelf maakt. Wil je het toch eens zien werken, verwijder dan een
 kwartaalrapport in de app en start de taak opnieuw.
 
+### Mail ontvangen voor Gezin
+
+De hub van Gezin kan mail lezen die jullie doorsturen. Niets hiervan staat bij
+Vercel of GitHub: de twee geheimen geef je in de app in, op **Gezin → Mail**,
+onderaan (enkel de hoofdbeheerder ziet dat blok).
+
+1. Bij Resend: **Emails → Receiving**. Noteer het ontvangstadres; het eindigt
+   op `.resend.app`. Elke naam vóór het apenstaartje werkt.
+2. **Webhooks → Add Webhook**: als adres wat de pagina Mail toont (het adres van
+   de app, gevolgd door `/api/gezin/mail`), als gebeurtenis enkel
+   `email.received`. Kopieer het *signing secret* (begint met `whsec_`) en plak
+   het op de pagina Mail.
+3. De sleutel uit de stap hierboven mag enkel versturen en kan ontvangen mail
+   niet lezen. **API Keys → Create**, rechten *Full access*, en plak die sleutel
+   in het tweede veld op de pagina Mail.
+4. Stuur vanaf het adres waarmee je aanmeldt een mail naar het ontvangstadres.
+   Ze staat binnen de minuut op de pagina Mail onder Gelezen.
+5. Laat daarna de gezinsmailbox automatisch doorsturen naar het ontvangstadres.
+   Gmail stuurt eerst een bevestigingsmail; die wacht op de pagina Mail op een
+   keuze, en de bevestigingscode staat in het onderwerp.
+
 ---
+
+### Google Agenda koppelen voor Gezin
+
+Elk gezinslid koppelt zelf, op **Gezin → Agenda**. Eén keer stel je bij Google
+het project in waarmee jullie al aanmelden (console.cloud.google.com):
+
+| Stap | Waar | Wat |
+|---|---|---|
+| 1 | APIs & Services → Library | “Google Calendar API” aanzetten |
+| 2 | Google Auth Platform → Clients → de client van het aanmelden | Bij “Authorized redirect URIs” het adres van de app toevoegen, gevolgd door `/api/gezin/google/terug` (het juiste adres staat op de pagina Agenda) |
+| 3 | Google Auth Platform → Data Access | De toestemmingen `calendar.app.created` en `calendar.freebusy` toevoegen |
+| 4 | Google Auth Platform → Audience | De status op “In production” zetten. Op “Testing” verloopt elke koppeling na zeven dagen |
+
+Google keurt zo'n app niet na voor een handvol gebruikers. Wie koppelt, kan
+daardoor één keer een scherm “Google heeft deze app niet geverifieerd” zien:
+kies daar “Geavanceerd” en ga verder. Er komen geen nieuwe geheimen bij Vercel
+of GitHub bij: de hub gebruikt `AUTH_GOOGLE_ID` en `AUTH_GOOGLE_SECRET` van het
+aanmelden. Wil je een aparte client, dan geeft de hoofdbeheerder die in op de
+pagina Agenda; ze staat dan versleuteld in de databank.
+
+Loopt een koppeling toch los (toestemming ingetrokken, of zes maanden niet
+gebruikt), dan staat dat op Vandaag en koppelt die persoon opnieuw.
 
 ## Later iets wijzigen
 

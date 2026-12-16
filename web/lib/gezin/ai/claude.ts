@@ -41,7 +41,9 @@ function naarClaude(berichten: Bericht[]): Anthropic.Beta.BetaMessageParam[] {
     content: bericht.delen.map((deel) =>
       deel.soort === "tekst"
         ? { type: "text" as const, text: deel.tekst }
-        : { type: "image" as const, source: { type: "base64" as const, media_type: deel.mediatype, data: deel.base64 } },
+        : deel.soort === "document"
+          ? { type: "document" as const, source: { type: "base64" as const, media_type: deel.mediatype, data: deel.base64 } }
+          : { type: "image" as const, source: { type: "base64" as const, media_type: deel.mediatype, data: deel.base64 } },
     ),
   }));
 }
