@@ -17,6 +17,8 @@ import {
   zoekModel,
   type Instelling,
 } from "@/lib/gezin/ai/soorten";
+import { bewaarGeheim, wisGeheim } from "@/lib/gezin/kluis";
+import { KLUIS_CLAUDE, leesSleutelinvoer, staart } from "@/lib/gezin/kluisregels";
 import { magAiDienstBeheren } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
@@ -27,9 +29,41 @@ function terug(soort: "goed" | "fout", melding: string): never {
   redirect(`${PAD}?soort=${soort}&melding=${encodeURIComponent(melding)}`);
 }
 
-async function vereistBeheerder(): Promise<void> {
+async function vereistBeheerder(): Promise<string> {
   const ik = await vereistGebruiker();
   if (!magAiDienstBeheren(ik)) throw new Error("Hier heb je geen toegang toe. Vraag het aan de hoofdbeheerder.");
+  return ik.email;
+}
+
+/**
+ * Bewaart de sleutel van de AI-dienst in de kluis: versleuteld in de databank.
+ * De sleutel komt daarna nooit meer op een scherm, in een adres of in een log;
+ * enkel de laatste vier tekens blijven zichtbaar.
+ */
+export async function bewaarAiSleutelActie(formulier: FormData): Promise<void> {
+  const door = await vereistBeheerder();
+  const gelezen = leesSleutelinvoer(String(formulier.get("sleutel") ?? ""));
+  if ("fout" in gelezen) terug("fout", gelezen.fout);
+  let fout: string | null = null;
+  try {
+    await bewaarGeheim(KLUIS_CLAUDE, gelezen.sleutel, { zichtbaar: staart(gelezen.sleutel), door });
+  } catch (reden) {
+    fout = reden instanceof Error ? reden.message : "De sleutel bewaren mislukt.";
+  }
+  if (fout) terug("fout", fout);
+  terug("goed", "De sleutel is bewaard. Druk op Test om te zien of hij werkt.");
+}
+
+export async function wisAiSleutelActie(): Promise<void> {
+  await vereistBeheerder();
+  let fout: string | null = null;
+  try {
+    await wisGeheim(KLUIS_CLAUDE);
+  } catch (reden) {
+    fout = reden instanceof Error ? reden.message : "De sleutel wissen mislukt.";
+  }
+  if (fout) terug("fout", fout);
+  terug("goed", "De sleutel is uit de app gewist.");
 }
 
 export async function bewaarAiInstellingenActie(formulier: FormData): Promise<void> {

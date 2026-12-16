@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
 import { MELDINGEN, leesAbonnement, toestelnaam } from "@/lib/gezin/meldingen";
-import { bewaarInstellingen, bewaarToestel, meldingenStaanAan, stuurTest, wisToestel } from "@/lib/gezin/meldingen-opslag";
+import { bewaarInstellingen, bewaarToestel, maakMeldsleutels, meldingenStaanAan, meldsleutelstand, stuurTest, wisToestel } from "@/lib/gezin/meldingen-opslag";
+import { isHoofdbeheerder } from "@/lib/rollen";
 import { vereistGezinslid } from "@/lib/toegang";
 
 function terug(soort: "goed" | "fout", melding: string): never {
@@ -20,7 +21,7 @@ function terug(soort: "goed" | "fout", melding: string): never {
  */
 export async function bewaarToestelActie(abonnement: unknown): Promise<{ ok: boolean; melding: string }> {
   const { persoon } = await vereistGezinslid();
-  if (!meldingenStaanAan()) return { ok: false, melding: "Meldingen staan nog niet aan op de server." };
+  if (!(await meldingenStaanAan())) return { ok: false, melding: "Meldingen staan nog niet aan op de server." };
   const gelezen = leesAbonnement(abonnement);
   if (!gelezen) return { ok: false, melding: "Dit toestel gaf geen bruikbaar adres voor meldingen." };
   try {
@@ -46,7 +47,7 @@ export async function wisToestelActie(formulier: FormData): Promise<void> {
 
 export async function stuurTestActie(): Promise<void> {
   const { persoon } = await vereistGezinslid();
-  if (!meldingenStaanAan()) terug("fout", "Meldingen staan nog niet aan op de server.");
+  if (!(await meldingenStaanAan())) terug("fout", "Meldingen staan nog niet aan op de server.");
   let gelukt = 0;
   let fout: string | null = null;
   try {
@@ -69,4 +70,27 @@ export async function bewaarInstellingenActie(formulier: FormData): Promise<void
   }
   if (fout) terug("fout", fout);
   terug("goed", "Bewaard.");
+}
+
+/**
+ * Zet meldingen aan voor het hele gezin: de app maakt zelf het sleutelpaar
+ * waarmee ze zich bij de meldingsdiensten bekendmaakt, en bewaart het
+ * versleuteld. Eén keer, door de hoofdbeheerder. Een paar dat werkt, wordt
+ * nooit vervangen: dan zou elk toestel opnieuw moeten aanmelden.
+ */
+export async function zetMeldingenAanActie(): Promise<void> {
+  const { gebruiker } = await vereistGezinslid();
+  if (!isHoofdbeheerder(gebruiker)) terug("fout", "Dat doet de hoofdbeheerder, één keer voor het hele gezin.");
+  const stand = await meldsleutelstand();
+  if (stand.bron === "app" || stand.bron === "omgeving") terug("fout", "Meldingen staan al aan op de server.");
+  let gemaakt = false;
+  let fout: string | null = null;
+  try {
+    gemaakt = await maakMeldsleutels(gebruiker.email, stand.bron === "onleesbaar");
+  } catch (gevangen) {
+    fout = gevangen instanceof Error ? gevangen.message : "De sleutels maken mislukt.";
+  }
+  if (fout) terug("fout", fout);
+  if (!gemaakt) terug("fout", "Meldingen staan al aan op de server.");
+  terug("goed", "Meldingen staan aan op de server. Zet ze nu aan op elk toestel, hieronder.");
 }

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
-import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen, lijstVerbruik } from "@/lib/gezin/ai/opslag";
 import {
   DIENSTEN,
@@ -19,10 +18,12 @@ import {
   totaal,
   zoekModel,
 } from "@/lib/gezin/ai/soorten";
+import { kluisstand } from "@/lib/gezin/kluis";
+import { KLUIS_CLAUDE, MAX_SLEUTEL, bronVanSleutel } from "@/lib/gezin/kluisregels";
 import { magAiDienstBeheren } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { bewaarAiInstellingenActie, testAiActie } from "./acties";
+import { bewaarAiInstellingenActie, bewaarAiSleutelActie, testAiActie, wisAiSleutelActie } from "./acties";
 
 export const dynamic = "force-dynamic";
 // Een test wacht op het antwoord van de dienst; dat mag even duren.
@@ -54,6 +55,10 @@ export default async function AiDienstpagina({
   const som = totaal(verbruik);
   const regels = perModelEnWerk(verbruik);
   const dagen = perDag(verbruik);
+  // Vandaag is er één dienst; haar sleutel zit in de kluis of in de omgeving.
+  const kluis = await kluisstand(KLUIS_CLAUDE);
+  const bron = bronVanSleutel(kluis.aanwezig, kluis.leesbaar, Boolean(process.env.ANTHROPIC_API_KEY?.trim()));
+  const aanwezig = bron === "app" || bron === "omgeving";
 
   return (
     <>
@@ -63,16 +68,13 @@ export default async function AiDienstpagina({
       {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
 
       <div className="tegels">
-        {DIENSTEN.map((dienst) => {
-          const aanwezig = heeftSleutel(dienst.id);
-          return (
-            <div key={dienst.id} className="tegel">
-              <div className="label">Sleutel {dienst.naam}</div>
-              <div className="waarde">{aanwezig ? "Ingesteld" : "Ontbreekt"}</div>
-              <div className="bij">{aanwezig ? "een geheim bij Vercel" : `geheim ${dienst.sleutelnaam}`}</div>
-            </div>
-          );
-        })}
+        {DIENSTEN.map((dienst) => (
+          <div key={dienst.id} className="tegel">
+            <div className="label">Sleutel {dienst.naam}</div>
+            <div className="waarde">{aanwezig ? "Ingesteld" : bron === "onleesbaar" ? "Onleesbaar" : "Ontbreekt"}</div>
+            <div className="bij">{bron === "app" ? `in de app, eindigt op ${kluis.zichtbaar}` : bron === "omgeving" ? "een geheim bij Vercel" : "geef hem hieronder in"}</div>
+          </div>
+        ))}
         <div className="tegel">
           <div className="label">Kost</div>
           <div className="waarde">{dollar(som.kost)}</div>
@@ -85,12 +87,38 @@ export default async function AiDienstpagina({
         </div>
       </div>
 
-      {DIENSTEN.filter((dienst) => !heeftSleutel(dienst.id)).map((dienst) => (
-        <div key={dienst.id} className="melding fout">
-          Zonder sleutel doet Gezin geen denkwerk. Maak een sleutel bij {dienst.naam}, zet hem als geheim <code>{dienst.sleutelnaam}</code>{" "}
-          bij de GitHub Actions-secrets, en rol opnieuw uit. De sleutel komt nooit in de code, de databank of op dit scherm.
+      {!aanwezig ? (
+        <div className="melding fout">
+          {bron === "onleesbaar"
+            ? "De bewaarde sleutel is niet meer te lezen (AUTH_SECRET is gewijzigd). Geef hem hieronder opnieuw in."
+            : "Zonder sleutel doet Gezin geen denkwerk. Maak een sleutel bij de AI-dienst en geef hem hieronder in."}
         </div>
-      ))}
+      ) : null}
+
+      <section className="kaart" aria-labelledby="sleutel-titel">
+        <h2 id="sleutel-titel" style={{ marginTop: 0 }}>
+          De sleutel
+        </h2>
+        <form action={bewaarAiSleutelActie}>
+          <label htmlFor="sleutel">{bron === "app" ? `Een nieuwe sleutel (de huidige eindigt op ${kluis.zichtbaar})` : "De sleutel van Claude (Anthropic)"}</label>
+          <input id="sleutel" name="sleutel" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="sk-ant-…" required />
+          <div className="knoppenrij">
+            <button type="submit">{bron === "app" ? "Vervangen" : "Bewaren"}</button>
+          </div>
+        </form>
+        <p className="hulp" style={{ margin: "0.75rem 0 0" }}>
+          De sleutel gaat versleuteld de databank in; de sleutel om hem te lezen staat enkel bij Vercel. Na het bewaren zie je alleen nog de laatste vier tekens.
+          {bron === "omgeving" ? " Nu geldt het geheim bij Vercel; wat je hier ingeeft, gaat voor." : ""}
+          {bron === "app" && process.env.ANTHROPIC_API_KEY?.trim() ? " Er staat ook een geheim bij Vercel; dat geldt weer als je deze wist." : ""}
+        </p>
+        {kluis.aanwezig ? (
+          <form action={wisAiSleutelActie} className="knoppenrij" style={{ marginTop: "0.75rem" }}>
+            <button type="submit" className="stil klein gevaar">
+              Sleutel uit de app wissen
+            </button>
+          </form>
+        ) : null}
+      </section>
 
       <form action={bewaarAiInstellingenActie} className="kaart">
         <h2 style={{ marginTop: 0 }}>Per soort werk</h2>
@@ -143,7 +171,7 @@ export default async function AiDienstpagina({
                       className="stil"
                       // De soort werk reist mee met de actie zelf: de naam van een knop met een eigen actie is van React.
                       formAction={testAiActie.bind(null, instelling.werk)}
-                      disabled={!heeftSleutel(instelling.dienst)}
+                      disabled={!aanwezig}
                     >
                       Test
                     </button>

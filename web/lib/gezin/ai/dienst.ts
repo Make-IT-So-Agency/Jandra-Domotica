@@ -17,8 +17,8 @@ export function adapterVan(dienst: string): Dienst | null {
 }
 
 /** Of de sleutel van deze dienst er is. De sleutel zelf verlaat de server nooit. */
-export function heeftSleutel(dienst: string): boolean {
-  return adapterVan(dienst)?.heeftSleutel() ?? false;
+export async function heeftSleutel(dienst: string): Promise<boolean> {
+  return (await adapterVan(dienst)?.heeftSleutel()) ?? false;
 }
 
 /** Gooit een AiFout als het niet lukt; het verbruik is dan ook weggeschreven. */

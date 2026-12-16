@@ -121,8 +121,8 @@ Knop *Add environment secret*, één per rij.
 | `CRON_SECRET` | **3e regel** uit stap 3 | je notities | 64 tekens |
 | `TOEGELATEN_EMAILS` | je eigen e-mailadres | — | `jan@makeitso.be` |
 | `RESEND_API_KEY` | je API-sleutel van Resend | resend.com → API Keys → Create | `re_a1b2c3...` |
-| `ANTHROPIC_API_KEY` | je API-sleutel van Anthropic, voor het denkwerk van Gezin (mag later) | platform.claude.com → API keys → Create key | `sk-ant-...` |
-| `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY` | het sleutelpaar waarmee Gezin meldingen naar gsm's stuurt (mag later) | op je eigen computer: `npx web-push generate-vapid-keys`; zet elk van de twee waarden in zijn eigen secret | twee regels letters en cijfers |
+| `ANTHROPIC_API_KEY` | je API-sleutel van Anthropic, voor het denkwerk van Gezin. **Niet nodig**: je geeft de sleutel gewoon in de app in, op de pagina AI-dienst. Dit geheim is enkel het alternatief | platform.claude.com → API keys → Create key | `sk-ant-...` |
+| `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY` | het sleutelpaar waarmee Gezin meldingen naar gsm's stuurt. **Niet nodig**: de app maakt het zelf met de knop “Meldingen aanzetten voor het gezin” op de pagina Meldingen. Deze geheimen zijn enkel het alternatief | op je eigen computer: `npx web-push generate-vapid-keys`; zet elk van de twee waarden in zijn eigen secret | twee regels letters en cijfers |
 
 ### Environment variables
 

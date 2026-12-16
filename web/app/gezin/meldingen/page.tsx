@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst } from "@/lib/gezin/afspraak";
 import { MELDNAMEN, toestelstand } from "@/lib/gezin/meldingen";
-import { laatsteMeldingen, leesInstellingen, lijstToestellen, meldingenStaanAan, publiekeSleutel } from "@/lib/gezin/meldingen-opslag";
+import { laatsteMeldingen, leesInstellingen, lijstToestellen, meldingenStaanAan, meldsleutelstand, publiekeSleutel } from "@/lib/gezin/meldingen-opslag";
 import { mailStaatAan } from "@/lib/mail";
 import { gezinslid } from "@/lib/toegang";
 
-import { bewaarInstellingenActie, stuurTestActie, wisToestelActie } from "./acties";
+import { isHoofdbeheerder } from "@/lib/rollen";
+
+import { bewaarInstellingenActie, stuurTestActie, wisToestelActie, zetMeldingenAanActie } from "./acties";
 import { Toestelknop } from "./toestelknop";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +25,8 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
 
   const [toestellen, instellingen, meldingen] = await Promise.all([lijstToestellen(lid.persoon.id), leesInstellingen(lid.persoon.id), laatsteMeldingen(lid.persoon.id)]);
-  const aan = meldingenStaanAan();
-  const sleutel = publiekeSleutel();
+  const [aan, sleutel, stand] = await Promise.all([meldingenStaanAan(), publiekeSleutel(), meldsleutelstand()]);
+  const beheerder = isHoofdbeheerder(lid.gebruiker);
 
   return (
     <>
@@ -32,11 +34,23 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
       <p className="inleiding">Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij.</p>
 
       {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
-      {!aan ? <div className="melding fout">Meldingen staan nog niet aan: de sleutels VAPID_PUBLIC_KEY en VAPID_PRIVATE_KEY ontbreken op de server. {mailStaatAan() ? "Tot dan komt de bundel per mail." : ""}</div> : null}
+      {!aan ? (
+        <form action={zetMeldingenAanActie} className="melding fout">
+          <span>
+            {!stand.adres
+              ? "Meldingen kunnen hier niet aan: de app heeft geen adres dat met https begint (AUTH_URL)."
+              : stand.bron === "onleesbaar"
+                ? "De sleutels voor de meldingen zijn niet meer te lezen (AUTH_SECRET is gewijzigd). Maak nieuwe; daarna zet elk toestel meldingen opnieuw aan."
+                : "Meldingen staan nog niet aan op de server."}{" "}
+            {stand.adres && !beheerder ? "De hoofdbeheerder zet ze één keer aan voor het hele gezin." : ""} {mailStaatAan() ? "Tot dan komt de bundel per mail." : ""}
+          </span>
+          {stand.adres && beheerder ? <button type="submit">Meldingen aanzetten voor het gezin</button> : null}
+        </form>
+      ) : null}
 
       <section className="kaart vandaagblok" aria-labelledby="dit-toestel">
         <h2 id="dit-toestel">Dit toestel</h2>
-        {aan && sleutel ? <Toestelknop sleutel={sleutel} bekend={toestellen.map((toestel) => toestel.eindpunt)} /> : <p className="hulp">Zodra de sleutels er zijn, kan je hier meldingen aanzetten.</p>}
+        {aan && sleutel ? <Toestelknop sleutel={sleutel} bekend={toestellen.map((toestel) => toestel.eindpunt)} /> : <p className="hulp">Zodra meldingen aanstaan op de server, kan je ze hier aanzetten voor dit toestel.</p>}
         <p className="hulp">Op je gsm zet je Jandra best eerst op je beginscherm: in het menu van je browser, “Toevoegen aan beginscherm” of “App installeren”. Dan opent de hub als een app.</p>
       </section>
 

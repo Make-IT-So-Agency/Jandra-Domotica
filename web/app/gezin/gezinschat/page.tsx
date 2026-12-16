@@ -31,7 +31,7 @@ export default async function Gezinschatpagina({ searchParams }: { searchParams:
 
   const [regels, personen, taken, instellingen] = await Promise.all([lijstGezinschat(), lijstPersonen(), lijstTaken(), lijstInstellingen()]);
   await markeerGelezen(ik);
-  const sleutel = heeftSleutel(instellingen.find((instelling) => instelling.werk === "lezen")!.dienst);
+  const sleutel = await heeftSleutel(instellingen.find((instelling) => instelling.werk === "lezen")!.dienst);
   const dag = vandaag();
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
   const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
