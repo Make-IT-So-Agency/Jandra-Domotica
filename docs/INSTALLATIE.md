@@ -351,6 +351,10 @@ of GitHub bij: de hub gebruikt `AUTH_GOOGLE_ID` en `AUTH_GOOGLE_SECRET` van het
 aanmelden. Wil je een aparte client, dan geeft de hoofdbeheerder die in op de
 pagina Agenda; ze staat dan versleuteld in de databank.
 
+De agenda werkt in twee richtingen: een titel, dag of uur die je in Google wijzigt in
+de agenda “Gezin”, en een afspraak die je er zelf bij zet, neemt de hub bij de
+volgende ronde over. Wissen doe je in de hub.
+
 Loopt een koppeling toch los (toestemming ingetrokken, of zes maanden niet
 gebruikt), dan staat dat op Vandaag en koppelt die persoon opnieuw.
 

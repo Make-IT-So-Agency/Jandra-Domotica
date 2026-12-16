@@ -107,6 +107,7 @@ export interface Agendaitem {
   kaart_id: string;
   event_id: string;
   afdruk: string;
+  etag?: string | null;
 }
 
 export type Stap =
@@ -148,6 +149,94 @@ export function planRonde(gewenst: { kaartId: string; afspraak: Afspraak }[], it
   }
   const alle = [...wissen, ...wijzigen, ...maken];
   return { stappen: alle.slice(0, max), rest: Math.max(0, alle.length - max) };
+}
+
+/* ------------------------------------------------------------------ */
+/* De terugweg: wat iemand in Google wijzigde                          */
+/* ------------------------------------------------------------------ */
+
+/** Hoeveel nieuwe kaarten één ronde hoogstens uit de agenda haalt. */
+export const MAX_NIEUW_PER_RONDE = 20;
+/** Wat in het vakje "afdruk" staat van een afspraak die de hub nog moet herschrijven. */
+export const AFDRUK_NIEUW = "nieuw";
+
+/** Wat de hub van een afspraak in de agenda "Gezin" leest. */
+export interface Gelezen {
+  id: string;
+  /** Het merk van Google: verandert bij elke wijziging. */
+  etag: string;
+  /** De afspraak is gewist. */
+  weg: boolean;
+  titel: string;
+  wanneer: string | null;
+  tijdstip: string | null;
+  /** De kaart waar de hub ze voor maakte, als ze van de hub komt. */
+  kaartId: string | null;
+  /** Een afspraak die terugkomt. */
+  reeks: boolean;
+  /** Eén keer uit een reeks, apart gewijzigd. */
+  deel: boolean;
+}
+
+const isDagtekst = (tekst: unknown): tekst is string => typeof tekst === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tekst) && Number.isFinite(Date.parse(`${tekst}T00:00:00Z`));
+const net = (titel: string) => titel.trim().replace(/\s+/g, " ");
+
+/**
+ * Leest één afspraak uit het antwoord van Google. Enkel de titel, de dag en
+ * het uur: de rest (plaats, genodigden, beschrijving) neemt de hub niet over.
+ */
+export function leesAfspraak(ruw: unknown): Gelezen | null {
+  if (typeof ruw !== "object" || ruw === null) return null;
+  const a = ruw as { id?: unknown; etag?: unknown; status?: unknown; summary?: unknown; start?: { date?: unknown; dateTime?: unknown }; recurrence?: unknown; recurringEventId?: unknown; extendedProperties?: { private?: { jandraKaart?: unknown } } };
+  if (typeof a.id !== "string" || !a.id || a.id.length > 1024) return null;
+  let wanneer: string | null = null;
+  let tijdstip: string | null = null;
+  const start = typeof a.start === "object" && a.start !== null ? a.start : {};
+  if (isDagtekst(start.date)) wanneer = start.date;
+  else if (typeof start.dateTime === "string" && Number.isFinite(Date.parse(start.dateTime))) {
+    // Met een zone erbij rekent de hub om naar België; zonder zone staat het uur er al zoals bedoeld.
+    const los = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/.exec(start.dateTime);
+    const hier = los ? { dag: los[1], uur: los[2] } : inBelgischeTijd(start.dateTime);
+    if (isDagtekst(hier.dag)) {
+      wanneer = hier.dag;
+      tijdstip = hier.uur;
+    }
+  }
+  const kaart = a.extendedProperties?.private?.jandraKaart;
+  return {
+    id: a.id,
+    etag: typeof a.etag === "string" ? a.etag.slice(0, 200) : "",
+    weg: a.status === "cancelled",
+    titel: typeof a.summary === "string" ? net(a.summary).slice(0, 200) : "",
+    wanneer,
+    tijdstip,
+    kaartId: typeof kaart === "string" && /^[0-9a-f-]{36}$/.test(kaart) ? kaart : null,
+    reeks: Array.isArray(a.recurrence) && a.recurrence.length > 0,
+    deel: typeof a.recurringEventId === "string" && a.recurringEventId.length > 0,
+  };
+}
+
+/**
+ * Wat iemand in Google aan een afspraak van de hub veranderde, voor zover de
+ * hub het kan onthouden: de titel, de dag en het uur. Niets als de kaart en
+ * de afspraak hetzelfde zeggen.
+ */
+export function verschilMet(kaart: Pick<Kaart, "titel" | "wanneer" | "tijdstip">, gelezen: Gelezen): { titel: string; wanneer: string; tijdstip: string | null } | null {
+  if (gelezen.weg || !gelezen.wanneer || !gelezen.titel) return null;
+  const uur = kaart.tijdstip ? kaart.tijdstip.slice(0, 5) : null;
+  if (net(kaart.titel).slice(0, 200) === gelezen.titel && kaart.wanneer === gelezen.wanneer && uur === gelezen.tijdstip) return null;
+  return { titel: gelezen.titel, wanneer: gelezen.wanneer, tijdstip: gelezen.tijdstip };
+}
+
+/** Of een afspraak die iemand zelf in de agenda "Gezin" zette een kaart wordt: één keer, met een titel en een dag. */
+export function wordtKaart(gelezen: Gelezen): boolean {
+  return !gelezen.weg && !gelezen.reeks && !gelezen.deel && gelezen.titel.length > 0 && gelezen.wanneer !== null;
+}
+
+/** De zin die als bron bij de kaart komt. */
+export function zinVoorAgenda(wat: "nieuw" | "gewijzigd", gelezen: { titel: string; wanneer: string; tijdstip: string | null }): string {
+  const moment = `${gelezen.wanneer}${gelezen.tijdstip ? ` om ${gelezen.tijdstip}` : ""}`;
+  return wat === "nieuw" ? `In Google Agenda gezet: ${gelezen.titel}, ${moment}.` : `In Google Agenda gewijzigd: ${gelezen.titel}, ${moment}.`;
 }
 
 /* ------------------------------------------------------------------ */

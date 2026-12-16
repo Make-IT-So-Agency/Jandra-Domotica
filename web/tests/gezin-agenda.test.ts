@@ -9,9 +9,13 @@ import {
   botstMet,
   gegevenBereik,
   hoortInAgenda,
+  leesAfspraak,
   leesBezet,
   leesToestemming,
   planRonde,
+  verschilMet,
+  wordtKaart,
+  zinVoorAgenda,
   type Agendaitem,
 } from "@/lib/gezin/agenda";
 import type { Kaart } from "@/lib/gezin/geheugen";
@@ -170,5 +174,51 @@ describe("de toestemming", () => {
     expect(gegevenBereik(`openid ${BEREIK_AGENDA} ${BEREIK_BEZET}`)).toEqual({ agenda: true, bezet: true });
     expect(gegevenBereik(BEREIK_AGENDA)).toEqual({ agenda: true, bezet: false });
     expect(gegevenBereik(undefined)).toEqual({ agenda: false, bezet: false });
+  });
+});
+
+describe("de terugweg uit Google", () => {
+  const ruw = (over: Record<string, unknown> = {}) => ({ id: "ev1", etag: '"1"', status: "confirmed", summary: "  Tandarts   Noé ", start: { dateTime: "2027-01-14T16:00:00Z" }, ...over });
+
+  it("leest titel, dag en uur, omgerekend naar België", () => {
+    expect(leesAfspraak(ruw())).toMatchObject({ id: "ev1", etag: '"1"', weg: false, titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: "17:00", kaartId: null, reeks: false, deel: false });
+    expect(leesAfspraak(ruw({ start: { dateTime: "2027-07-01T23:30:00+02:00" } }))).toMatchObject({ wanneer: "2027-07-01", tijdstip: "23:30" });
+    expect(leesAfspraak(ruw({ start: { dateTime: "2027-01-14T17:00:00", timeZone: "Europe/Brussels" } }))).toMatchObject({ wanneer: "2027-01-14", tijdstip: "17:00" });
+    expect(leesAfspraak(ruw({ start: { date: "2027-03-12" } }))).toMatchObject({ wanneer: "2027-03-12", tijdstip: null });
+  });
+
+  it("herkent wat gewist is, wat terugkomt en wat van de hub komt", () => {
+    expect(leesAfspraak({ id: "ev2", status: "cancelled" })).toMatchObject({ weg: true, titel: "", wanneer: null });
+    expect(leesAfspraak(ruw({ recurrence: ["RRULE:FREQ=WEEKLY"] }))?.reeks).toBe(true);
+    expect(leesAfspraak(ruw({ recurringEventId: "ev0" }))?.deel).toBe(true);
+    expect(leesAfspraak(ruw({ extendedProperties: { private: { jandraKaart: "5d4f8692-a53f-4c73-9631-9c25b32b3a41" } } }))?.kaartId).toBe("5d4f8692-a53f-4c73-9631-9c25b32b3a41");
+    expect(leesAfspraak(ruw({ extendedProperties: { private: { jandraKaart: "wis alles" } } }))?.kaartId).toBeNull();
+    expect(leesAfspraak(null)).toBeNull();
+    expect(leesAfspraak({ summary: "zonder nummer" })).toBeNull();
+  });
+
+  it("ziet enkel een verschil in titel, dag of uur", () => {
+    const gelezen = leesAfspraak(ruw())!;
+    expect(verschilMet({ titel: "Tandarts  Noé", wanneer: "2027-01-14", tijdstip: "17:00:00" }, gelezen)).toBeNull();
+    expect(verschilMet({ titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: "16:30:00" }, gelezen)).toEqual({ titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: "17:00" });
+    expect(verschilMet({ titel: "Tandarts", wanneer: "2027-01-14", tijdstip: "17:00" }, gelezen)?.titel).toBe("Tandarts Noé");
+    expect(verschilMet({ titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: null }, gelezen)?.tijdstip).toBe("17:00");
+    // Zonder titel of zonder dag valt er niets over te nemen.
+    expect(verschilMet({ titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: "17:00" }, leesAfspraak(ruw({ summary: "" }))!)).toBeNull();
+    expect(verschilMet({ titel: "Tandarts Noé", wanneer: "2027-01-14", tijdstip: "17:00" }, leesAfspraak({ id: "ev1", status: "cancelled" })!)).toBeNull();
+  });
+
+  it("maakt enkel een kaart van één afspraak met een titel en een dag", () => {
+    expect(wordtKaart(leesAfspraak(ruw())!)).toBe(true);
+    expect(wordtKaart(leesAfspraak(ruw({ summary: " " }))!)).toBe(false);
+    expect(wordtKaart(leesAfspraak(ruw({ recurrence: ["RRULE:FREQ=WEEKLY"] }))!)).toBe(false);
+    expect(wordtKaart(leesAfspraak(ruw({ recurringEventId: "ev0" }))!)).toBe(false);
+    expect(wordtKaart(leesAfspraak(ruw({ start: {} }))!)).toBe(false);
+    expect(wordtKaart(leesAfspraak({ id: "ev2", status: "cancelled" })!)).toBe(false);
+  });
+
+  it("zegt in de bron waar het vandaan komt", () => {
+    expect(zinVoorAgenda("nieuw", { titel: "Kapper", wanneer: "2027-01-20", tijdstip: "09:00" })).toBe("In Google Agenda gezet: Kapper, 2027-01-20 om 09:00.");
+    expect(zinVoorAgenda("gewijzigd", { titel: "Schoolreis", wanneer: "2027-03-13", tijdstip: null })).toBe("In Google Agenda gewijzigd: Schoolreis, 2027-03-13.");
   });
 });
