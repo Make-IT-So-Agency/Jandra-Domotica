@@ -5,7 +5,7 @@ import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { bezetOp, botstMet } from "@/lib/gezin/agenda";
 import { bezetVan, lijstKoppelingen } from "@/lib/gezin/agenda-opslag";
-import { GEHEUGEN } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, extraTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstDragers, lijstPersonen } from "@/lib/gezin/opslag";
 import { REACTIENAMEN, plus } from "@/lib/gezin/signalen";
@@ -88,6 +88,7 @@ export default async function Weekpagina({ searchParams }: { searchParams: Promi
                       <Link href={`${GEHEUGEN}/kaart/${item.kaart.id}`}>{item.kaart.titel}</Link>
                       {item.kaart.tijdstip ? <span className="hulp"> {item.kaart.tijdstip.slice(0, 5)}</span> : null}{" "}
                       <span className={`dragerchip ${item.samen ? "samen" : (kleur(item.drager) ?? "geen")}`}>{item.drager || "niemand"}</span>
+                      {extraTekst(item.kaart, personen) ? <span className="hulp"> · {extraTekst(item.kaart, personen)}</span> : null}
                       {!item.samen && botstMet(bezetVoor(item.drager), weekdag.dag, item.kaart.tijdstip) ? <span className="botst"> botst: {item.drager} is dan bezet</span> : null}
                     </li>
                   ))}

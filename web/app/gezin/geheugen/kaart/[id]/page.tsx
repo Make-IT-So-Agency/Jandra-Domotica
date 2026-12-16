@@ -12,6 +12,7 @@ import {
   ZEKERHEIDNAMEN,
   dagVoluit,
   draagtTekst,
+  leesExtra,
   isVoorbij,
   magZichtbaarheidKiezen,
   ondertitel,
@@ -62,11 +63,14 @@ export default async function Kaartpagina({
   const taak = taken.find((kandidaat) => kandidaat.id === kaart.taak_id);
   const prive = bron.zichtbaar === "eigenaar";
   const vanWie = personen.find((persoon) => persoon.id === bron.van_persoon_id)?.naam ?? bron.afzender ?? "onbekend";
+  const extra = leesExtra(kaart.kenmerken, personen);
   const feiten: [string, string][] = [
     ["Wat", KAARTSOORTNAMEN[kaart.soort]],
     ["Wanneer", wanneerTekst(kaart)],
     ["Taak", taak?.naam ?? ""],
     ["Draagt", draagtTekst(kaart, personen)],
+    ["Rijdt", personen.find((persoon) => persoon.id === extra.rijdt)?.naam ?? ""],
+    ["Mee", extra.mee.join(", ")],
     ["Vervalt op", kaart.vervalt_op ? dagVoluit(kaart.vervalt_op) : ""],
     ["Zekerheid", ZEKERHEIDNAMEN[kaart.zekerheid]],
     ["Geldig", `vanaf ${dagTekst(kaart.geldig_van)}${kaart.geldig_tot ? ` tot en met ${dagTekst(kaart.geldig_tot)}` : ""}`],

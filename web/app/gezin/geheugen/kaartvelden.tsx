@@ -1,5 +1,5 @@
 import type { Persoon, Taak } from "@/lib/gezin/afspraak";
-import { HERHALINGEN, HERHALINGNAMEN, KAARTSOORTEN, KAARTSOORTNAMEN, type Kaart } from "@/lib/gezin/geheugen";
+import { HERHALINGEN, HERHALINGNAMEN, KAARTSOORTEN, KAARTSOORTNAMEN, leesExtra, type Kaart } from "@/lib/gezin/geheugen";
 
 /** De velden van een kaart, voor toevoegen en voor verbeteren. Het voorvoegsel houdt de id's uniek als er twee formulieren op één pagina staan. */
 export function Kaartvelden({
@@ -17,6 +17,7 @@ export function Kaartvelden({
 }) {
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
   const draagt = kaart?.draagt_soort === "samen" ? "samen" : (kaart?.draagt_persoon_id ?? "");
+  const extra = leesExtra(kaart?.kenmerken, personen);
   return (
     <>
       <div className="veldenrij">
@@ -79,6 +80,23 @@ export function Kaartvelden({
         <div>
           <label htmlFor={`${voor}-vervalt`}>Vervalt op</label>
           <input id={`${voor}-vervalt`} name="vervalt_op" type="date" defaultValue={kaart?.vervalt_op ?? ""} />
+        </div>
+      </div>
+      <div className="veldenrij">
+        <div>
+          <label htmlFor={`${voor}-rijdt`}>Wie rijdt</label>
+          <select id={`${voor}-rijdt`} name="rijdt" defaultValue={extra.rijdt ?? ""}>
+            <option value="">niemand aangeduid</option>
+            {volwassenen.map((persoon) => (
+              <option key={persoon.id} value={persoon.id}>
+                {persoon.naam}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${voor}-mee`}>Wat mee moet</label>
+          <input id={`${voor}-mee`} name="mee" defaultValue={extra.mee.join(", ")} placeholder="zwemzak, handdoek" />
         </div>
       </div>
       <div style={{ marginBottom: 14 }}>

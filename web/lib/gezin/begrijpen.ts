@@ -18,8 +18,12 @@ import {
   KAARTSOORTNAMEN,
   dagVoluit,
   draagtTekst,
+  extraTekst,
   isHerhaling,
   isKaartsoort,
+  leesExtra,
+  maakKenmerken,
+  schoonMee,
   wanneerTekst,
   type Herhaling,
   type Kaart,
@@ -178,6 +182,7 @@ export function kaartenTekst(context: Context): string {
         kaart.titel,
         wanneerTekst(kaart),
         draagtTekst(kaart, context.personen) ? `draagt: ${draagtTekst(kaart, context.personen)}` : "",
+        extraTekst(kaart, context.personen),
         kaart.vervalt_op ? `vervalt op ${dagVoluit(kaart.vervalt_op)}` : "",
         dingen.length > 0 ? `over: ${dingen.join(", ")}` : "",
         kaart.tekst && kaart.tekst !== kaart.titel ? kaart.tekst.replace(/\s+/g, " ").slice(0, 300) : "",
@@ -238,7 +243,7 @@ export const LEESVORM = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["soort", "titel", "tekst", "citaat", "wanneer", "tijdstip", "herhaling", "vervalt", "taak", "draagt", "dingen", "zekerheid", "onleesbaar", "verhouding", "bestaand"],
+        required: ["soort", "titel", "tekst", "citaat", "wanneer", "tijdstip", "herhaling", "vervalt", "taak", "draagt", "rijdt", "mee", "dingen", "zekerheid", "onleesbaar", "verhouding", "bestaand"],
         properties: {
           soort: { type: "string", enum: [...KAARTSOORTEN] },
           titel: { type: "string" },
@@ -250,6 +255,8 @@ export const LEESVORM = {
           vervalt: DAGVORM,
           taak: { type: "string" },
           draagt: { type: "string" },
+          rijdt: { type: "string" },
+          mee: { type: "array", items: { type: "string" } },
           dingen: { type: "array", items: { type: "string" } },
           zekerheid: { type: "string", enum: ["gezegd", "afgeleid", "gegokt"] },
           onleesbaar: { type: "boolean" },
@@ -299,6 +306,8 @@ Wat je teruggeeft:
 - vervalt: enkel voor iets dat verloopt (paspoort, keuring, verzekering, inschrijving tot).
 - taak: de naam van de taak uit de afspraak waar dit bij hoort, exact zoals in de lijst, of "".
 - draagt: enkel als het bericht zelf zegt wie het doet: de naam van een volwassene, of "samen". Anders "": de hub zoekt het zelf op in de afspraak.
+- rijdt: enkel bij een gebeurtenis, en enkel als het bericht zelf zegt wie brengt of haalt met de auto ("ik rij", "Sandra brengt hen"): de naam van een volwassene. Anders "".
+- mee: enkel bij een gebeurtenis: wat die dag mee moet, elk ding kort en apart ("zwemzak", "lunchpakket"). Leeg als het bericht niets noemt. Wat mee moet en vooraf klaargezet moet worden, geef je daarnaast nog steeds als iets te doen.
 - dingen: de personen en zaken waar het over gaat (Finn, de school, de auto). Gebruik de naam uit de lijst van dingen als het ding al bestaat, ook als het bericht een bijnaam gebruikt.
 - zekerheid: "gezegd" als het er letterlijk staat, "afgeleid" als je het eruit opmaakt, "gegokt" als je twijfelt.
 - onleesbaar: true als je een foto of een stuk ervan niet kan lezen. Gok dan geen datum of bedrag; geef één item dat zegt wat je wel ziet.
@@ -501,6 +510,12 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
     vervangen.add(bestaand.id);
   }
 
+  // Wie rijdt en wat mee moet: enkel bij iets op een dag. Zegt een verbetering er niets over, dan blijft wat de kaart had.
+  const oud = vervangt && bestaand ? leesExtra(bestaand.kenmerken, context.personen) : { rijdt: null, mee: [] };
+  const chauffeur = zoekVolwassene(context.personen, woord(ruw.rijdt, 80));
+  const mee = schoonMee(ruw.mee);
+  const kenmerken = soort === "gebeurtenis" && wanneer.dag ? maakKenmerken({ rijdt: chauffeur?.id ?? oud.rijdt, mee: mee.length > 0 ? mee : oud.mee }) : {};
+
   return {
     item: {
       gegevens: {
@@ -513,6 +528,7 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
         tijdstip,
         herhaling,
         vervalt_op: vervalt.dag,
+        kenmerken,
       },
       citaat: woord(ruw.citaat, 1000),
       zekerheid,

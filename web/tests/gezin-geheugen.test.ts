@@ -7,6 +7,10 @@ import {
   KAARTSOORTEN,
   dagVoluit,
   draagtTekst,
+  extraTekst,
+  leesExtra,
+  maakKenmerken,
+  schoonMee,
   isNummer,
   isVoorbij,
   leesKaartformulier,
@@ -124,6 +128,7 @@ describe("het formulier van een kaart", () => {
         tijdstip: "19:00",
         herhaling: null,
         vervalt_op: null,
+        kenmerken: {},
       },
       dingen: ["Finn", "zwembad"],
     });
@@ -190,5 +195,40 @@ describe("wie wat mag in het geheugen", () => {
     expect(isNummer(SANDRA.id)).toBe(true);
     expect(isNummer("1 or 1=1")).toBe(false);
     expect(isNummer("")).toBe(false);
+  });
+});
+
+describe("wie rijdt en wat mee moet", () => {
+  it("leest enkel een volwassene van het gezin als chauffeur", () => {
+    expect(leesExtra({ rijdt: JAN.id, mee: ["zwemzak"] }, PERSONEN)).toEqual({ rijdt: JAN.id, mee: ["zwemzak"] });
+    expect(leesExtra({ rijdt: FINN.id }, PERSONEN)).toEqual({ rijdt: null, mee: [] });
+    expect(leesExtra({ rijdt: "iemand anders", mee: "zwemzak" }, PERSONEN)).toEqual({ rijdt: null, mee: [] });
+    expect(leesExtra(null, PERSONEN)).toEqual({ rijdt: null, mee: [] });
+  });
+
+  it("maakt de lijst proper: kort, zonder dubbels, hoogstens tien", () => {
+    expect(schoonMee([" zwemzak ", "ZWEMZAK", "", 3, "hand  doek"])).toEqual(["zwemzak", "hand doek"]);
+    expect(schoonMee(Array.from({ length: 14 }, (_, i) => `ding ${i}`))).toHaveLength(10);
+    expect(schoonMee(["x".repeat(90)])[0]).toHaveLength(60);
+    expect(schoonMee("zwemzak")).toEqual([]);
+  });
+
+  it("bewaart enkel wat ingevuld is, en zegt het in één regel", () => {
+    expect(maakKenmerken({ rijdt: null, mee: [] })).toEqual({});
+    expect(maakKenmerken({ rijdt: JAN.id, mee: [] })).toEqual({ rijdt: JAN.id });
+    expect(extraTekst(kaart({ kenmerken: { rijdt: JAN.id, mee: ["zwemzak", "handdoek"] } }), PERSONEN)).toBe("Jan rijdt · mee: zwemzak, handdoek");
+    expect(extraTekst(kaart({ kenmerken: { mee: ["zwemzak"] } }), PERSONEN)).toBe("mee: zwemzak");
+    expect(extraTekst(kaart(), PERSONEN)).toBe("");
+    expect(ondertitel(kaart({ soort: "gebeurtenis", wanneer: "2026-12-22", kenmerken: { rijdt: JAN.id } }), PERSONEN, "2026-12-16")).toContain("Jan rijdt");
+  });
+
+  it("leest ze uit het formulier, enkel bij een dag", () => {
+    const goed = formulier({ soort: "gebeurtenis", titel: "Zwemmen", wanneer: "2026-12-22", rijdt: JAN.id, mee: "zwemzak, handdoek; duikbril" });
+    expect(typeof goed).not.toBe("string");
+    if (typeof goed !== "string") expect(goed.gegevens.kenmerken).toEqual({ rijdt: JAN.id, mee: ["zwemzak", "handdoek", "duikbril"] });
+    const leeg = formulier({ soort: "weetje", titel: "Iets" });
+    if (typeof leeg !== "string") expect(leeg.gegevens.kenmerken).toEqual({});
+    expect(formulier({ soort: "gebeurtenis", titel: "Zwemmen", wanneer: "2026-12-22", rijdt: FINN.id })).toBe("Kies wie rijdt uit de lijst.");
+    expect(formulier({ soort: "weetje", titel: "Iets", mee: "zwemzak" })).toBe("Wie rijdt en wat mee moet, hoort bij een dag: kies ook een dag.");
   });
 });

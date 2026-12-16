@@ -185,7 +185,9 @@ export async function verbeterKaart(kijker: string, kaartId: string, wat: { zin:
   const kaart = await zoekKaart(kijker, kaartId);
   if (!kaart) throw new Error("Die kaart bestaat niet meer.");
   const bron = await maakBron(kijker, wat.zin, false, "verbetering", wat.kanaal);
-  return schrijfKaart(bron, wat.gegevens, wat.zin, wat.dingen, kaartId);
+  // Wie rijdt en wat mee moet, blijft staan als de verbetering er niets over zegt.
+  const gegevens = wat.gegevens.kenmerken === undefined ? { ...wat.gegevens, kenmerken: kaart.kenmerken ?? {} } : wat.gegevens;
+  return schrijfKaart(bron, gegevens, wat.zin, wat.dingen, kaartId);
 }
 
 /** Wist een kaart echt, met haar vorige versies en de bronnen waar niets meer aan hangt. */

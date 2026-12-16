@@ -101,6 +101,9 @@ describe("een kaart als afspraak", () => {
     expect(afdrukVan(alsAfspraak(kaart({ id: "k9" }), "Jan", "x"))).toBe(een);
     expect(afdrukVan(alsAfspraak(kaart({ tijdstip: "17:00" }), "Jan", "x"))).not.toBe(een);
     expect(afdrukVan(alsAfspraak(kaart(), "Sandra", "x"))).not.toBe(een);
+    expect(afdrukVan(alsAfspraak(kaart(), "Jan", "x", ""))).toBe(een);
+    expect(afdrukVan(alsAfspraak(kaart(), "Jan", "x", "Jan rijdt"))).not.toBe(een);
+    expect(alsAfspraak(kaart(), "Jan", "x", "Jan rijdt · mee: zwemzak").description).toContain("Jan rijdt · mee: zwemzak");
   });
 });
 
