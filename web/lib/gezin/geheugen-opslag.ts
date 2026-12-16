@@ -131,10 +131,10 @@ export async function dingenVanKaart(kijker: string, kaartId: string): Promise<D
   return dingen.filter((ding): ding is Ding => ding !== null).sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
 }
 
-async function maakBron(kijker: string, tekst: string, prive: boolean, soort: Bron["soort"]): Promise<string> {
+async function maakBron(kijker: string, tekst: string, prive: boolean, soort: Bron["soort"], kanaal: "geheugen" | "agenda" = "geheugen"): Promise<string> {
   const { data, error } = await db()
     .from("gezin_bronnen")
-    .insert({ kanaal: "geheugen", van_persoon_id: kijker, tekst, vertrouwen: "zelf_gezegd", zichtbaar: prive ? "eigenaar" : "gezin", soort })
+    .insert({ kanaal, van_persoon_id: kijker, tekst, vertrouwen: "zelf_gezegd", zichtbaar: prive ? "eigenaar" : "gezin", soort })
     .select("id")
     .single();
   if (error) throw zin(error, "Bewaren mislukt");
@@ -164,9 +164,9 @@ async function schrijfKaart(bronId: string, gegevens: Kaartgegevens, citaat: str
  */
 export async function voegKaartToe(
   kijker: string,
-  wat: { zin: string; prive: boolean; gegevens: Kaartgegevens; dingen: string[]; bijlagen?: string[] },
+  wat: { zin: string; prive: boolean; gegevens: Kaartgegevens; dingen: string[]; bijlagen?: string[]; kanaal?: "geheugen" | "agenda" },
 ): Promise<{ id: string; fotos: number }> {
-  const bron = await maakBron(kijker, wat.zin, wat.prive, "invoer");
+  const bron = await maakBron(kijker, wat.zin, wat.prive, "invoer", wat.kanaal);
   const id = await schrijfKaart(bron, wat.gegevens, wat.zin, wat.dingen, null);
   // De kaart staat er al: een foto die niet wil, mag het bewaren niet ongedaan maken.
   const fotos = await koppelBijlagen(kijker, bron, wat.bijlagen ?? []).catch((fout) => {
@@ -181,10 +181,10 @@ export async function voegKaartToe(
  * neemt het over. De verbetering is zelf een bron, zichtbaar voor wie de
  * kaart zag.
  */
-export async function verbeterKaart(kijker: string, kaartId: string, wat: { zin: string; gegevens: Kaartgegevens; dingen: string[] }): Promise<string> {
+export async function verbeterKaart(kijker: string, kaartId: string, wat: { zin: string; gegevens: Kaartgegevens; dingen: string[]; kanaal?: "geheugen" | "agenda" }): Promise<string> {
   const kaart = await zoekKaart(kijker, kaartId);
   if (!kaart) throw new Error("Die kaart bestaat niet meer.");
-  const bron = await maakBron(kijker, wat.zin, false, "verbetering");
+  const bron = await maakBron(kijker, wat.zin, false, "verbetering", wat.kanaal);
   return schrijfKaart(bron, wat.gegevens, wat.zin, wat.dingen, kaartId);
 }
 

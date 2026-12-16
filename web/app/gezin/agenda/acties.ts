@@ -65,7 +65,13 @@ export async function werkBijActie(): Promise<void> {
   if (!(await zoekKoppeling(persoon.id))) terug("fout", "Je agenda is niet gekoppeld.");
   const verslag = await rondeVoor(persoon.id);
   if (verslag.fout) terug("fout", verslag.fout);
-  const delen = [verslag.gemaakt ? `${verslag.gemaakt} gemaakt` : "", verslag.gewijzigd ? `${verslag.gewijzigd} gewijzigd` : "", verslag.gewist ? `${verslag.gewist} gewist` : ""].filter(Boolean);
+  const delen = [
+    verslag.nieuw ? `${verslag.nieuw} nieuw uit Google` : "",
+    verslag.overgenomen ? `${verslag.overgenomen} wijziging${verslag.overgenomen === 1 ? "" : "en"} uit Google overgenomen` : "",
+    verslag.gemaakt ? `${verslag.gemaakt} gemaakt` : "",
+    verslag.gewijzigd ? `${verslag.gewijzigd} gewijzigd` : "",
+    verslag.gewist ? `${verslag.gewist} gewist` : "",
+  ].filter(Boolean);
   terug("goed", `${delen.length > 0 ? `Bijgewerkt: ${delen.join(", ")}.` : "Alles stond al goed."}${verslag.wacht > 0 ? ` Nog ${verslag.wacht} volgen bij de volgende ronde.` : ""}`);
 }
 

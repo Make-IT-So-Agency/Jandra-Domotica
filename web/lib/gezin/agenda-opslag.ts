@@ -10,21 +10,30 @@ import {
   AGENDA_TERUG,
   BEREIK_AGENDA,
   BEREIK_BEZET,
+  DAGEN_TERUG,
+  DAGEN_VOORUIT,
+  AFDRUK_NIEUW,
   KLUIS_GOOGLECLIENT,
+  MAX_NIEUW_PER_RONDE,
   TIJDZONE,
   alsAfspraak,
   gegevenBereik,
   hoortInAgenda,
   kluisnaamVoor,
+  leesAfspraak,
   leesBezet,
   leesToestemming,
   planRonde,
+  verschilMet,
+  wordtKaart,
+  zinVoorAgenda,
   type Afspraak,
   type Agendaitem,
   type Bezet,
+  type Gelezen,
 } from "./agenda";
 import { GEHEUGEN } from "./geheugen";
-import { lijstKaarten } from "./geheugen-opslag";
+import { dingenVanKaart, lijstKaarten, verbeterKaart, voegKaartToe, zoekKaart } from "./geheugen-opslag";
 import { bewaarGeheim, leesGeheim, wisGeheim } from "./kluis";
 import { lijstDragers, lijstPersonen } from "./opslag";
 import { plus } from "./signalen";
@@ -216,10 +225,11 @@ export interface Koppeling {
   laatste_ronde: string | null;
   laatste_fout: string | null;
   wacht: number;
+  sync_token: string | null;
   created_at: string;
 }
 
-const VELDEN = "persoon_id, account, agenda_id, leest_bezet, staat, laatste_ronde, laatste_fout, wacht, created_at";
+const VELDEN = "persoon_id, account, agenda_id, leest_bezet, staat, laatste_ronde, laatste_fout, wacht, sync_token, created_at";
 
 export async function lijstKoppelingen(): Promise<Koppeling[]> {
   const { data, error } = await db().from("gezin_koppelingen").select(VELDEN).order("created_at");
@@ -307,6 +317,9 @@ export interface Rondeverslag {
   gewijzigd: number;
   gewist: number;
   wacht: number;
+  /** Wat de hub uit Google overnam: gewijzigde afspraken en nieuwe. */
+  overgenomen: number;
+  nieuw: number;
   fout: string | null;
 }
 
@@ -317,7 +330,7 @@ export interface Rondeverslag {
  * bij de koppeling.
  */
 export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
-  const verslag: Rondeverslag = { gemaakt: 0, gewijzigd: 0, gewist: 0, wacht: 0, fout: null };
+  const verslag: Rondeverslag = { gemaakt: 0, gewijzigd: 0, gewist: 0, wacht: 0, overgenomen: 0, nieuw: 0, fout: null };
   try {
     const koppeling = await zoekKoppeling(persoonId);
     if (!koppeling || koppeling.staat !== "actief") return verslag;
@@ -325,17 +338,22 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
 
     let agendaId = koppeling.agenda_id;
     if (!agendaId) {
-      const gemaakt = await google(token, "POST", "/calendars", { summary: AGENDANAAM, timeZone: TIJDZONE, description: "De afspraken van het gezin, bijgehouden door de hub. Wijzigen doe je in de hub: wat je hier verandert, neemt de hub niet over." });
+      const gemaakt = await google(token, "POST", "/calendars", { summary: AGENDANAAM, timeZone: TIJDZONE, description: "De afspraken van het gezin, bijgehouden door de hub. Een titel, dag of uur die je hier wijzigt en wat je hier toevoegt, neemt de hub over. Wissen doe je in de hub." });
       if (gemaakt.status >= 300 || typeof gemaakt.json.id !== "string") throw new Error(`De agenda maken bij Google mislukt (${gemaakt.status}).`);
       agendaId = gemaakt.json.id;
       // Een nieuwe agenda is leeg: wat de hub over een vorige onthield, klopt niet meer.
       await db().from("gezin_agenda_items").delete().eq("persoon_id", persoonId);
-      const bewaard = await db().from("gezin_koppelingen").update({ agenda_id: agendaId }).eq("persoon_id", persoonId);
+      const bewaard = await db().from("gezin_koppelingen").update({ agenda_id: agendaId, sync_token: null }).eq("persoon_id", persoonId);
       if (bewaard.error) throw new Error(`De agenda noteren mislukt: ${bewaard.error.message}`);
+    } else {
+      // Eerst de terugweg: wat die persoon in Google wijzigde of toevoegde, wordt een kaart.
+      const terug = await leesTerug(persoonId, token, agendaId, koppeling.sync_token);
+      verslag.overgenomen = terug.overgenomen;
+      verslag.nieuw = terug.nieuw;
     }
 
     const dag = vandaag();
-    const [kaarten, dragers, personen, bestaand] = await Promise.all([lijstKaarten(persoonId), lijstDragers(), lijstPersonen(), db().from("gezin_agenda_items").select("kaart_id, event_id, afdruk").eq("persoon_id", persoonId)]);
+    const [kaarten, dragers, personen, bestaand] = await Promise.all([lijstKaarten(persoonId), lijstDragers(), lijstPersonen(), db().from("gezin_agenda_items").select("kaart_id, event_id, afdruk, etag").eq("persoon_id", persoonId)]);
     if (bestaand.error) throw new Error(`De afspraken lezen mislukt: ${bestaand.error.message}`);
     const items = (bestaand.data ?? []) as Agendaitem[];
     const basis = (process.env.AUTH_URL ?? "").trim().replace(/\/+$/, "");
@@ -347,8 +365,8 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
     verslag.wacht = plan.rest;
 
     const pad = `/calendars/${encodeURIComponent(agendaId)}/events`;
-    const noteer = async (kaartId: string, eventId: string, afdruk: string) => {
-      const { error } = await db().from("gezin_agenda_items").upsert({ persoon_id: persoonId, kaart_id: kaartId, event_id: eventId, afdruk, updated_at: new Date().toISOString() }, { onConflict: "persoon_id,kaart_id" });
+    const noteer = async (kaartId: string, eventId: string, afdruk: string, etag: unknown) => {
+      const { error } = await db().from("gezin_agenda_items").upsert({ persoon_id: persoonId, kaart_id: kaartId, event_id: eventId, afdruk, etag: typeof etag === "string" ? etag.slice(0, 200) : null, updated_at: new Date().toISOString() }, { onConflict: "persoon_id,kaart_id" });
       if (error) throw new Error(`Een afspraak noteren mislukt: ${error.message}`);
     };
     const vergeet = async (kaartId: string) => {
@@ -359,7 +377,7 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
       const antwoord = await google(token, "POST", pad, afspraak);
       if (weg(antwoord.status)) throw new AgendaWeg();
       if (antwoord.status >= 300 || typeof antwoord.json.id !== "string") throw new Error(`Een afspraak maken bij Google mislukt (${antwoord.status}).`);
-      await noteer(kaartId, antwoord.json.id, afdruk);
+      await noteer(kaartId, antwoord.json.id, afdruk, antwoord.json.etag);
     };
 
     for (const stap of plan.stappen) {
@@ -374,7 +392,7 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
         // Iemand wiste de afspraak in Google: de hub zet ze terug.
         if (weg(antwoord.status)) await maak(stap.kaartId, stap.afspraak, stap.afdruk);
         else if (antwoord.status >= 300) throw new Error(`Een afspraak wijzigen bij Google mislukt (${antwoord.status}).`);
-        else await noteer(stap.kaartId, stap.eventId, stap.afdruk);
+        else await noteer(stap.kaartId, stap.eventId, stap.afdruk, antwoord.json.etag);
         verslag.gewijzigd += 1;
       } else {
         await maak(stap.kaartId, stap.afspraak, stap.afdruk);
@@ -385,7 +403,7 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
     if (fout instanceof AgendaWeg) {
       // De agenda zelf is weg bij Google: de volgende ronde maakt een nieuwe.
       await db().from("gezin_agenda_items").delete().eq("persoon_id", persoonId);
-      await db().from("gezin_koppelingen").update({ agenda_id: null }).eq("persoon_id", persoonId);
+      await db().from("gezin_koppelingen").update({ agenda_id: null, sync_token: null }).eq("persoon_id", persoonId);
       verslag.fout = "De agenda Gezin stond niet meer in Google. De hub maakt ze bij de volgende ronde opnieuw.";
     } else {
       verslag.fout = boodschap(fout);
@@ -403,6 +421,136 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
 }
 
 class AgendaWeg extends Error {}
+
+/** Alle afspraken die sinds de vorige keer wijzigden; zonder merkteken de hele agenda. */
+async function lijstGewijzigd(token: string, agendaId: string, vanaf: string | null): Promise<{ gelezen: Gelezen[]; volgende: string | null }> {
+  const pad = `/calendars/${encodeURIComponent(agendaId)}/events`;
+  for (let poging = 0; poging < 2; poging += 1) {
+    const gelezen: Gelezen[] = [];
+    let blad: string | null = null;
+    let opnieuw = false;
+    for (let stap = 0; stap < 20; stap += 1) {
+      const vraag = new URLSearchParams({ maxResults: "250", showDeleted: "true" });
+      if (vanaf) vraag.set("syncToken", vanaf);
+      if (blad) vraag.set("pageToken", blad);
+      const antwoord = await google(token, "GET", `${pad}?${vraag.toString()}`);
+      if (antwoord.status === 410 && vanaf) {
+        // Het merkteken is verlopen: de hele agenda opnieuw lezen.
+        vanaf = null;
+        opnieuw = true;
+        break;
+      }
+      if (weg(antwoord.status)) throw new AgendaWeg();
+      if (antwoord.status >= 300) throw new Error(`De agenda lezen bij Google mislukt (${antwoord.status}).`);
+      for (const ruw of Array.isArray(antwoord.json.items) ? antwoord.json.items : []) {
+        const afspraak = leesAfspraak(ruw);
+        if (afspraak) gelezen.push(afspraak);
+      }
+      if (typeof antwoord.json.nextPageToken === "string" && antwoord.json.nextPageToken) blad = antwoord.json.nextPageToken;
+      else return { gelezen, volgende: typeof antwoord.json.nextSyncToken === "string" ? antwoord.json.nextSyncToken.slice(0, 2000) : null };
+    }
+    if (!opnieuw) throw new Error("De agenda bij Google is te groot om in één ronde te lezen.");
+  }
+  throw new Error("De agenda lezen bij Google mislukt.");
+}
+
+/**
+ * De terugweg. Leest wat in de agenda "Gezin" wijzigde en neemt over wat
+ * iemand er zelf deed:
+ *
+ *  - een afspraak van de hub met een andere titel, dag of uur: de kaart
+ *    wordt verbeterd (de oude versie blijft bewaard);
+ *  - een afspraak die iemand zelf toevoegde: een nieuwe kaart voor het gezin;
+ *  - een afspraak van de hub die gewist werd: de kaart blijft, en de ronde
+ *    zet de afspraak terug. Wissen doe je in de hub.
+ *
+ * Dit is de agenda van de hub zelf; uit iemands andere agenda's leest ze
+ * nooit een afspraak. Niets hiervan gaat naar de AI-dienst.
+ */
+async function leesTerug(persoonId: string, token: string, agendaId: string, vanaf: string | null): Promise<{ overgenomen: number; nieuw: number }> {
+  const uit = { overgenomen: 0, nieuw: 0 };
+  const dag = vandaag();
+  const { gelezen, volgende } = await lijstGewijzigd(token, agendaId, vanaf);
+  const bestaand = await db().from("gezin_agenda_items").select("kaart_id, event_id, afdruk, etag").eq("persoon_id", persoonId);
+  if (bestaand.error) throw new Error(`De afspraken lezen mislukt: ${bestaand.error.message}`);
+  const items = (bestaand.data ?? []) as Agendaitem[];
+  const opEvent = new Map(items.map((item) => [item.event_id, item]));
+  const metKaart = new Set(items.map((item) => item.kaart_id));
+  const zetMerk = async (kaartId: string, etag: string) => {
+    const { error } = await db().from("gezin_agenda_items").update({ etag: etag || null }).eq("persoon_id", persoonId).eq("kaart_id", kaartId);
+    if (error) throw new Error(`Een afspraak noteren mislukt: ${error.message}`);
+  };
+  const voegToe = async (kaartId: string, afspraak: Gelezen) => {
+    const { error } = await db()
+      .from("gezin_agenda_items")
+      .upsert({ persoon_id: persoonId, kaart_id: kaartId, event_id: afspraak.id, afdruk: AFDRUK_NIEUW, etag: afspraak.etag || null, updated_at: new Date().toISOString() }, { onConflict: "persoon_id,kaart_id" });
+    if (error) throw new Error(`Een afspraak noteren mislukt: ${error.message}`);
+    metKaart.add(kaartId);
+  };
+
+  for (const afspraak of gelezen) {
+    const item = opEvent.get(afspraak.id);
+    if (item) {
+      // Hetzelfde merk als toen de hub ze schreef: niemand kwam eraan.
+      if (afspraak.etag && afspraak.etag === item.etag) continue;
+      if (afspraak.weg) {
+        // Gewist in Google: de kaart blijft, de ronde zet de afspraak terug.
+        const { error } = await db().from("gezin_agenda_items").delete().eq("persoon_id", persoonId).eq("kaart_id", item.kaart_id);
+        if (error) throw new Error(`Een afspraak vergeten mislukt: ${error.message}`);
+        continue;
+      }
+      if (afspraak.deel) continue;
+      const kaart = await zoekKaart(persoonId, item.kaart_id);
+      const anders = kaart && !kaart.opgevolgd_door ? verschilMet(kaart, afspraak) : null;
+      if (kaart && anders) {
+        const dingen = await dingenVanKaart(persoonId, kaart.id);
+        await verbeterKaart(persoonId, kaart.id, {
+          zin: zinVoorAgenda("gewijzigd", anders),
+          kanaal: "agenda",
+          dingen: dingen.map((ding) => ding.naam),
+          gegevens: {
+            soort: kaart.soort,
+            titel: anders.titel,
+            tekst: kaart.tekst,
+            taak_id: kaart.taak_id,
+            draagt_soort: kaart.draagt_soort,
+            draagt_persoon_id: kaart.draagt_persoon_id,
+            wanneer: anders.wanneer,
+            tijdstip: anders.tijdstip,
+            herhaling: kaart.herhaling,
+            vervalt_op: kaart.vervalt_op,
+          },
+        });
+        uit.overgenomen += 1;
+      }
+      await zetMerk(item.kaart_id, afspraak.etag);
+      continue;
+    }
+
+    if (afspraak.weg || afspraak.deel) continue;
+    // Een afspraak die de hub ooit maakte maar niet meer kent: opnieuw aan haar kaart hangen.
+    if (afspraak.kaartId) {
+      const kaart = await zoekKaart(persoonId, afspraak.kaartId);
+      if (kaart && !kaart.opgevolgd_door && !metKaart.has(kaart.id)) await voegToe(kaart.id, afspraak);
+      continue;
+    }
+    // Enkel wat de hub daarna ook in de agenda houdt; anders zou de ronde de afspraak weer wissen.
+    if (!wordtKaart(afspraak) || uit.nieuw >= MAX_NIEUW_PER_RONDE || afspraak.wanneer! < plus(dag, -DAGEN_TERUG) || afspraak.wanneer! > plus(dag, DAGEN_VOORUIT)) continue;
+    const nieuw = await voegKaartToe(persoonId, {
+      zin: zinVoorAgenda("nieuw", { titel: afspraak.titel, wanneer: afspraak.wanneer!, tijdstip: afspraak.tijdstip }),
+      prive: false,
+      kanaal: "agenda",
+      dingen: [],
+      gegevens: { soort: "gebeurtenis", titel: afspraak.titel, tekst: "", taak_id: null, draagt_soort: null, draagt_persoon_id: null, wanneer: afspraak.wanneer, tijdstip: afspraak.tijdstip, herhaling: null, vervalt_op: null },
+    });
+    await voegToe(nieuw.id, afspraak);
+    uit.nieuw += 1;
+  }
+
+  const { error } = await db().from("gezin_koppelingen").update({ sync_token: volgende }).eq("persoon_id", persoonId);
+  if (error) throw new Error(`De stand van de agenda noteren mislukt: ${error.message}`);
+  return uit;
+}
 
 /** De ronde van het kwartier: elke actieve koppeling, de ene na de andere. */
 export async function rondeVoorIedereen(): Promise<{ koppelingen: number; fouten: number }> {

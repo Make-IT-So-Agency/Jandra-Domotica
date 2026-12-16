@@ -69,7 +69,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
             </table>
             {mijn.laatste_fout ? <p className="melding fout">De laatste ronde mislukte: {mijn.laatste_fout}</p> : null}
             <p className="hulp">
-              De hub werkt de agenda om het kwartier bij. Wijzigen doe je in de hub: wat je in Google zelf verandert in de agenda {AGENDANAAM}, neemt de hub nog niet over.
+              De hub werkt de agenda om het kwartier bij, in twee richtingen. Wijzig je in Google de titel, de dag of het uur van een afspraak in de agenda {AGENDANAAM}, of zet je er zelf een afspraak bij, dan neemt de hub dat over als kaart voor het hele gezin. Wat je in Google wist, zet de hub terug: wissen doe je in de hub.
             </p>
             <div className="knoppenrij">
               {mijn.staat === "actief" ? (
@@ -111,7 +111,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                 <tbody>
                   <tr>
                     <td>maakt één eigen agenda “{AGENDANAAM}”</td>
-                    <td>Enkel daarin schrijft ze: de afspraken en ritmes die jij in de hub mag zien.</td>
+                    <td>Enkel daarin schrijft en leest ze: de afspraken en ritmes die jij in de hub mag zien. Wat je er zelf in zet of wijzigt, wordt een kaart voor het hele gezin.</td>
                   </tr>
                   <tr>
                     <td>leest je andere agenda’s niet</td>
