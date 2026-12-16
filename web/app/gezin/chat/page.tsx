@@ -135,7 +135,7 @@ export default async function Chatpagina({ searchParams }: { searchParams: Promi
     const vergeten = regel.bewijs.vergeten.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const voorstel = regel.bewijs.voorstel;
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
-    const leeg = !regel.tekst && gemaakt.length === 0 && dubbels.length === 0 && vergeten.length === 0 && !voorstel;
+    const leeg = !regel.tekst && gemaakt.length === 0 && dubbels.length === 0 && vergeten.length === 0 && !voorstel && regel.bewijs.botsingen.length === 0;
     return (
       <li key={regel.id} className="beurt hub">
         <div className="ballon">
@@ -144,6 +144,16 @@ export default async function Chatpagina({ searchParams }: { searchParams: Promi
             <>
               <h3>Onthouden</h3>
               <ul className="bewijs">{gemaakt.map(({ rij, wat }) => item(rij, wat === "bijgewerkt" ? "bijgewerkt" : undefined))}</ul>
+            </>
+          ) : null}
+          {regel.bewijs.botsingen.length > 0 ? (
+            <>
+              <h3>Let op: dit botst</h3>
+              <ul className="bewijs botsingen">
+                {regel.bewijs.botsingen.map((zin) => (
+                  <li key={zin}>{zin}</li>
+                ))}
+              </ul>
             </>
           ) : null}
           {dubbels.length > 0 ? (

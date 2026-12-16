@@ -4258,6 +4258,11 @@ details.palet:not([open]) {
   gap: 10px;
 }
 
+.bewijs.botsingen li {
+  border-left: 3px solid var(--fout, #b3261e);
+  padding-left: 10px;
+}
+
 .bewijs li {
   display: grid;
   gap: 3px;

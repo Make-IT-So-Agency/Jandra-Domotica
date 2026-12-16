@@ -2,7 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/supabase";
 
-import { vandaag } from "./afspraak";
+import { vandaag, type Drager, type Persoon } from "./afspraak";
 import { heeftSleutel, vraagAi } from "./ai/dienst";
 import { lijstInstellingen } from "./ai/opslag";
 import { AiFout, type Berichtdeel } from "./ai/soorten";
@@ -24,7 +24,9 @@ import {
   type Inhoudsding,
   type Uitkomst,
 } from "./begrijpen";
+import { bezetVan } from "./agenda-opslag";
 import { leesFotosVanBron } from "./bijlagen-opslag";
+import { vindBotsingen } from "./botsing";
 import type { Ding, Kaart } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
@@ -43,7 +45,7 @@ import {
 import { gelezenVandaag, gezinsadressen, haalBijlage, haalBijlagen, haalMail, lijstAfzenders, lijstTeLezen, werkMailBij, zoekMail, type Mail } from "./mail-opslag";
 import { rondeOp, uurInBelgie } from "./meldingen";
 import { opPauze } from "./signalen";
-import { weekbeeld } from "./week";
+import { dragerVan, weekbeeld } from "./week";
 import { lijstPauzes, zetSignalenKlaar } from "./signalen-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "./opslag";
 
@@ -163,6 +165,42 @@ async function meldMislukt(bron: Bronrij, fout: unknown): Promise<void> {
 }
 
 /** Verwerkt één bericht uit de chat. Gooit nooit: wat misgaat, staat daarna bij het bericht. */
+/**
+ * Een botsing meteen horen: botst een afspraak die net bijkwam met een andere
+ * van dezelfde persoon, of met een blok waarin die persoon bezet is? Vaste
+ * code, geen AI. `spreker` is wie het zei (leeg in de gezinschat); met
+ * `enkelGedeeld` tellen enkel kaarten mee die het hele gezin ziet. Gaat er
+ * iets mis, dan is er gewoon geen melding.
+ */
+async function zoekBotsingen(kijker: string, nummers: string[], spreker: string, personen: Persoon[], dragers: Drager[], dag: string, enkelGedeeld: boolean): Promise<string[]> {
+  if (nummers.length === 0) return [];
+  try {
+    let alle = await lijstKaarten(kijker);
+    if (enkelGedeeld) {
+      const prive = await priveKaarten(alle);
+      alle = alle.filter((kaart) => !prive.has(kaart.id));
+    }
+    const nieuw = alle.filter((kaart) => nummers.includes(kaart.id) && kaart.soort === "gebeurtenis" && kaart.wanneer && kaart.wanneer >= dag && kaart.tijdstip);
+    if (nieuw.length === 0) return [];
+    const voorWie = (kaart: Kaart, op: string) => {
+      const drager = dragerVan(kaart, op, dragers, personen);
+      return drager.samen ? "" : drager.naam;
+    };
+    const bezet = new Map<string, Awaited<ReturnType<typeof bezetVan>>>();
+    for (const kaart of nieuw) {
+      const wie = voorWie(kaart, kaart.wanneer!) || spreker;
+      const persoon = personen.find((kandidaat) => kandidaat.naam === wie);
+      if (!persoon) continue;
+      const blokken = await bezetVan(persoon.id, kaart.wanneer!, kaart.wanneer!);
+      bezet.set(wie, [...(bezet.get(wie) ?? []), ...blokken]);
+    }
+    return vindBotsingen(nieuw, alle, voorWie, spreker, bezet, dag);
+  } catch (fout) {
+    console.error("Gezin: botsingen zoeken mislukt:", fout instanceof Error ? fout.message : fout);
+    return [];
+  }
+}
+
 export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
   let bron: Bronrij | null = null;
   try {
@@ -244,6 +282,7 @@ export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
       dubbels: uitkomst.dubbels,
       vergeten: uitkomst.vergeten,
       voorstel: uitkomst.voorstel ? { ...uitkomst.voorstel, staat: "open" } : null,
+      botsingen: await zoekBotsingen(kijker, nummers, persoon.naam, personen, dragers, dag, false),
     };
 
     // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
@@ -374,6 +413,7 @@ export async function verwerkGezinschat(meteen = false): Promise<Gezinschatuitko
       dubbels: [],
       vergeten: uitkomst.vergeten,
       voorstel: uitkomst.voorstel ? { ...uitkomst.voorstel, staat: "open" } : null,
+      botsingen: await zoekBotsingen(kijker.id, nummers, "", personen, dragers, dag, true),
     };
 
     // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
@@ -605,6 +645,7 @@ export async function verwerkMail(mailId: string): Promise<Mailuitkomst> {
       dubbels: typeof uitkomst === "string" ? [] : uitkomst.dubbels,
       vergeten: [],
       voorstel: null,
+      botsingen: [],
     };
     await werkMailBij(mail.id, { staat: "verwerkt", bron_id: bronId, van_persoon_id: doorgestuurdDoor, gegevens: { ...bewijs, overgeslagen }, gestart_op: null, laatste_fout: null });
     return "verwerkt";
