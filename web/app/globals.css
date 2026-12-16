@@ -4384,6 +4384,40 @@ details.palet:not([open]) {
   gap: 4px;
 }
 
+.ritmegroep + .ritmegroep {
+  margin-top: 18px;
+}
+
+.ritmeknoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ritmeja {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ritmeja input[type="date"],
+.ritmeja select {
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  margin: 0;
+}
+
+.ritmeja button {
+  flex: 0 0 auto;
+}
+
 .weekdagen .bezet {
   grid-column: 2;
 }
