@@ -4379,6 +4379,16 @@ details.palet:not([open]) {
   gap: 4px;
 }
 
+.weekdagen .bezet {
+  grid-column: 2;
+}
+
+.weekdagen .botst {
+  color: var(--fout, #b3261e);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .dragerchip {
   display: inline-block;
   font-size: 12px;

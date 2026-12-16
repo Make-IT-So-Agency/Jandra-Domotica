@@ -332,6 +332,28 @@ onderaan (enkel de hoofdbeheerder ziet dat blok).
 
 ---
 
+### Google Agenda koppelen voor Gezin
+
+Elk gezinslid koppelt zelf, op **Gezin → Agenda**. Eén keer stel je bij Google
+het project in waarmee jullie al aanmelden (console.cloud.google.com):
+
+| Stap | Waar | Wat |
+|---|---|---|
+| 1 | APIs & Services → Library | “Google Calendar API” aanzetten |
+| 2 | Google Auth Platform → Clients → de client van het aanmelden | Bij “Authorized redirect URIs” het adres van de app toevoegen, gevolgd door `/api/gezin/google/terug` (het juiste adres staat op de pagina Agenda) |
+| 3 | Google Auth Platform → Data Access | De toestemmingen `calendar.app.created` en `calendar.freebusy` toevoegen |
+| 4 | Google Auth Platform → Audience | De status op “In production” zetten. Op “Testing” verloopt elke koppeling na zeven dagen |
+
+Google keurt zo'n app niet na voor een handvol gebruikers. Wie koppelt, kan
+daardoor één keer een scherm “Google heeft deze app niet geverifieerd” zien:
+kies daar “Geavanceerd” en ga verder. Er komen geen nieuwe geheimen bij Vercel
+of GitHub bij: de hub gebruikt `AUTH_GOOGLE_ID` en `AUTH_GOOGLE_SECRET` van het
+aanmelden. Wil je een aparte client, dan geeft de hoofdbeheerder die in op de
+pagina Agenda; ze staat dan versleuteld in de databank.
+
+Loopt een koppeling toch los (toestemming ingetrokken, of zes maanden niet
+gebruikt), dan staat dat op Vandaag en koppelt die persoon opnieuw.
+
 ## Later iets wijzigen
 
 | Wat | Hoe |

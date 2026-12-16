@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
+import { bezetOp, botstMet } from "@/lib/gezin/agenda";
+import { bezetVan, lijstKoppelingen } from "@/lib/gezin/agenda-opslag";
 import { GEHEUGEN } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstDragers, lijstPersonen } from "@/lib/gezin/opslag";
@@ -34,6 +36,12 @@ export default async function Weekpagina({ searchParams }: { searchParams: Promi
   const kleur = (drager: string) => personen.find((persoon) => persoon.naam === drager)?.kleur ?? null;
   const samen = dagen.flatMap((weekdag) => weekdag.items.filter((item) => item.samen || !item.drager).map((item) => ({ ...item, dag: weekdag.dag })));
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
+  // Wanneer wie koppelde bezet is: nu gevraagd aan Google, nergens bewaard.
+  const gekoppeld = (await lijstKoppelingen().catch(() => [])).filter((koppeling) => koppeling.staat === "actief" && koppeling.leest_bezet);
+  const bezet = await Promise.all(
+    gekoppeld.map(async (koppeling) => ({ naam: naam(koppeling.persoon_id), blokken: await bezetVan(koppeling.persoon_id, maandag, plus(maandag, 6)) })),
+  );
+  const bezetVoor = (drager: string) => bezet.find((rij) => rij.naam === drager)?.blokken ?? [];
 
   const punt = ({ signaal, kaart, voor }: Overlegpunt) => (
     <li key={signaal.id} className="signaal">
@@ -80,10 +88,19 @@ export default async function Weekpagina({ searchParams }: { searchParams: Promi
                       <Link href={`${GEHEUGEN}/kaart/${item.kaart.id}`}>{item.kaart.titel}</Link>
                       {item.kaart.tijdstip ? <span className="hulp"> {item.kaart.tijdstip.slice(0, 5)}</span> : null}{" "}
                       <span className={`dragerchip ${item.samen ? "samen" : (kleur(item.drager) ?? "geen")}`}>{item.drager || "niemand"}</span>
+                      {!item.samen && botstMet(bezetVoor(item.drager), weekdag.dag, item.kaart.tijdstip) ? <span className="botst"> botst: {item.drager} is dan bezet</span> : null}
                     </li>
                   ))}
                 </ul>
               )}
+              {bezet.map((rij) => {
+                const blokken = bezetOp(rij.blokken, weekdag.dag);
+                return blokken.length > 0 ? (
+                  <span key={rij.naam} className="hulp bezet">
+                    {rij.naam} bezet: {blokken.join(", ")}
+                  </span>
+                ) : null;
+              })}
             </li>
           ))}
         </ul>
