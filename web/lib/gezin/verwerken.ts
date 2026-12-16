@@ -28,7 +28,12 @@ import { leesFotosVanBron } from "./bijlagen-opslag";
 import type { Ding, Kaart } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
-import { zetSignalenKlaar } from "./signalen-opslag";
+import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
+import { alsRegel, bewaarHubregel, eerderBegonnen, geefTerug, lijstGezinschat, sluitAf, type Chatregel } from "./gezinschat-opslag";
+import { rondeOp, uurInBelgie } from "./meldingen";
+import { opPauze } from "./signalen";
+import { weekbeeld } from "./week";
+import { lijstPauzes, zetSignalenKlaar } from "./signalen-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "./opslag";
 
 /**
@@ -263,4 +268,172 @@ export async function herneemBerichten(): Promise<Hernomen> {
     if (uitkomst === "mislukt") verslag.mislukt += 1;
   }
   return verslag;
+}
+
+/* ------------------------------------------------------------------ */
+/* De gezinschat                                                       */
+/* ------------------------------------------------------------------ */
+
+const GEZINSCHAT_SYSTEEM = `${CHAT_SYSTEEM}
+- Je zit in de gezinschat, waar de volwassenen van het gezin met elkaar praten. Je antwoordt enkel op wat aan jou gevraagd is ("hub, …"), in een paar zinnen, en je mengt je niet in de rest.`;
+
+export type Gezinschatuitkomst = "verwerkt" | "geen_sleutel" | "niets" | "mislukt";
+
+/**
+ * Leest wat nieuw is in de gezinschat, in één keer. Loopt om de paar minuten
+ * en doet niets zolang het gesprek nog bezig is; met `meteen` leest de hub
+ * direct, omdat iemand haar aansprak.
+ *
+ * De hub krijgt enkel mee wat het hele gezin ziet: kaarten en dingen "enkel
+ * voor mij" zitten er nooit bij, van niemand. Ze zegt enkel iets terug als ze
+ * iets onthield, of als ze aangesproken werd.
+ */
+export async function verwerkGezinschat(meteen = false): Promise<Gezinschatuitkomst> {
+  let regels: Chatregel[] = [];
+  try {
+    const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
+    if (!heeftSleutel(lezen.dienst)) return "geen_sleutel";
+    const genomen = await db().rpc("gezin_neem_gezinschat", { p_stil_seconden: meteen ? 0 : STIL_SECONDEN });
+    if (genomen.error) throw new Error(genomen.error.message);
+    regels = ((genomen.data ?? []) as Parameters<typeof alsRegel>[0][]).map(alsRegel).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    if (regels.length === 0) return "niets";
+  } catch (fout) {
+    console.error("Gezin: de gezinschat nemen om te lezen mislukt:", fout instanceof Error ? fout.message : fout);
+    return "mislukt";
+  }
+
+  const ids = regels.map((regel) => regel.id);
+  let bronId: string | null = null;
+  try {
+    const dag = vandaag();
+    const personen = await lijstPersonen();
+    const kijker = personen.find((persoon) => persoon.id === regels[regels.length - 1].persoon_id);
+    if (!kijker) throw new Error("De schrijver van het bericht is geen gezinslid meer.");
+    const tekst = gesprekstekst(regels, personen).slice(0, 20000);
+    if (!tekst) {
+      await sluitAf(ids, null);
+      return "niets";
+    }
+
+    const [taken, dragers, alleDingen, alleKaarten] = await Promise.all([lijstTaken(), lijstDragers(), lijstDingen(kijker.id), lijstKaarten(kijker.id)]);
+    // Enkel wat het hele gezin ziet.
+    const dingen = alleDingen.filter((ding) => !ding.prive);
+    const zonderPrive = async (kaarten: Kaart[]) => {
+      const prive = await priveKaarten(kaarten);
+      return kaarten.filter((kaart) => !prive.has(kaart.id));
+    };
+    const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
+    const gekozen = await zonderPrive(await kiesKaarten(kijker.id, await zonderPrive(alleKaarten), dingen, inhoud, tekst, []));
+    const context: Context = { vandaag: dag, kijker, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0, gesprek: true };
+
+    const gelezen = await vraagAi("lezen", {
+      systeem: LEES_SYSTEEM,
+      berichten: [{ rol: "gebruiker", delen: bericht(`${geheugenblok(context)}\n\nHet stuk uit de gezinschat:\n${tekst}`, []) }],
+      vorm: LEESVORM,
+    });
+    const uitkomst = leesUitkomst(haalJson(gelezen.tekst), context);
+    if (typeof uitkomst === "string") throw new Error(uitkomst);
+
+    let nummers: string[] = [];
+    const kaarten = uitkomst.items.map((item) => ({
+      kaart: { ...item.gegevens, zekerheid: item.zekerheid, staat: item.staat, citaat: item.citaat },
+      dingen: item.dingen,
+      vervangt: item.vervangt,
+    }));
+    if (kaarten.length > 0) {
+      const bron = await db()
+        .from("gezin_bronnen")
+        .insert({ kanaal: "gezinschat", van_persoon_id: kijker.id, tekst, vertrouwen: "zelf_gezegd", zichtbaar: "gezin", soort: "invoer" })
+        .select("id")
+        .single();
+      if (bron.error) throw new Error(`Bewaren mislukt: ${bron.error.message}`);
+      bronId = bron.data.id as string;
+      const bewaard = await db().rpc("gezin_verwerk_bron", { p_bron: bronId, p_prive: false, p_kaarten: kaarten, p_vandaag: dag });
+      if (bewaard.error) {
+        await db().from("gezin_bronnen").delete().eq("id", bronId);
+        bronId = null;
+        throw new Error(`Bewaren mislukt: ${bewaard.error.message}`);
+      }
+      nummers = (bewaard.data ?? []) as string[];
+      if (nummers.length > 0) await zetSignalenKlaar();
+    }
+
+    const bewijs: Bewijs = {
+      kaarten: nummers.map((id, index) => ({ id, wat: kaarten[index]?.vervangt ? "bijgewerkt" : "nieuw" })),
+      dubbels: [],
+      vergeten: uitkomst.vergeten,
+      voorstel: uitkomst.voorstel ? { ...uitkomst.voorstel, staat: "open" } : null,
+    };
+
+    // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
+    let antwoord = "";
+    if (regels.some((regel) => aangesproken(regel.tekst))) {
+      const eerder = (await lijstGezinschat(30)).filter((regel) => !ids.includes(regel.id) && regel.tekst.trim()).slice(-10);
+      const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "De hub";
+      antwoord = await vraagAi("chatten", {
+        systeem: GEZINSCHAT_SYSTEEM,
+        berichten: [
+          {
+            rol: "gebruiker",
+            delen: bericht(
+              [
+                geheugenblok(context),
+                nummers.length > 0 ? `\nUit dit stuk net onthouden: ${kaarten.map((kaart) => kaart.kaart.titel).join("; ")}. Herhaal dat niet: de hub toont het zelf.` : "",
+                bewijs.voorstel ? "\nDe hub toont zelf een voorstel om de afspraak te wijzigen, met een knop om te bevestigen. Zeg niet dat het al gewijzigd is." : "",
+                eerder.length > 0 ? `\nWat eerder gezegd is:\n${eerder.map((regel) => `${naam(regel.persoon_id)}: ${regel.tekst.trim().slice(0, 600)}`).join("\n")}` : "",
+                `\nHet stuk waar je nu op antwoordt:\n${tekst}`,
+              ].join(""),
+              [],
+            ),
+          },
+        ],
+        maxTokens: 2000,
+      })
+        .then((gekregen) => gekregen.tekst)
+        .catch((fout) => {
+          if (!(fout instanceof AiFout)) console.error("Gezin: antwoorden in de gezinschat mislukt:", fout instanceof Error ? fout.message : fout);
+          return "Ik kon daar nu niet op antwoorden. Vraag het straks nog eens.";
+        });
+    }
+
+    if (antwoord || bewijs.kaarten.length > 0 || bewijs.vergeten.length > 0 || bewijs.voorstel) {
+      await bewaarHubregel({ soort: "antwoord", tekst: antwoord, gegevens: bewijs, bronId });
+    }
+    await sluitAf(ids, bronId);
+    return "verwerkt";
+  } catch (fout) {
+    if (!(fout instanceof AiFout)) console.error("Gezin: de gezinschat lezen mislukt:", fout instanceof Error ? fout.message : fout);
+    // Staan de kaarten er al, dan is het gelezen: niet opnieuw, anders komen ze dubbel.
+    if (bronId) await sluitAf(ids, bronId).catch(() => geefTerug(ids, true));
+    else await geefTerug(ids, Math.max(...regels.map((regel) => regel.pogingen)) >= MAX_LEESPOGINGEN);
+    return "mislukt";
+  }
+}
+
+/**
+ * De hub begint zelf in de gezinschat: hoogstens één keer per dag, 's
+ * ochtends, en enkel over iets dat de komende week niemand draagt of dat
+ * botst. Vaste regels en vaste zinnen, zonder AI. Tijdens een pauze voor het
+ * hele gezin zwijgt ze.
+ */
+export async function laatHubBeginnen(nu: Date = new Date()): Promise<number> {
+  if (rondeOp(uurInBelgie(nu)) !== "ochtend") return 0;
+  const dag = vandaag(nu);
+  const [personen, pauzes, eerder] = await Promise.all([lijstPersonen(), lijstPauzes(), eerderBegonnen(nu)]);
+  if (eerder.vandaag || opPauze(pauzes, null, dag)) return 0;
+  const volwassene = personen.find((persoon) => persoon.soort === "volwassene");
+  if (!volwassene) return 0;
+  const alle = await lijstKaarten(volwassene.id);
+  const prive = await priveKaarten(alle);
+  const dragers = await lijstDragers();
+  const dagen = weekbeeld(
+    alle.filter((kaart) => !prive.has(kaart.id) && !(kaart.taak_id && opPauze(pauzes, kaart.taak_id, dag))),
+    dag,
+    dragers,
+    personen,
+  );
+  const punten = beginpunten(dagen, eerder.gevraagd);
+  if (punten.length === 0) return 0;
+  await bewaarHubregel({ soort: "begin", tekst: begintekst(punten, dag), gegevens: { punten }, bronId: null });
+  return punten.length;
 }

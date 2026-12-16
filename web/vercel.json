@@ -28,6 +28,10 @@
     {
       "path": "/api/cron/gezin-meldingen",
       "schedule": "7 * * * *"
+    },
+    {
+      "path": "/api/cron/gezin-gezinschat",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

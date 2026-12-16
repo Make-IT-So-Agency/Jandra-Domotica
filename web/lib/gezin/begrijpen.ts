@@ -125,6 +125,8 @@ export interface Context {
   /** Of er getypte tekst bij het bericht zat, en hoeveel foto's. */
   heeftTekst: boolean;
   fotos: number;
+  /** Een stuk uit de gezinschat: meer dan één spreker, elke regel begint met een naam. */
+  gesprek?: boolean;
 }
 
 /** De verwijzing waarmee de AI een bestaande kaart aanwijst. Nooit het echte nummer: dat kan ze niet verzinnen. */
@@ -190,7 +192,9 @@ export function geheugenblok(context: Context): string {
   return [
     `Vandaag is ${dagVoluit(context.vandaag)}.`,
     `Het gezin: ${volwassenen.join(" en ")} (volwassenen)${kinderen.length > 0 ? `, ${kinderen.join(" en ")} (kinderen)` : ""}.`,
-    `Het bericht komt van ${context.kijker.naam}. “Ik” in het bericht is ${context.kijker.naam}.`,
+    context.gesprek
+      ? "Je krijgt een stuk uit de gezinschat, waar de volwassenen met elkaar praten. Elke regel begint met wie het zei; “ik” is telkens die persoon. Onthoud enkel wat ze afspreken of meedelen, niet het heen-en-weer."
+      : `Het bericht komt van ${context.kijker.naam}. “Ik” in het bericht is ${context.kijker.naam}.`,
     "",
     "De afspraak: per taak wie welke fase draagt (1 anticiperen, 2 opties zoeken, 3 beslissen, 4 monitoren, 5 uitvoeren).",
     afspraakTekst(context),

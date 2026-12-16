@@ -7,8 +7,10 @@ import { lijktEenAdres, mailStaatAan, verstuurMail } from "@/lib/mail";
 
 import { vandaag, type Persoon } from "./afspraak";
 import { isNummer } from "./geheugen";
-import { isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
+import { extraRegels, isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
 import { lijstKaarten } from "./geheugen-opslag";
+import { vraagstand, vraagzin } from "./gezinschat";
+import { lijstVragen, ongelezen, zetGemeld } from "./gezinschat-opslag";
 import { lijstDragers, lijstPersonen } from "./opslag";
 import { plus } from "./signalen";
 import { lijstPauzes, lijstVandaag, lijstVoorOverleg } from "./signalen-opslag";
@@ -195,8 +197,18 @@ export async function stuurRonde(nu: Date = new Date()): Promise<Rondeverslag> {
     };
 
     if (instellingen[soort]) {
-      const beeld = await lijstVandaag(persoon, pauzes);
-      await stuur(soort, stelMeldingOp(soort, beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag })), dag));
+      const [beeld, vragen, nieuw] = await Promise.all([lijstVandaag(persoon, pauzes), lijstVragen(persoon.id), ongelezen(persoon.id, true)]);
+      // Een vraag van de ander en wat nieuw is in de gezinschat gaan mee in dezelfde bundel, elk één keer: nooit een aparte melding.
+      const naam = (id: string) => personen.find((kandidaat) => kandidaat.id === id)?.naam ?? "Iemand";
+      const nieuweVragen = vragen.filter((vraag) => vraagstand(vraag, persoon.id, dag) === "open" && !vraag.gemeld_op);
+      const erbij = extraRegels(
+        nieuweVragen.map((vraag) => vraagzin(vraag, naam(vraag.van_persoon_id))),
+        nieuw,
+        soort === "ochtend" ? dag : plus(dag, 1),
+      );
+      const bericht = stelMeldingOp(soort, [...erbij, ...beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag }))], dag);
+      await stuur(soort, bericht);
+      if (bericht && erbij.length > 0) await zetGemeld(persoon.id, nieuweVragen.map((vraag) => vraag.id));
     }
 
     // Op zondagavond ook: De week staat klaar, voor het overleg.
