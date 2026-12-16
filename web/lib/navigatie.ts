@@ -178,6 +178,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
             { pad: `${GEZIN}/chat`, naam: "Chat" },
             { pad: `${GEZIN}/gezinschat`, naam: "Gezinschat" },
             { pad: `${GEZIN}/geheugen`, naam: "Geheugen" },
+            { pad: `${GEZIN}/mail`, naam: "Mail" },
             { pad: `${GEZIN}/afspraak`, naam: "Afspraak" },
             { pad: `${GEZIN}/meldingen`, naam: "Meldingen" },
             { pad: `${GEZIN}/delen`, naam: "Delen" },

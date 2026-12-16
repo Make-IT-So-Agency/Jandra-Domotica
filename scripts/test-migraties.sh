@@ -105,7 +105,7 @@ for tabel in companies loadpoints sessions tariffs meter_readings \
              gezin_bijlagen gezin_bijlagen_nazicht gezin_gesprek \
              gezin_signalen gezin_reacties gezin_pauzes gezin_signalen_ronde \
              gezin_toestellen gezin_meldinstellingen gezin_meldingen gezin_ingangen \
-             gezin_gezinschat gezin_gezinschat_gelezen gezin_vragen gezin_kluis; do
+             gezin_gezinschat gezin_gezinschat_gelezen gezin_vragen gezin_kluis gezin_mail gezin_afzenders; do
   aanwezig="$(psql -h "$SOCKET" -U postgres -d proef -tAc \
     "select to_regclass('public.$tabel') is not null")"
   if [ "$aanwezig" = "t" ]; then

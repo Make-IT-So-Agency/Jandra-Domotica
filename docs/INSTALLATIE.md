@@ -309,6 +309,27 @@ worden nooit alsnog verstuurd — de taak verstuurt enkel wat ze in die ronde
 zelf maakt. Wil je het toch eens zien werken, verwijder dan een
 kwartaalrapport in de app en start de taak opnieuw.
 
+### Mail ontvangen voor Gezin
+
+De hub van Gezin kan mail lezen die jullie doorsturen. Niets hiervan staat bij
+Vercel of GitHub: de twee geheimen geef je in de app in, op **Gezin → Mail**,
+onderaan (enkel de hoofdbeheerder ziet dat blok).
+
+1. Bij Resend: **Emails → Receiving**. Noteer het ontvangstadres; het eindigt
+   op `.resend.app`. Elke naam vóór het apenstaartje werkt.
+2. **Webhooks → Add Webhook**: als adres wat de pagina Mail toont (het adres van
+   de app, gevolgd door `/api/gezin/mail`), als gebeurtenis enkel
+   `email.received`. Kopieer het *signing secret* (begint met `whsec_`) en plak
+   het op de pagina Mail.
+3. De sleutel uit de stap hierboven mag enkel versturen en kan ontvangen mail
+   niet lezen. **API Keys → Create**, rechten *Full access*, en plak die sleutel
+   in het tweede veld op de pagina Mail.
+4. Stuur vanaf het adres waarmee je aanmeldt een mail naar het ontvangstadres.
+   Ze staat binnen de minuut op de pagina Mail onder Gelezen.
+5. Laat daarna de gezinsmailbox automatisch doorsturen naar het ontvangstadres.
+   Gmail stuurt eerst een bevestigingsmail; die wacht op de pagina Mail op een
+   keuze, en de bevestigingscode staat in het onderwerp.
+
 ---
 
 ## Later iets wijzigen
