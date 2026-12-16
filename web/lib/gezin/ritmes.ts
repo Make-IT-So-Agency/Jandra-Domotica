@@ -149,3 +149,134 @@ export function leesJa(dag: string, herhaling: string, vandaag: string): { dag: 
   if (herhaling !== "wekelijks" && herhaling !== "tweewekelijks" && herhaling !== "maandelijks" && herhaling !== "jaarlijks") return "Kies hoe vaak het terugkomt.";
   return { dag, herhaling };
 }
+
+/* ------------------------------------------------------------------ */
+/* Ritmes herkennen uit wat het gezin ingaf                            */
+/* ------------------------------------------------------------------ */
+
+/** Hoeveel keer iets gezien moet zijn voor de hub er een ritme in durft te zien. */
+export const MIN_KEREN = 3;
+
+const STAPPEN: { herhaling: Exclude<Herhaling, "dagelijks">; van: number; tot: number }[] = [
+  { herhaling: "wekelijks", van: 6, tot: 8 },
+  { herhaling: "tweewekelijks", van: 13, tot: 15 },
+  { herhaling: "maandelijks", van: 27, tot: 32 },
+  { herhaling: "jaarlijks", van: 350, tot: 380 },
+];
+
+const DIAKRITISCH = new RegExp("[\\u0300-\\u036f]", "g");
+
+/** De titel zonder wat van keer tot keer verschilt: hoofdletters, cijfers, leestekens. */
+export function kern(titel: string): string {
+  return titel
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(DIAKRITISCH, "")
+    .replace(/[^a-z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const dagenTussen = (van: string, tot: string) => Math.round((Date.parse(`${tot}T00:00:00Z`) - Date.parse(`${van}T00:00:00Z`)) / 86_400_000);
+
+/** Welk ritme in een reeks dagen zit: enkel als elke stap even groot is. Minstens drie dagen. */
+export function ritmeIn(dagen: string[]): Exclude<Herhaling, "dagelijks"> | null {
+  const uniek = [...new Set(dagen)].sort();
+  if (uniek.length < MIN_KEREN) return null;
+  let gevonden: Exclude<Herhaling, "dagelijks"> | null = null;
+  for (let i = 1; i < uniek.length; i += 1) {
+    const stap = dagenTussen(uniek[i - 1], uniek[i]);
+    const past = STAPPEN.find((kandidaat) => stap >= kandidaat.van && stap <= kandidaat.tot)?.herhaling ?? null;
+    if (!past || (gevonden && past !== gevonden)) return null;
+    gevonden = past;
+  }
+  return gevonden;
+}
+
+/** Een ritme dat de hub herkende, met het bewijs erbij. */
+export interface Herkend {
+  sleutel: string;
+  titel: string;
+  taak_id: string | null;
+  herhaling: Exclude<Herhaling, "dagelijks">;
+  /** De dagen waarop de hub het zag: het bewijs. */
+  gezien: string[];
+  /** De eerstvolgende keer, op of na vandaag. */
+  dag: string;
+}
+
+/**
+ * Zoekt ritmes in losse kaarten: dezelfde titel, bij dezelfde taak, minstens
+ * drie keer, telkens even ver uit elkaar. Wat al een ritme is met die titel,
+ * waar al over beslist is, of wat al twee stappen lang niet meer voorkwam,
+ * valt weg. `sleutelVoor` maakt van kern en herhaling een vaste sleutel.
+ */
+export function herkenRitmes(kaarten: Kaart[], beslist: Set<string>, vandaag: string, sleutelVoor: (kern: string, herhaling: string) => string): Herkend[] {
+  const alRitme = new Set(kaarten.filter((kaart) => kaart.herhaling && !kaart.opgevolgd_door && (!kaart.geldig_tot || kaart.geldig_tot >= vandaag)).map((kaart) => kern(kaart.titel)));
+  const groepen = new Map<string, Kaart[]>();
+  for (const kaart of kaarten) {
+    if (kaart.herhaling || kaart.opgevolgd_door || kaart.staat !== "actief" || !kaart.wanneer) continue;
+    if (kaart.soort !== "gebeurtenis" && kaart.soort !== "te_doen") continue;
+    const naam = kern(kaart.titel);
+    if (naam.length < 3) continue;
+    const groep = `${naam}|${kaart.taak_id ?? ""}`;
+    groepen.set(groep, [...(groepen.get(groep) ?? []), kaart]);
+  }
+  const uit: Herkend[] = [];
+  for (const groep of groepen.values()) {
+    const naam = kern(groep[0].titel);
+    if (alRitme.has(naam)) continue;
+    const gezien = [...new Set(groep.map((kaart) => kaart.wanneer!))].sort();
+    const herhaling = ritmeIn(gezien);
+    if (!herhaling) continue;
+    const sleutel = sleutelVoor(naam, herhaling);
+    if (beslist.has(sleutel)) continue;
+    const laatste = gezien[gezien.length - 1];
+    const stap = STAPPEN.find((kandidaat) => kandidaat.herhaling === herhaling)!;
+    // Wat al twee stappen niet meer voorkwam, is wellicht gestopt.
+    if (dagenTussen(laatste, vandaag) > stap.tot * 2) continue;
+    // De eerstvolgende keer die nog niet als kaart bestaat.
+    const dag = volgendeKeer(laatste, herhaling, laatste >= vandaag ? plus(laatste, 1) : vandaag);
+    if (!dag) continue;
+    // De schrijfwijze die het vaakst voorkomt; bij gelijkspel de kortste (zonder "3" of een datum erachter).
+    const geteld = new Map<string, number>();
+    for (const kaart of groep) geteld.set(kaart.titel.trim(), (geteld.get(kaart.titel.trim()) ?? 0) + 1);
+    const titel = [...geteld.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length || a[0].localeCompare(b[0], "nl"))[0][0];
+    uit.push({ sleutel, titel, taak_id: groep[0].taak_id, herhaling, gezien, dag });
+  }
+  return uit.sort((a, b) => a.dag.localeCompare(b.dag) || a.titel.localeCompare(b.titel, "nl"));
+}
+
+/* ------------------------------------------------------------------ */
+/* Leren uit wat jullie afvinken                                       */
+/* ------------------------------------------------------------------ */
+
+/** Eén reactie op een keer van een ritme. */
+export interface Ritmereactie {
+  kaart_id: string;
+  dag: string;
+  reactie: "gedaan" | "niet_nodig";
+}
+
+/** Per ritme: hoe vaak het gedaan werd, en of de laatste twee keren "niet nodig" waren. */
+export function leerUitReacties(reacties: Ritmereactie[]): Map<string, { gedaan: number; nogNodig: boolean }> {
+  const perKaart = new Map<string, Map<string, "gedaan" | "niet_nodig">>();
+  for (const rij of reacties) {
+    const dagen = perKaart.get(rij.kaart_id) ?? new Map<string, "gedaan" | "niet_nodig">();
+    // Wie samen draagt, krijgt elk een signaal: vinkte één het af, dan is het gedaan.
+    if (dagen.get(rij.dag) !== "gedaan") dagen.set(rij.dag, rij.reactie);
+    perKaart.set(rij.kaart_id, dagen);
+  }
+  const uit = new Map<string, { gedaan: number; nogNodig: boolean }>();
+  for (const [kaart, dagen] of perKaart) {
+    const reeks = [...dagen.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, reactie]) => reactie);
+    const laatste = reeks.slice(-2);
+    uit.set(kaart, { gedaan: reeks.filter((reactie) => reactie === "gedaan").length, nogNodig: laatste.length === 2 && laatste.every((reactie) => reactie === "niet_nodig") });
+  }
+  return uit;
+}
+
+/** "gezegd · 3 keer gedaan": hoe zeker een ritme is, in gewone woorden. */
+export function zekerheidstekst(zekerheid: string, gedaan: number): string {
+  return gedaan > 0 ? `${zekerheid} · ${gedaan} keer gedaan` : zekerheid;
+}
