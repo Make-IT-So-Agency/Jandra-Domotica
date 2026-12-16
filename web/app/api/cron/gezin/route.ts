@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { controleerCronSleutel } from "@/lib/cron";
 import { kijkBijlagenNa } from "@/lib/gezin/bijlagen-opslag";
+import { zoekRitmesMetAi } from "@/lib/gezin/ritmes-opslag";
 import { zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { herneemBerichten, herneemMail } from "@/lib/gezin/verwerken";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * De nachtelijke ronde van Gezin. Vier dingen:
+ * De nachtelijke ronde van Gezin. Vijf dingen:
  *
  * - de foto's nakijken: elke foto krijgt een kopie in de bucket ernaast, wat
  *   uit de hoofdbucket verdween wordt teruggezet, en wat nergens meer bij
@@ -20,7 +21,9 @@ export const maxDuration = 300;
  * - de mails lezen die nog op de hub wachten (de AI-dienst wou toen niet, of
  *   er kwamen er op één dag te veel);
  * - de signalen klaarzetten: wat vandaag bij wie op Vandaag komt. Het
- *   resultaat staat onderaan de pagina Vandaag.
+ *   resultaat staat onderaan de pagina Vandaag;
+ * - de AI laten meekijken welke losse afspraken over hetzelfde gaan, zodat
+ *   de pagina Ritmes meer kan herkennen. Enkel als er iets wijzigde.
  *
  * Twee keer lopen kan geen kwaad.
  */
@@ -39,8 +42,9 @@ export async function GET(request: Request) {
   });
   // Na de berichten: wat daar nog uit kwam, telt meteen mee.
   const signalen = await zetSignalenKlaar();
+  const ritmes = await zoekRitmesMetAi();
   return NextResponse.json(
-    { ok: !verslag.fout && verslag.vermist === 0 && berichten !== null && berichten.mislukt === 0 && !signalen.fout, ...verslag, berichten, mail, signalen },
+    { ok: !verslag.fout && verslag.vermist === 0 && berichten !== null && berichten.mislukt === 0 && !signalen.fout, ...verslag, berichten, mail, signalen, ritmes },
     { status: verslag.fout || berichten === null || signalen.fout ? 500 : 200 },
   );
 }

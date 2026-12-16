@@ -6,7 +6,7 @@ import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { GEHEUGEN, ZEKERHEIDNAMEN, draagtTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
-import { BEGINRITME, geldendeRitmes, hoeVaak, openVoorstellen, zekerheidstekst, type OpenVoorstel } from "@/lib/gezin/ritmes";
+import { BEGINRITME, PATROONNAMEN, geldendeRitmes, hoeVaak, openVoorstellen, zekerheidstekst, type OpenVoorstel } from "@/lib/gezin/ritmes";
 import { gehouden, geleerdOver, lijstBeslist, lijstHerkend } from "@/lib/gezin/ritmes-opslag";
 import { dragerVan } from "@/lib/gezin/week";
 import { gezinslid } from "@/lib/toegang";
@@ -26,7 +26,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
   const dag = vandaag();
   const [kaarten, taken, personen, dragers, beslist] = await Promise.all([lijstKaarten(lid.persoon.id), lijstTaken(), lijstPersonen(), lijstDragers(), lijstBeslist()]);
   const ritmes = geldendeRitmes(kaarten, dag);
-  const [herkend, geleerd] = await Promise.all([lijstHerkend(lid.persoon.id, new Set(beslist.keys())), geleerdOver(ritmes.map((regel) => regel.kaart))]);
+  const [herkend, geleerd] = await Promise.all([lijstHerkend(lid.persoon.id, beslist), geleerdOver(ritmes.map((regel) => regel.kaart))]);
   const blijft = gehouden(beslist);
   const nogNodig = ritmes.filter((regel) => geleerd.get(regel.kaart.id)?.nogNodig && !blijft.has(regel.kaart.id));
   const open = openVoorstellen(taken, new Set(beslist.keys()), dag);
@@ -126,26 +126,35 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
       {herkend.length > 0 ? (
         <section className="kaart vandaagblok" aria-labelledby="herkend">
           <h2 id="herkend">Herkend uit wat jullie ingaven</h2>
-          <p className="hulp">Dit kwam minstens drie keer terug, telkens even ver uit elkaar. Zeg ja en de hub zet het voortaan zelf klaar.</p>
+          <p className="hulp">
+            Wat volgens de hub terugkomt, met het bewijs erbij. Bij elk staat hoe zeker ze is: na twee keer is het “misschien”, na drie of vier keer zonder gat wordt het zekerder. Zeg ja en de hub zet het
+            voortaan zelf klaar; zeg nee en ze zwijgt erover.
+          </p>
           <ul className="signalen">
             {herkend.map((rij) => (
               <li key={rij.sleutel} className="signaal">
                 <div>
-                  <strong>{rij.titel}</strong>
-                  <span className="hulp">
-                    {hoeVaak(rij.herhaling)}
-                    {rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op {rij.gezien.map(dagTekst).join(", ")}
+                  <span className="ritmekop">
+                    <strong>{rij.titel}</strong>
+                    <span className={`label-vlag ${rij.zekerheid === "zeker" || rij.zekerheid === "vrij zeker" ? "goed" : "let-op"}`}>{rij.zekerheid}</span>
                   </span>
+                  <span className="hulp">
+                    {PATROONNAMEN[rij.soort]}
+                    {rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op {rij.gezien.map(dagTekst).join(", ")}
+                    {rij.overgeslagen > 0 ? ` · ${rij.overgeslagen === 1 ? "één keer" : `${rij.overgeslagen} keer`} overgeslagen` : ""}
+                  </span>
+                  {rij.zekerheid === "onzeker" ? <span className="hulp">De hub kon dit niet narekenen: de dagen liggen niet even ver uit elkaar. Het is een vermoeden van de AI.</span> : null}
+                  {rij.reden ? <span className="hulp">Volgens de AI: {rij.reden}</span> : null}
                 </div>
                 <div className="ritmeknoppen">
                   <form action={jaActie} className="ritmeja">
                     <input type="hidden" name="sleutel" value={rij.sleutel} />
                     <input type="hidden" name="titel" value={rij.titel} />
                     <input name="dag" type="date" defaultValue={rij.dag} required aria-label={`Volgende keer voor ${rij.titel}`} />
-                    <select name="herhaling" defaultValue={rij.herhaling} aria-label={`Hoe vaak voor ${rij.titel}`}>
-                      {KEUZES.map((keuze) => (
+                    <select name="herhaling" defaultValue={rij.soort} aria-label={`Hoe vaak voor ${rij.titel}`}>
+                      {[...KEUZES, "halfjaarlijks" as const].map((keuze) => (
                         <option key={keuze} value={keuze}>
-                          {hoeVaak(keuze)}
+                          {PATROONNAMEN[keuze]}
                         </option>
                       ))}
                     </select>
