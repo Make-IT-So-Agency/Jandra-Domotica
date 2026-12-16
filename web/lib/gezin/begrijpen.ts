@@ -625,9 +625,11 @@ export interface Bewijs {
   dubbels: string[];
   vergeten: string[];
   voorstel: (Afspraakvoorstel & { staat: "open" | "bevestigd" | "geweigerd" }) | null;
+  /** Vaste zinnen van de hub over wat botst met een nieuwe afspraak. Niet van de AI. */
+  botsingen: string[];
 }
 
-export const LEEG_BEWIJS: Bewijs = { kaarten: [], dubbels: [], vergeten: [], voorstel: null };
+export const LEEG_BEWIJS: Bewijs = { kaarten: [], dubbels: [], vergeten: [], voorstel: null, botsingen: [] };
 
 /** Leest wat in de databank bij een antwoord staat; wat er niet uitziet zoals verwacht, valt weg. */
 export function leesBewijs(ruw: unknown): Bewijs {
@@ -645,7 +647,8 @@ export function leesBewijs(ruw: unknown): Bewijs {
     const staat = ruw.voorstel.staat === "bevestigd" || ruw.voorstel.staat === "geweigerd" ? ruw.voorstel.staat : "open";
     if (regels.length > 0) voorstel = { vanaf: ruw.voorstel.vanaf, regels, staat };
   }
-  return { kaarten, dubbels: nummers(ruw.dubbels), vergeten: nummers(ruw.vergeten), voorstel };
+  const botsingen = nummers(ruw.botsingen).map((zin) => zin.slice(0, 400)).slice(0, 5);
+  return { kaarten, dubbels: nummers(ruw.dubbels), vergeten: nummers(ruw.vergeten), voorstel, botsingen };
 }
 
 export type Verwerking = "bezig" | "wacht" | "geen_sleutel" | "mislukt" | "klaar";
