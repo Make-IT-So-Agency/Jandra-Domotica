@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { vandaag } from "@/lib/gezin/afspraak";
 import { BEGINRITME, RITMES, leesJa } from "@/lib/gezin/ritmes";
-import { haalVoorstelTerug, houdRitme, stopRitme, zegJa, zegJaOpHerkend, zegNee } from "@/lib/gezin/ritmes-opslag";
+import { haalVoorstelTerug, houdRitme, stopRitme, zegJa, zegJaOpHerkend, zegNee, zegNeeOpHerkend } from "@/lib/gezin/ritmes-opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
 function terug(soort: "goed" | "fout", melding: string): never {
@@ -29,7 +29,9 @@ export async function jaActie(formulier: FormData): Promise<void> {
   const gelezen = leesJa(String(formulier.get("dag") ?? ""), String(formulier.get("herhaling") ?? ""), vandaag());
   if (typeof gelezen === "string") terug("fout", gelezen);
   const herkend = sleutel.startsWith("herkend:");
-  const fout = await probeer(() => (herkend ? zegJaOpHerkend(persoon.id, sleutel, gelezen.dag, gelezen.herhaling) : zegJa(persoon.id, sleutel, gelezen.dag, gelezen.herhaling)), "Bewaren mislukt.");
+  const soort = gelezen.herhaling;
+  if (!herkend && soort === "halfjaarlijks") terug("fout", "Kies hoe vaak het terugkomt.");
+  const fout = await probeer(() => (herkend ? zegJaOpHerkend(persoon.id, sleutel, gelezen.dag, soort) : zegJa(persoon.id, sleutel, gelezen.dag, soort as Exclude<typeof soort, "halfjaarlijks">)), "Bewaren mislukt.");
   if (fout) terug("fout", fout);
   terug("goed", `“${BEGINRITME.find((voorstel) => voorstel.sleutel === sleutel)?.titel ?? String(formulier.get("titel") ?? "Het ritme").slice(0, 200)}” staat bij jullie ritmes.`);
 }
@@ -39,7 +41,9 @@ export async function neeActie(formulier: FormData): Promise<void> {
   const sleutels = formulier.getAll("sleutel").map(String);
   let aantal = 0;
   const fout = await probeer(async () => {
-    aantal = await zegNee(persoon.id, sleutels);
+    const herkend = sleutels.filter((sleutel) => sleutel.startsWith("herkend:"));
+    for (const sleutel of herkend) await zegNeeOpHerkend(persoon.id, sleutel);
+    aantal = herkend.length + (await zegNee(persoon.id, sleutels.filter((sleutel) => !sleutel.startsWith("herkend:"))));
   }, "Bewaren mislukt.");
   if (fout) terug("fout", fout);
   terug("goed", aantal === 1 ? "Dat voorstel komt niet terug." : `${aantal} voorstellen komen niet terug.`);

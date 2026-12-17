@@ -4388,6 +4388,13 @@ details.palet:not([open]) {
   margin-top: 18px;
 }
 
+.ritmekop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .ritmeknoppen {
   display: flex;
   flex-wrap: wrap;
