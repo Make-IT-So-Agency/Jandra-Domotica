@@ -7,7 +7,7 @@ import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
 import { MAX_BERICHT, verwerking, type Bewijs } from "@/lib/gezin/begrijpen";
 import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, leesLinks, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
 import { kaartenMetNummers, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
@@ -22,6 +22,7 @@ import { Bijblijven } from "./bijblijven";
 import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, wisItemActie, zetItemZichtbaarActie } from "./chat/acties";
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
 import { Invoer } from "./invoer";
+import { Kaartkop } from "./kaartkop";
 import { Lade } from "./lade";
 import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
@@ -96,10 +97,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
     <li key={rij.id}>
-      <Link href={`${GEHEUGEN}/kaart/${rij.id}`}>
-        <strong>{rij.titel}</strong>
-      </Link>
-      <span className="hulp">{[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}</span>
+      <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} />
       {rij.citaat ? <q>{rij.citaat}</q> : null}
       <div className="knoppenrij">
         <form action={wisItemActie}>
@@ -433,22 +431,15 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
               <li key={rij.signaal.id}>
                 <div>
                   {rij.kaart ? (
-                    <Link href={`${GEHEUGEN}/kaart/${rij.kaart.id}`}>
-                      <strong>{rij.kaart.titel}</strong>
-                    </Link>
+                    <Kaartkop kaart={rij.kaart} onder={wanneerVan(personen, rij)} />
                   ) : (
-                    <strong>{rij.signaal.tekst}</strong>
+                    <>
+                      <strong>{rij.signaal.tekst}</strong>
+                      <span className="hulp">{wanneerVan(personen, rij)}</span>
+                    </>
                   )}
-                  <span className="hulp">{wanneerVan(personen, rij)}</span>
                 </div>
                 <div className="knoppenrij">
-                  {rij.kaart
-                    ? leesLinks(rij.kaart.kenmerken).map((link) => (
-                        <a key={link.url} className="knop stil klein" href={link.url} target="_blank" rel="noopener noreferrer">
-                          Open: {link.tekst}
-                        </a>
-                      ))
-                    : null}
                   {knoppenVoor(rij.signaal.soort)
                     .slice(0, 2)
                     .map((knop, index) => (

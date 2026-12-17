@@ -21,6 +21,7 @@ import { gezinslid } from "@/lib/toegang";
 import { stuurBerichtActie } from "../chat/acties";
 import { antwoordVraagActie, bergVraagOpActie, haalTerugActie, hefPauzeOpActie, reageerActie, stelVraagActie, zetPauzeActie } from "./acties";
 
+import { Kaartkop } from "../kaartkop";
 import { Teller } from "./teller";
 
 export const dynamic = "force-dynamic";
@@ -79,23 +80,14 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       <li key={signaal.id} className={teLaat ? "signaal te-laat" : "signaal"}>
         <div>
           {kaart ? (
-            <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
-              <strong>{kaart.titel}</strong>
-            </Link>
+            <Kaartkop kaart={kaart} onder={ondertitel(rij)} />
           ) : (
-            <strong>{signaal.tekst}</strong>
+            <>
+              <strong>{signaal.tekst}</strong>
+              <span className="hulp">{ondertitel(rij)}</span>
+            </>
           )}
-          <span className="hulp">{ondertitel(rij)}</span>
           {kaart?.tekst && leesLinks(kaart.kenmerken).length === 0 ? <p>{kaart.tekst}</p> : null}
-          {kaart ? (
-            <span className="kaartlinks">
-              {leesLinks(kaart.kenmerken).map((link) => (
-                <a key={link.url} className="knop stil klein" href={link.url} target="_blank" rel="noopener noreferrer">
-                  Open: {link.tekst}
-                </a>
-              ))}
-            </span>
-          ) : null}
         </div>
         {uitgesteld ? (
           <form action={haalTerugActie} className="knoppenrij">
