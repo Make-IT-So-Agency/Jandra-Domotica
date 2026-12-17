@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/lib/supabase";
 
 import { vandaag } from "./afspraak";
-import { zoekKaart } from "./geheugen-opslag";
+import { kaartenMetNummers, zoekKaart } from "./geheugen-opslag";
 import {
   MAX_NIEUW_PER_NACHT,
   REGELS,
@@ -247,11 +247,15 @@ async function lijst(kijker: string, staten: Onderhoudsrij["staat"][], max: numb
   if (sinds) vraag = vraag.gte("beslist_op", sinds);
   const { data, error } = await vraag;
   if (error) throw new Error(`De voorstellen lezen mislukt: ${error.message}`);
+  const rijen = ((data ?? []) as Onderhoudsrij[]).filter((rij) => isRegel(rij.regel));
+  // Alle kaarten in één vraag, in plaats van één of twee per voorstel.
+  const kaarten = await kaartenMetNummers(kijker, rijen.flatMap((rij) => [rij.kaart_id, rij.ander_kaart_id].filter((id): id is string => !!id)));
+  const titels = new Map(kaarten.map((kaart) => [kaart.id, kaart.titel]));
   const uit: Zichtbaarvoorstel[] = [];
-  for (const rij of (data ?? []) as Onderhoudsrij[]) {
-    if (!isRegel(rij.regel)) continue;
-    const mag = await zichtbaar(kijker, rij);
-    if (mag) uit.push({ ...rij, titel: mag.titel });
+  for (const rij of rijen) {
+    // Enkel wie de kaart (en bij een dubbel ook de andere) mag zien; bij een dubbel de titel van de kaart die blijft.
+    const titel = rij.ander_kaart_id ? (titels.has(rij.kaart_id) ? titels.get(rij.ander_kaart_id) : undefined) : titels.get(rij.kaart_id);
+    if (titel !== undefined) uit.push({ ...rij, titel });
   }
   return uit;
 }
