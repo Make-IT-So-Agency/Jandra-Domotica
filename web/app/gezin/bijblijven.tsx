@@ -11,13 +11,19 @@ import { useEffect, useRef } from "react";
  */
 export function Bijblijven({ regels, snel }: { regels: number; snel: boolean }) {
   const router = useRouter();
-  const einde = useRef<HTMLDivElement>(null);
   const eerste = useRef(true);
 
   useEffect(() => {
     const onderaan = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
-    if (eerste.current || onderaan) einde.current?.scrollIntoView({ block: "end" });
-    eerste.current = false;
+    const naarEinde = () => window.scrollTo(0, document.documentElement.scrollHeight);
+    if (eerste.current) {
+      // Bij het openen helemaal naar onder, ook nadat de letters en de lade hun plaats ingenomen hebben.
+      naarEinde();
+      const klok = setTimeout(naarEinde, 350);
+      eerste.current = false;
+      return () => clearTimeout(klok);
+    }
+    if (onderaan) naarEinde();
   }, [regels]);
 
   useEffect(() => {
@@ -34,5 +40,5 @@ export function Bijblijven({ regels, snel }: { regels: number; snel: boolean }) 
     };
   }, [snel, router]);
 
-  return <div ref={einde} aria-hidden />;
+  return null;
 }

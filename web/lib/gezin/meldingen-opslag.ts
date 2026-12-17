@@ -8,11 +8,12 @@ import { lijktEenAdres, mailStaatAan, verstuurMail } from "@/lib/mail";
 import { vandaag, type Persoon } from "./afspraak";
 import { isNummer } from "./geheugen";
 import { extraRegels, isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
-import { lijstKaarten } from "./geheugen-opslag";
+import { lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { vraagstand, vraagzin } from "./gezinschat";
 import { bewaarGeheim, kluisstand, leesGeheim } from "./kluis";
 import { KLUIS_MELDINGEN, bronVanSleutel, leesMeldsleutels, type Bronvansleutel, type Meldsleutels } from "./kluisregels";
-import { lijstVragen, ongelezen, zetGemeld } from "./gezinschat-opslag";
+import { lijstVragen, ongelezen, zetGemeld, zetOchtendbericht } from "./gezinschat-opslag";
+import { ochtendbericht } from "./ochtend";
 import { lijstDragers, lijstPersonen } from "./opslag";
 import { plus } from "./signalen";
 import { lijstPauzes, lijstVandaag, lijstVoorOverleg } from "./signalen-opslag";
@@ -259,7 +260,25 @@ export async function stuurRonde(nu: Date = new Date()): Promise<Rondeverslag> {
       await stuur("week", { ...weekmelding(aantal, teBespreken), aantal, pad: `${WEEK}?week=volgende` });
     }
   }
+
+  // 's Ochtends zegt de hub ook in het gezinsgesprek wat er vandaag in de agenda staat. Na de meldingen,
+  // en los ervan: mislukt dit, dan zijn de meldingen toch vertrokken.
+  if (soort === "ochtend") {
+    await zegGoedemorgen(dag, personen).catch((fout) => console.error("Gezin: het ochtendbericht mislukt:", fout instanceof Error ? fout.message : fout));
+  }
   return verslag;
+}
+
+/** Het ochtendbericht: enkel wat het hele gezin ziet, en hoogstens één per dag. */
+async function zegGoedemorgen(dag: string, personen: Persoon[]): Promise<void> {
+  const kijker = personen.find((kandidaat) => kandidaat.soort === "volwassene" && kandidaat.gebruiker_id);
+  if (!kijker) return;
+  const [alle, dragers] = await Promise.all([lijstKaarten(kijker.id), lijstDragers()]);
+  const prive = await priveKaarten(alle);
+  const gedeeld = alle.filter((kaart) => !prive.has(kaart.id));
+  const vandaagItems = weekbeeld(gedeeld, maandagVan(dag), dragers, personen).find((weekdag) => weekdag.dag === dag)?.items ?? [];
+  const tekst = ochtendbericht(vandaagItems, personen);
+  if (tekst) await zetOchtendbericht(dag, tekst);
 }
 
 /** Een testmelding naar de eigen toestellen. Geeft terug op hoeveel ze aankwam. */

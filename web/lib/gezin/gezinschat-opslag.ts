@@ -160,6 +160,19 @@ export async function haalUitGezinschat(persoonId: string, id: string): Promise<
   return (data ?? []).length > 0;
 }
 
+/**
+ * Zet het ochtendbericht van de hub in het gezinsgesprek, hoogstens één per
+ * dag. Geeft terug of het er nu bijkwam.
+ */
+export async function zetOchtendbericht(dag: string, tekst: string): Promise<boolean> {
+  const bestaand = await db().from("gezin_gezinschat").select("id", { count: "exact", head: true }).eq("rol", "hub").eq("gegevens->>ochtend", dag);
+  if (bestaand.error) throw new Error(`De gezinschat lezen mislukt: ${bestaand.error.message}`);
+  if ((bestaand.count ?? 0) > 0) return false;
+  const { error } = await db().from("gezin_gezinschat").insert({ rol: "hub", soort: "antwoord", tekst: tekst.slice(0, 8000), gegevens: { ochtend: dag } });
+  if (error) throw new Error(`Het ochtendbericht bewaren mislukt: ${error.message}`);
+  return true;
+}
+
 /** Onthoudt dat deze persoon het gesprek tot nu las. */
 export async function markeerGelezen(persoonId: string): Promise<void> {
   const { error } = await db().from("gezin_gezinschat_gelezen").upsert({ persoon_id: persoonId, tot: new Date().toISOString() }, { onConflict: "persoon_id" });
@@ -174,7 +187,8 @@ export async function ongelezen(persoonId: string, voorMelding = false): Promise
   const gelezen = await db().from("gezin_gezinschat_gelezen").select("tot, gemeld_tot").eq("persoon_id", persoonId).maybeSingle();
   if (gelezen.error) throw new Error(`De gezinschat lezen mislukt: ${gelezen.error.message}`);
   const grenzen = [gelezen.data?.tot as string | undefined, voorMelding ? (gelezen.data?.gemeld_tot as string | undefined) : undefined].filter((grens): grens is string => Boolean(grens)).sort();
-  let vraag = db().from("gezin_gezinschat").select("id", { count: "exact", head: true }).or(`persoon_id.is.null,persoon_id.neq.${persoonId}`);
+  // Het ochtendbericht van de hub telt niet mee: het zegt enkel wat al in de melding van die ochtend staat.
+  let vraag = db().from("gezin_gezinschat").select("id", { count: "exact", head: true }).or(`persoon_id.is.null,persoon_id.neq.${persoonId}`).is("gegevens->>ochtend", null);
   if (grenzen.length > 0) vraag = vraag.gt("created_at", grenzen[grenzen.length - 1]);
   const { count, error } = await vraag;
   if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
