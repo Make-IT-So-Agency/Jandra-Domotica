@@ -4487,3 +4487,65 @@ details.palet:not([open]) {
     gap: 2px;
   }
 }
+
+/* Laden: meteen na een klik, tot de pagina of het antwoord er is. */
+@keyframes draai {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loop-balk {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+html[data-onderweg]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  width: 40%;
+  height: 3px;
+  background: var(--accent, currentColor);
+  animation: loop-balk 1s ease-in-out infinite;
+}
+
+html[data-onderweg] {
+  cursor: progress;
+}
+
+[data-bezig]::after {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-left: 8px;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: draai 0.7s linear infinite;
+}
+
+[data-bezig] {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-onderweg]::before {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+
+  [data-bezig]::after {
+    animation-duration: 2s;
+  }
+}

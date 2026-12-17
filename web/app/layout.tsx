@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { signOut } from "@/auth";
+import { Bezig } from "@/components/bezig";
 import { Werker } from "@/components/werker";
 import { Zijmenu } from "@/components/zijmenu";
 import { lijstHuizen } from "@/lib/bouw/huizen";
@@ -57,6 +58,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="nl" className={`${titelletter.variable} ${tekstletter.variable}`}>
       <body>
+        {/* useSearchParams vraagt een Suspense-grens. */}
+        <Suspense fallback={null}>
+          <Bezig teken={Date.now()} />
+        </Suspense>
         {gebruiker ? (
           <Zijmenu
             menu={menuVoor(gebruiker, huizen)}
