@@ -8,6 +8,8 @@ import {
   FASENAMEN,
   FASEUITLEG,
   GEZIN,
+  HOE_VAAK,
+  HOE_VAAK_NAMEN,
   NVT,
   SAMEN,
   dagTekst,
@@ -127,6 +129,18 @@ export default async function Taakpagina({
               <option value="nee">Niet meer actief</option>
             </select>
           </div>
+        </div>
+        <div style={{ marginBottom: 14 }}>
+          <label htmlFor="hoe_vaak">Hoe vaak komt dit werk terug</label>
+          <select id="hoe_vaak" name="hoe_vaak" defaultValue={taak.hoe_vaak ?? ""}>
+            <option value="">niet ingedeeld</option>
+            {HOE_VAAK.map((soort) => (
+              <option key={soort} value={soort}>
+                {HOE_VAAK_NAMEN[soort]}
+              </option>
+            ))}
+          </select>
+          <p className="hulp">Voor de last per soort taak op de pagina Afspraak: wat elke dag terugkomt, weegt anders dan wat één keer per jaar speelt.</p>
         </div>
         <div style={{ marginBottom: 14 }}>
           <label htmlFor="af_is">Af is</label>

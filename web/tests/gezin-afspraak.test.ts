@@ -11,7 +11,9 @@ import {
   gepland,
   geschiedenis,
   isDag,
+  isHoeVaak,
   keuzewaarde,
+  lastPerSoort,
   leesKeuze,
   perDomein,
   telling,
@@ -220,5 +222,54 @@ describe("een nieuwe taak", () => {
   it("komt in een nieuw domein achteraan", () => {
     expect(volgordeVoorNieuw(taken, "Auto")).toBe(230);
     expect(volgordeVoorNieuw([], "Auto")).toBe(10);
+  });
+});
+
+describe("de last per soort taak", () => {
+  /** De indeling zoals de migratie ze zet: uit het bestand zelf gelezen. */
+  function ingedeeld(): { taken: Taak[]; rijen: Drager[] } {
+    const { taken, rijen } = blad1();
+    const sql = readFileSync(path.join(__dirname, "../../supabase/migrations/20261229100000_gezin_taaksoort.sql"), "utf8");
+    const soort = new Map<string, string>();
+    for (const [, naam, hoeVaak] of sql.matchAll(/\('((?:[^']|'')+)',\s+'(dagelijks|wekelijks|af_en_toe)'\)/g)) soort.set(naam.replace(/''/g, "'"), hoeVaak);
+    return { taken: taken.map((taak) => ({ ...taak, hoe_vaak: isHoeVaak(soort.get(taak.naam)) ? (soort.get(taak.naam) as Taak["hoe_vaak"]) : null })), rijen };
+  }
+
+  it("deelt elke taak van blad 1 in", () => {
+    const { taken } = ingedeeld();
+    expect(taken).toHaveLength(22);
+    expect(taken.filter((taak) => !taak.hoe_vaak).map((taak) => taak.naam)).toEqual([]);
+  });
+
+  it("splitst dezelfde telling op per soort, zonder een vakje te verliezen", () => {
+    const { taken, rijen } = ingedeeld();
+    const last = lastPerSoort(taken, rijen, PERSONEN, BEGIN);
+    expect(last.map((regel) => [regel.soort, regel.taken])).toEqual([
+      ["dagelijks", 5],
+      ["wekelijks", 4],
+      ["af_en_toe", 13],
+    ]);
+    const geheel = telling(taken, rijen, PERSONEN, BEGIN);
+    for (const { persoon, aantal } of geheel.perPersoon) {
+      expect(last.reduce((som, regel) => som + (regel.telling.perPersoon.find((rij) => rij.persoon.id === persoon.id)?.aantal ?? 0), 0)).toBe(aantal);
+    }
+    expect(last.reduce((som, regel) => som + regel.telling.samen, 0)).toBe(geheel.samen);
+  });
+
+  it("zet apart wat niet ingedeeld is, en laat een lege soort weg", () => {
+    const { taken, rijen } = blad1();
+    const gemengd = taken.map((taak, index) => ({ ...taak, hoe_vaak: index === 0 ? ("dagelijks" as const) : null, actief: index !== 1 }));
+    const last = lastPerSoort(gemengd, rijen, PERSONEN, BEGIN);
+    expect(last.map((regel) => [regel.soort, regel.taken])).toEqual([
+      ["dagelijks", 1],
+      [null, 20],
+    ]);
+  });
+
+  it("herkent enkel de drie soorten", () => {
+    expect(isHoeVaak("dagelijks")).toBe(true);
+    expect(isHoeVaak("af_en_toe")).toBe(true);
+    expect(isHoeVaak("soms")).toBe(false);
+    expect(isHoeVaak(null)).toBe(false);
   });
 });

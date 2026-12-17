@@ -9,6 +9,7 @@ import {
   GEZIN,
   dagTekst,
   isDag,
+  isHoeVaak,
   leesKeuze,
   vandaag,
   volgordeVoorNieuw,
@@ -48,7 +49,9 @@ function leesTaak(formulier: FormData): Taakgegevens | string {
   if (!domein) return "Kies een domein, of typ een nieuw.";
   if (domein.length > 60) return "Het domein is te lang: hoogstens 60 tekens.";
   if (afIs.length > 500) return "De tekst bij “af is” is te lang: hoogstens 500 tekens.";
-  return { naam, domein, af_is: afIs || null, actief: formulier.get("actief") !== "nee" };
+  const hoeVaak = String(formulier.get("hoe_vaak") ?? "");
+  if (hoeVaak && !isHoeVaak(hoeVaak)) return "Kies hoe vaak het werk terugkomt uit de lijst.";
+  return { naam, domein, af_is: afIs || null, actief: formulier.get("actief") !== "nee", hoe_vaak: isHoeVaak(hoeVaak) ? hoeVaak : null };
 }
 
 export async function voegTaakToeActie(formulier: FormData): Promise<void> {

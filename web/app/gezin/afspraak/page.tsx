@@ -8,11 +8,13 @@ import {
   FASENAMEN,
   FASEUITLEG,
   GEZIN,
+  HOE_VAAK_NAMEN,
   dagTekst,
   dragerOp,
   dragerkleur,
   dragernaam,
   gepland,
+  lastPerSoort,
   perDomein,
   telling,
   vandaag,
@@ -61,6 +63,7 @@ export default async function Afspraakpagina({
   const denkwerk = telling(taken, rijen, personen, dag);
   const uitvoeren = telling(taken, rijen, personen, dag, [5]);
   const vakjes = taken.length * DENKFASEN.length - denkwerk.nvt;
+  const last = lastPerSoort(taken, rijen, personen, dag);
 
   return (
     <>
@@ -87,6 +90,42 @@ export default async function Afspraakpagina({
           <div className="bij">voeren samen uit: {uitvoeren.samen}</div>
         </div>
       </div>
+
+      {last.length > 0 ? (
+        <section className="kaart" aria-labelledby="last">
+          <h2 id="last">De last per soort taak</h2>
+          <p className="hulp">Dezelfde telling van het denkwerk, maar per hoe vaak het werk terugkomt. Een vakje bij iets van elke dag weegt anders dan een bij iets van één keer per jaar.</p>
+          <div className="tabel-omhulsel">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Komt terug</th>
+                  <th scope="col">Taken</th>
+                  {denkwerk.perPersoon.map(({ persoon }) => (
+                    <th scope="col" key={persoon.id}>
+                      {persoon.naam}
+                    </th>
+                  ))}
+                  <th scope="col">Samen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {last.map((regel) => (
+                  <tr key={regel.soort ?? "geen"}>
+                    <th scope="row">{regel.soort ? HOE_VAAK_NAMEN[regel.soort] : "Niet ingedeeld"}</th>
+                    <td>{regel.taken}</td>
+                    {regel.telling.perPersoon.map(({ persoon, aantal }) => (
+                      <td key={persoon.id}>{aantal}</td>
+                    ))}
+                    <td>{regel.telling.samen}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="hulp">De cijfers zijn vakjes van het denkwerk (fase 1 tot 4). Hoe vaak een taak terugkomt, pas je aan op de pagina van de taak.</p>
+        </section>
+      ) : null}
 
       {domeinen.length === 0 ? (
         <div className="kaart">
