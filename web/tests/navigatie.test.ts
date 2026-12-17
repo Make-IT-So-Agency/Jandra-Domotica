@@ -291,6 +291,18 @@ describe("Gezin in het menu", () => {
     expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin/vandaag");
     expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin/vandaag");
   });
+  it("heeft op de gsm eigen tabs, en die staan ook in het menu", () => {
+    const module = gezin({ ...HOOFD, gezinspersoon_id: "p1" })!;
+    const paden = module.secties.flatMap((sectie) => sectie.paginas.map((pagina) => pagina.pad));
+    expect(module.tabs?.map((tab) => tab.naam)).toEqual(["Vandaag", "Week", "Chat", "Gezin"]);
+    expect(module.tabs?.every((tab) => paden.includes(tab.pad))).toBe(true);
+  });
+
+  it("zet wat je elke dag opent bovenaan, zonder kopje", () => {
+    const secties = gezin({ ...HOOFD, gezinspersoon_id: "p1" })!.secties;
+    expect(secties.map((sectie) => sectie.naam)).toEqual([null, "Nakijken", "Instellen"]);
+  });
+
 
   it("staat tussen de modules, vóór Beheer", () => {
     expect(menuVoor({ ...HOOFD, gezinspersoon_id: "p1" }, HUIZEN).map((module) => module.naam)).toEqual(["Laadpalen", "Vastgoed", "Gezin", "Beheer"]);

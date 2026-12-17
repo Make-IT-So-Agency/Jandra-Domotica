@@ -19,6 +19,12 @@ export default function manifest(): MetadataRoute.Manifest {
       enctype: "multipart/form-data",
       params: { title: "titel", text: "tekst", url: "url", files: [{ name: "fotos", accept: ["image/*"] }] },
     },
+    // Lang drukken op het icoon: recht naar wat je het vaakst doet.
+    shortcuts: [
+      { name: "Nieuw bericht", short_name: "Bericht", url: "/gezin/chat?nieuw=1#bericht", icons: [{ src: "/pictogram/192", sizes: "192x192", type: "image/png" }] },
+      { name: "Vandaag", url: "/gezin/vandaag", icons: [{ src: "/pictogram/192", sizes: "192x192", type: "image/png" }] },
+      { name: "De week", url: "/gezin/week", icons: [{ src: "/pictogram/192", sizes: "192x192", type: "image/png" }] },
+    ],
     icons: [
       { src: "/pictogram/192", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/pictogram/512", sizes: "512x512", type: "image/png", purpose: "any" },

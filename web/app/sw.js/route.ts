@@ -35,18 +35,48 @@ self.addEventListener("push", (event) => {
   let bericht = {};
   try { bericht = event.data ? event.data.json() : {}; } catch (fout) { bericht = {}; }
   const pad = typeof bericht.pad === "string" && bericht.pad.startsWith("/") && !bericht.pad.startsWith("//") ? bericht.pad : "/gezin/vandaag";
-  event.waitUntil(self.registration.showNotification(String(bericht.titel || "Jandra"), {
-    body: String(bericht.tekst || ""),
-    icon: "/pictogram/192",
-    badge: "/pictogram/96",
-    tag: "jandra-gezin",
-    data: { pad },
-  }));
+  const signaal = typeof bericht.signaal === "string" && /^[0-9a-f-]{36}$/i.test(bericht.signaal) ? bericht.signaal : null;
+  const open = Number.isInteger(bericht.open) && bericht.open >= 0 ? bericht.open : null;
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(String(bericht.titel || "Jandra"), {
+      body: String(bericht.tekst || ""),
+      icon: "/pictogram/192",
+      badge: "/pictogram/96",
+      tag: "jandra-gezin",
+      data: { pad, signaal, open },
+      // Gaat het over één ding, dan kan je op de melding zelf antwoorden. Niet elk toestel toont knoppen.
+      actions: signaal ? [{ action: "gedaan", title: "Gedaan" }, { action: "later", title: "Later" }] : [],
+    }),
+    // Het cijfer op het icoon: hoeveel er open staat.
+    open !== null && self.navigator.setAppBadge ? (open > 0 ? self.navigator.setAppBadge(open) : self.navigator.clearAppBadge()).catch(() => {}) : null,
+  ]));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const pad = (event.notification.data && event.notification.data.pad) || "/gezin/vandaag";
+  const gegevens = event.notification.data || {};
+  const pad = gegevens.pad || "/gezin/vandaag";
+  const openen = () => self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vensters) => {
+    for (const venster of vensters) {
+      if ("focus" in venster) { venster.navigate(pad).catch(() => {}); return venster.focus(); }
+    }
+    return self.clients.openWindow(pad);
+  });
+  if ((event.action === "gedaan" || event.action === "later") && gegevens.signaal) {
+    // Antwoorden zonder de app te openen. Lukt dat niet (afgemeld, geen bereik), dan opent de pagina alsnog.
+    event.waitUntil(fetch("/api/gezin/signaal", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ signaal: gegevens.signaal, reactie: event.action }),
+    }).then((antwoord) => {
+      // Wie afgemeld is, krijgt het aanmeldscherm terug in plaats van een antwoord.
+      if (!antwoord.ok || antwoord.redirected) return openen();
+      const rest = Number.isInteger(gegevens.open) ? gegevens.open - 1 : null;
+      if (rest !== null && self.navigator.setAppBadge) return (rest > 0 ? self.navigator.setAppBadge(rest) : self.navigator.clearAppBadge()).catch(() => {});
+    }).catch(openen));
+    return;
+  }
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vensters) => {
     for (const venster of vensters) {
       if ("focus" in venster) { venster.navigate(pad).catch(() => {}); return venster.focus(); }

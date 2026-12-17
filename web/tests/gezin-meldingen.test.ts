@@ -76,3 +76,16 @@ describe("een toestel", () => {
     expect(leesAbonnement("x")).toBeNull();
   });
 });
+
+describe("antwoorden op de melding zelf", () => {
+  const regel = (titel: string, signaal?: string): Meldregel => ({ titel, soort: "te_doen", dag: "2026-12-18", ...(signaal ? { signaal } : {}) });
+
+  it("geeft het signaal mee als de melding over precies één signaal gaat", () => {
+    expect(stelMeldingOp("ochtend", [regel("Zwemzak", "s1")], "2026-12-18")?.signaal).toBe("s1");
+  });
+
+  it("geeft geen signaal mee bij een bundel, of bij iets dat geen signaal is", () => {
+    expect(stelMeldingOp("ochtend", [regel("Zwemzak", "s1"), regel("Keuring", "s2")], "2026-12-18")?.signaal).toBeUndefined();
+    expect(stelMeldingOp("ochtend", [regel("Vraag van Sandra")], "2026-12-18")?.signaal).toBeUndefined();
+  });
+});

@@ -33,7 +33,7 @@ export interface Menusectie {
 }
 
 /** De iconen die een module in de balk kan hebben, zie components/module-icoon.tsx. */
-export const ICONEN = ["stekker", "huis", "mensen", "mand", "kalender", "hart"] as const;
+export const ICONEN = ["stekker", "huis", "mensen", "mand", "kalender", "hart", "zon", "ballon", "meer"] as const;
 export type Icoon = (typeof ICONEN)[number];
 
 /** Wat het menu van een huis weet: het nummer, de korte naam en het soort, niets meer. */
@@ -65,6 +65,12 @@ export interface Menumodule {
   secties: Menusectie[];
   /** Onderaan in de balk, apart van de modules zelf: Beheer. */
   onderaan?: boolean;
+  /**
+   * Op de gsm, zolang je in deze module zit: de tabs onderaan zijn dan haar
+   * pagina's van elke dag in plaats van de modules. De andere modules staan
+   * onder de tab Meer.
+   */
+  tabs?: (Paginalink & { icoon: Icoon })[];
 }
 
 /** De pagina's van een huis, met wat er na /vastgoed/<nummer> komt, in volgorde en per sectie. */
@@ -169,6 +175,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       icoon: "hart",
       uitleg: "Wat er vandaag voor jou klaarstaat, het gesprek met de hub, wat hij onthoudt, en wie wat draagt.",
       start: `${GEZIN}/vandaag`,
+      // Wat je elke dag opent bovenaan; wat je af en toe nakijkt en wat je één keer instelt eronder.
       secties: [
         {
           naam: null,
@@ -177,17 +184,33 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
             { pad: `${GEZIN}/week`, naam: "De week" },
             { pad: `${GEZIN}/chat`, naam: "Chat" },
             { pad: `${GEZIN}/gezinschat`, naam: "Gezinschat" },
+          ],
+        },
+        {
+          naam: "Nakijken",
+          paginas: [
             { pad: `${GEZIN}/geheugen`, naam: "Geheugen" },
-            { pad: `${GEZIN}/mail`, naam: "Mail" },
-            { pad: `${GEZIN}/agenda`, naam: "Agenda" },
-            { pad: `${GEZIN}/meelezen`, naam: "Meelezen" },
             { pad: `${GEZIN}/ritmes`, naam: "Ritmes" },
             { pad: `${GEZIN}/onderhoud`, naam: "Onderhoud" },
             { pad: `${GEZIN}/afspraak`, naam: "Afspraak" },
+          ],
+        },
+        {
+          naam: "Instellen",
+          paginas: [
+            { pad: `${GEZIN}/mail`, naam: "Mail" },
+            { pad: `${GEZIN}/agenda`, naam: "Agenda" },
+            { pad: `${GEZIN}/meelezen`, naam: "Meelezen" },
             { pad: `${GEZIN}/meldingen`, naam: "Meldingen" },
             { pad: `${GEZIN}/delen`, naam: "Delen" },
           ],
         },
+      ],
+      tabs: [
+        { pad: `${GEZIN}/vandaag`, naam: "Vandaag", icoon: "zon" },
+        { pad: `${GEZIN}/week`, naam: "Week", icoon: "kalender" },
+        { pad: `${GEZIN}/chat`, naam: "Chat", icoon: "ballon" },
+        { pad: `${GEZIN}/gezinschat`, naam: "Gezin", icoon: "mensen" },
       ],
     });
   }

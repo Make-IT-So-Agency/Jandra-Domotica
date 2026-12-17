@@ -21,6 +21,8 @@ import { gezinslid } from "@/lib/toegang";
 import { stuurBerichtActie } from "../chat/acties";
 import { antwoordVraagActie, bergVraagOpActie, haalTerugActie, hefPauzeOpActie, reageerActie, stelVraagActie, zetPauzeActie } from "./acties";
 
+import { Teller } from "./teller";
+
 export const dynamic = "force-dynamic";
 // Wat je hier ingeeft, wordt na het antwoord aan de browser begrepen, in dezelfde functie.
 export const maxDuration = 300;
@@ -128,6 +130,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>Vandaag</h1>
+      <Teller aantal={nu.length} />
       <p className="inleiding">{dagVoluit(dag)}. Wat de hub voor jou klaarzette, en niets meer.</p>
 
       {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}

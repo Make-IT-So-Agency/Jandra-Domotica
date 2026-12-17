@@ -207,6 +207,13 @@ a {
   line-height: 1.2;
 }
 
+button.modulelink {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .modulelink:hover {
   background: var(--pagina);
   color: var(--tekst);
@@ -329,6 +336,11 @@ a {
     padding-left: 232px;
   }
 
+  .tabbalk,
+  .enkel-smal {
+    display: none;
+  }
+
   .app[data-balk] {
     padding-left: calc(var(--modulebalk) + var(--paneel));
   }
@@ -388,6 +400,31 @@ a {
   }
 
   .merkteken {
+    display: none;
+  }
+
+  /* In een module met eigen tabs (Gezin) staan die onderaan in plaats van de modules. */
+  .app[data-tabs] .modulebalk {
+    display: none;
+  }
+
+  .tabbalk {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    display: flex;
+    justify-content: center;
+    padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: var(--vlak);
+    border-top: 1px solid var(--lijn);
+  }
+
+  .tabbalk .modulelink {
+    width: 64px;
+  }
+
+  /* De tab Meer opent het menu al; de knop bovenaan zou hetzelfde doen. */
+  .app[data-tabs] .menuknop {
     display: none;
   }
 

@@ -142,7 +142,7 @@ export async function stuurNaarToestellen(persoonId: string, bericht: Bericht): 
       try {
         const antwoord = await webpush.sendNotification(
           { endpoint: toestel.eindpunt, keys: { p256dh: toestel.p256dh, auth: toestel.auth } },
-          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad }),
+          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad, open: bericht.aantal, ...(bericht.signaal ? { signaal: bericht.signaal } : {}) }),
           { vapidDetails: { subject: adres, publicKey: paar.publiek, privateKey: paar.geheim }, TTL: 6 * 60 * 60, urgency: "normal", timeout: 10_000 },
         );
         status = antwoord.statusCode;
@@ -246,7 +246,7 @@ export async function stuurRonde(nu: Date = new Date()): Promise<Rondeverslag> {
         nieuw,
         soort === "ochtend" ? dag : plus(dag, 1),
       );
-      const bericht = stelMeldingOp(soort, [...erbij, ...beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag }))], dag);
+      const bericht = stelMeldingOp(soort, [...erbij, ...beeld.nu.map(({ signaal, kaart }) => ({ titel: kaart?.titel ?? signaal.tekst, soort: signaal.soort, dag: signaal.dag, signaal: signaal.id }))], dag);
       await stuur(soort, bericht);
       if (bericht && erbij.length > 0) await zetGemeld(persoon.id, nieuweVragen.map((vraag) => vraag.id));
     }

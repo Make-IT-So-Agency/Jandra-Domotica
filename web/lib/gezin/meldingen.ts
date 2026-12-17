@@ -42,6 +42,8 @@ export interface Meldregel {
   titel: string;
   soort: Signaalsoort;
   dag: string;
+  /** Het signaal achter deze regel, als er een is: dan kan je op de melding zelf antwoorden. */
+  signaal?: string;
 }
 
 export interface Bericht {
@@ -50,6 +52,8 @@ export interface Bericht {
   aantal: number;
   /** Waar je uitkomt als je op de melding tikt. */
   pad: string;
+  /** Gaat de melding over precies één signaal, dan staan Gedaan en Later op de melding zelf. */
+  signaal?: string;
 }
 
 const LANGSTE = 60;
@@ -72,6 +76,7 @@ export function stelMeldingOp(soort: Meldsoort, regels: Meldregel[], vandaag: st
     tekst: gekozen.length === 1 ? "Tik om te openen." : `${titels.join(" · ")}${rest > 0 ? ` · en nog ${rest}` : ""}`,
     aantal: gekozen.length,
     pad: "/gezin/vandaag",
+    ...(gekozen.length === 1 && gekozen[0].signaal ? { signaal: gekozen[0].signaal } : {}),
   };
 }
 
