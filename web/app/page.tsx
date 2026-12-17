@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Startmodules } from "@/components/startmodules";
 import { lijstHuizen } from "@/lib/bouw/huizen";
 import { menuVoor } from "@/lib/navigatie";
-import { magBouwZien } from "@/lib/rollen";
+import { GEZIN } from "@/lib/gezin/afspraak";
+import { magBouwZien, magGezinZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,8 @@ export const dynamic = "force-dynamic";
  */
 export default async function Startpagina() {
   const ik = await vereistGebruiker();
+  // Een gezinslid opent de app op wat er vandaag klaarstaat; de andere modules staan in het menu.
+  if (magGezinZien(ik)) redirect(`${GEZIN}/vandaag`);
   const huizen = magBouwZien(ik)
     ? (await lijstHuizen().catch(() => [])).map(({ id, naam, soort }) => ({ id, naam, soort }))
     : [];

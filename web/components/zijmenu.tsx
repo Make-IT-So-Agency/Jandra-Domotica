@@ -93,9 +93,11 @@ export function Zijmenu({
   );
 
   const huis = module?.huizen ? huisVan(pad, module.huizen) : null;
+  // Op de gsm, in een module met eigen tabs: die tabs onderaan, en de modules onder Meer.
+  const tabs = metBalk ? module?.tabs : undefined;
 
   return (
-    <div className="app" data-balk={metBalk ? "" : undefined}>
+    <div className="app" data-balk={metBalk ? "" : undefined} data-tabs={tabs ? "" : undefined}>
       <header className="topbalk">
         <Link className="merk" href="/">
           Jandra
@@ -119,6 +121,27 @@ export function Zijmenu({
           </Link>
           <ul className="modules">{menu.filter((item) => !item.onderaan).map(modulelink)}</ul>
           <ul className="modules onderaan">{menu.filter((item) => item.onderaan).map(modulelink)}</ul>
+        </nav>
+      ) : null}
+
+      {tabs ? (
+        <nav className="tabbalk" aria-label={module?.naam}>
+          <ul className="modules">
+            {tabs.map((tab) => (
+              <li key={tab.pad}>
+                <Link href={tab.pad} className="modulelink" aria-current={actief === tab.pad ? "page" : undefined}>
+                  <ModuleIcoon icoon={tab.icoon} />
+                  <span>{tab.naam}</span>
+                </Link>
+              </li>
+            ))}
+            <li>
+              <button type="button" className="modulelink" aria-expanded={open} aria-controls="zijmenu" onClick={() => setOpen((was) => !was)}>
+                <ModuleIcoon icoon="meer" />
+                <span>Meer</span>
+              </button>
+            </li>
+          </ul>
         </nav>
       ) : null}
 
@@ -154,6 +177,21 @@ export function Zijmenu({
             </>
           ) : null}
           {module?.secties.map((deel, index) => sectie(deel, `sectie-${index}`))}
+          {tabs ? (
+            // Enkel op de gsm zichtbaar: daar staan de modules niet meer onderaan.
+            <div className="menusectie enkel-smal">
+              <h2 className="menukop">Modules</h2>
+              <ul className="menulijst">
+                {menu
+                  .filter((item) => item.id !== module?.id)
+                  .map((item) => (
+                    <li key={item.id}>
+                      <Link href={item.start}>{item.naam}</Link>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
           {module === null ? (
             // Op de startpagina: de modules zelf, met hun eerste pagina.
             <ul className="menulijst">
