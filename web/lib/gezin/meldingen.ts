@@ -75,7 +75,7 @@ export function stelMeldingOp(soort: Meldsoort, regels: Meldregel[], vandaag: st
     titel: gekozen.length === 1 ? `${wanneer}: ${titels[0]}` : `${wanneer}: ${gekozen.length} dingen`,
     tekst: gekozen.length === 1 ? "Tik om te openen." : `${titels.join(" · ")}${rest > 0 ? ` · en nog ${rest}` : ""}`,
     aantal: gekozen.length,
-    pad: "/gezin/vandaag",
+    pad: "/gezin",
     ...(gekozen.length === 1 && gekozen[0].signaal ? { signaal: gekozen[0].signaal } : {}),
   };
 }

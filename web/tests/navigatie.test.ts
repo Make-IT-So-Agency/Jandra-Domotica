@@ -259,7 +259,8 @@ describe("geen pagina raakt zoek", () => {
   it("zet elke pagina van het eerste niveau, van Vastgoed en van een huis in het menu van de hoofdbeheerder", () => {
     const paden = allePaden(menuVoor(HOOFD, [{ id: 1, naam: "Nieuwbouw", soort: "nieuwbouw" }]));
     // De startpagina (/) staat bewust niet in een module: ze toont de modules zelf.
-    const eersteNiveau = paginamappen(app, "", 1).filter((pad) => pad !== "/");
+    // Het gesprek van Gezin (/gezin) is enkel voor een gezinslid: de test hieronder kijkt het na.
+    const eersteNiveau = paginamappen(app, "", 1).filter((pad) => pad !== "/" && pad !== "/gezin");
     const laadpalen = paginamappen(path.join(app, "laadpalen"), "/laadpalen", 1);
     const vastgoed = paginamappen(path.join(app, "vastgoed"), "/vastgoed", 1);
     const huis = paginamappen(path.join(app, "vastgoed", "[huis]"), "/vastgoed/1", 1);
@@ -272,6 +273,7 @@ describe("geen pagina raakt zoek", () => {
   it("zet elke pagina van Gezin in het menu van een gezinslid", () => {
     const paden = allePaden(menuVoor({ ...KIJKER, gezinspersoon_id: "p" }, []));
     const gezin = paginamappen(path.join(app, "gezin"), "/gezin", 1);
+    expect(gezin).toContain("/gezin");
     expect(gezin).toContain("/gezin/afspraak");
     expect(gezin.filter((pad) => !paden.includes(pad))).toEqual([]);
   });
@@ -288,13 +290,13 @@ describe("Gezin in het menu", () => {
   it("staat er enkel voor wie een gezinslid is, wat de rol ook is", () => {
     expect(gezin(HOOFD)).toBeUndefined();
     expect(gezin(KIJKER)).toBeUndefined();
-    expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin/vandaag");
-    expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin/vandaag");
+    expect(gezin({ ...HOOFD, gezinspersoon_id: "p1" })?.start).toBe("/gezin");
+    expect(gezin({ ...KIJKER, gezinspersoon_id: "p2" })?.start).toBe("/gezin");
   });
   it("heeft op de gsm eigen tabs, en die staan ook in het menu", () => {
     const module = gezin({ ...HOOFD, gezinspersoon_id: "p1" })!;
     const paden = module.secties.flatMap((sectie) => sectie.paginas.map((pagina) => pagina.pad));
-    expect(module.tabs?.map((tab) => tab.naam)).toEqual(["Vandaag", "Week", "Chat", "Gezin"]);
+    expect(module.tabs?.map((tab) => tab.naam)).toEqual(["Gesprek", "Vandaag", "Week", "Geheugen"]);
     expect(module.tabs?.every((tab) => paden.includes(tab.pad))).toBe(true);
   });
 

@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let bericht = {};
   try { bericht = event.data ? event.data.json() : {}; } catch (fout) { bericht = {}; }
-  const pad = typeof bericht.pad === "string" && bericht.pad.startsWith("/") && !bericht.pad.startsWith("//") ? bericht.pad : "/gezin/vandaag";
+  const pad = typeof bericht.pad === "string" && bericht.pad.startsWith("/") && !bericht.pad.startsWith("//") ? bericht.pad : "/gezin";
   const signaal = typeof bericht.signaal === "string" && /^[0-9a-f-]{36}$/i.test(bericht.signaal) ? bericht.signaal : null;
   const open = Number.isInteger(bericht.open) && bericht.open >= 0 ? bericht.open : null;
   event.waitUntil(Promise.all([
@@ -55,7 +55,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const gegevens = event.notification.data || {};
-  const pad = gegevens.pad || "/gezin/vandaag";
+  const pad = gegevens.pad || "/gezin";
   const openen = () => self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vensters) => {
     for (const venster of vensters) {
       if ("focus" in venster) { venster.navigate(pad).catch(() => {}); return venster.focus(); }

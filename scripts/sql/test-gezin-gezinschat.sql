@@ -39,12 +39,14 @@ begin
   exception when check_violation then null;
   end;
 
-  -- Een bron uit de gezinschat kan niet privé worden, en haar kaarten ook niet.
+  -- Een bron kan niet privé worden zolang er berichten uit de gezinschat aan hangen
+  -- (privé maken verhuist ze eerst naar het eigen gesprek: zie test-gezin-stroom.sql).
   insert into gezin_bronnen (kanaal, van_persoon_id, tekst, vertrouwen) values ('gezinschat', jan, 'Jan: Ik breng Finn dinsdag', 'zelf_gezegd') returning id into bron;
+  update gezin_gezinschat set bron_id = bron where rol = 'gebruiker';
   begin
     update gezin_bronnen set zichtbaar = 'eigenaar' where id = bron;
     raise exception 'een bron uit de gezinschat werd privé';
-  exception when check_violation then null;
+  exception when sqlstate 'P0001' then null;
   end;
   begin
     perform gezin_verwerk_bron(bron, true, '[]'::jsonb, current_date);

@@ -7,15 +7,26 @@ import { isDag, vandaag } from "@/lib/gezin/afspraak";
 import { isNummer } from "@/lib/gezin/geheugen";
 import { zoekTaak } from "@/lib/gezin/opslag";
 import { VANDAAG, isReactie } from "@/lib/gezin/signalen";
+import { STROOM } from "@/lib/gezin/stroom";
 import { haalTerug, hefPauzeOp, reageer, zetPauze, zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { MAX_VRAAG } from "@/lib/gezin/gezinschat";
 import { beantwoordVraag, bergVraagOp, stelVraag, stelVraagUit } from "@/lib/gezin/gezinschat-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
-function terug(soort?: "goed" | "fout", melding?: string): never {
+type Terug = (soort?: "goed" | "fout", melding?: string) => never;
+
+function terugNaar(doel: string, soort?: "goed" | "fout", melding?: string): never {
   revalidatePath("/gezin", "layout");
-  redirect(soort && melding ? `${VANDAAG}?soort=${soort}&melding=${encodeURIComponent(melding)}` : VANDAAG);
+  redirect(soort && melding ? `${doel}?soort=${soort}&melding=${encodeURIComponent(melding)}` : doel);
+}
+
+const terug: Terug = (soort, melding) => terugNaar(VANDAAG, soort, melding);
+
+/** Wie vanuit de stroom antwoordt, komt daar ook terug; anders op Vandaag. */
+function terugVoor(formulier: FormData): Terug {
+  const doel = formulier.get("naar") === "stroom" ? STROOM : VANDAAG;
+  return (soort, melding) => terugNaar(doel, soort, melding);
 }
 
 /** Voert iets uit en geeft de foutzin terug, of null als het lukte. Zo staat `terug` nooit in een try. */
@@ -29,6 +40,7 @@ async function probeer(werk: () => Promise<unknown>, anders: string): Promise<st
 }
 
 export async function reageerActie(formulier: FormData): Promise<void> {
+  const terug: Terug = terugVoor(formulier);
   const { persoon } = await vereistGezinslid();
   const reactie = String(formulier.get("reactie") ?? "");
   if (!isReactie(reactie)) terug("fout", "Die keuze bestaat niet.");
@@ -87,6 +99,7 @@ export async function stelVraagActie(formulier: FormData): Promise<void> {
 }
 
 export async function antwoordVraagActie(formulier: FormData): Promise<void> {
+  const terug: Terug = terugVoor(formulier);
   const { persoon } = await vereistGezinslid();
   const id = String(formulier.get("vraag") ?? "");
   const keuze = String(formulier.get("keuze") ?? "");
@@ -102,6 +115,7 @@ export async function antwoordVraagActie(formulier: FormData): Promise<void> {
 
 /** De vrager bergt een antwoord op, of trekt een vraag in waar nog geen antwoord op kwam. */
 export async function bergVraagOpActie(formulier: FormData): Promise<void> {
+  const terug: Terug = terugVoor(formulier);
   const { persoon } = await vereistGezinslid();
   const fout = await probeer(() => bergVraagOp(persoon.id, String(formulier.get("vraag") ?? "")), "Opbergen mislukt.");
   if (fout) terug("fout", fout);
