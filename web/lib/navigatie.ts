@@ -180,6 +180,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
             { pad: `${GEZIN}/geheugen`, naam: "Geheugen" },
             { pad: `${GEZIN}/mail`, naam: "Mail" },
             { pad: `${GEZIN}/agenda`, naam: "Agenda" },
+            { pad: `${GEZIN}/meelezen`, naam: "Meelezen" },
             { pad: `${GEZIN}/ritmes`, naam: "Ritmes" },
             { pad: `${GEZIN}/onderhoud`, naam: "Onderhoud" },
             { pad: `${GEZIN}/afspraak`, naam: "Afspraak" },

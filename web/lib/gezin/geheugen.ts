@@ -74,7 +74,7 @@ export interface Kaart {
 
 export interface Bron {
   id: string;
-  kanaal: "geheugen" | "chat" | "mail" | "agenda" | "gezinschat";
+  kanaal: "geheugen" | "chat" | "mail" | "agenda" | "gezinschat" | "meelezen";
   van_persoon_id: string | null;
   afzender: string | null;
   tekst: string;
@@ -114,6 +114,7 @@ export const KANAALNAMEN: Record<Bron["kanaal"], string> = {
   mail: "uit een mail",
   agenda: "uit de agenda",
   gezinschat: "gezegd in de gezinschat",
+  meelezen: "meegelezen uit een ander deel van de app",
 };
 
 export const VERTROUWENNAMEN: Record<Bron["vertrouwen"], string> = {

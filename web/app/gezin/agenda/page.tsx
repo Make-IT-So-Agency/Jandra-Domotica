@@ -44,7 +44,8 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
             {mijn.staat === "verlopen" ? (
               <p className="melding let-op">De toestemming is verlopen of ingetrokken. De hub werkt je agenda niet meer bij tot je opnieuw koppelt.</p>
             ) : null}
-            <table>
+            <div className="tabel-omhulsel">
+              <table>
               <tbody>
                 <tr>
                   <th scope="row">Gekoppeld met</th>
@@ -66,7 +67,8 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                   <td>{mijn.leest_bezet ? <>leest de hub, voor <Link href={WEEK}>De week</Link></> : "leest de hub niet"}</td>
                 </tr>
               </tbody>
-            </table>
+              </table>
+            </div>
             {mijn.laatste_fout ? <p className="melding fout">De laatste ronde mislukte: {mijn.laatste_fout}</p> : null}
             <p className="hulp">
               De hub werkt de agenda om het kwartier bij, in twee richtingen. Wijzig je in Google de titel, de dag of het uur van een afspraak in de agenda {AGENDANAAM}, of zet je er zelf een afspraak bij, dan neemt de hub dat over als kaart voor het hele gezin. Wat je in Google wist, zet de hub terug: wissen doe je in de hub.
@@ -101,7 +103,8 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
           kan ? (
             <form action={koppelActie} style={mijn ? { marginTop: 18 } : undefined}>
               <h3>{mijn ? "Opnieuw koppelen" : "Wat de hub met je agenda doet"}</h3>
-              <table>
+              <div className="tabel-omhulsel">
+                <table>
                 <thead>
                   <tr>
                     <th scope="col">De hub</th>
@@ -126,7 +129,8 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                     <td>Ontkoppelen trekt ze in bij Google en wist ze hier.</td>
                   </tr>
                 </tbody>
-              </table>
+                </table>
+              </div>
               <label className="keuzevak">
                 <input type="checkbox" name="bezet" value="ja" defaultChecked /> Laat de hub ook zien wanneer ik bezet ben
               </label>
