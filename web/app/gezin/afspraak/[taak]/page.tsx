@@ -26,6 +26,8 @@ import { gezinslid } from "@/lib/toegang";
 
 import { bewaarDragersActie, bewaarTaakActie } from "../acties";
 
+import { Dossierblok } from "../../dossier";
+
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Taak" };
 
@@ -149,6 +151,8 @@ export default async function Taakpagina({
         </div>
         <button type="submit">Bewaren</button>
       </form>
+
+      <Dossierblok kijker={lid.persoon.id} soort="taak" id={taak.id} />
 
       <h2>Geschiedenis</h2>
       {regels.length === 0 ? (
