@@ -1,7 +1,7 @@
 -- Gezin, stap 5a: wat de tabellen van het meelezen weigeren, en dat een bron uit staat tot iemand ze aanzet.
 do $$
 declare
-  bron uuid;
+  bron_id uuid;
 begin
   insert into gezin_meeleesbronnen (bron) values ('opvang');
   if (select aan from gezin_meeleesbronnen where bron = 'opvang') then
@@ -27,14 +27,14 @@ begin
   end;
 
   -- Het kanaal 'meelezen' bestaat, en kan enkel iets van buiten zijn dat het hele gezin ziet.
-  insert into gezin_bronnen (kanaal, afzender, tekst, vertrouwen) values ('meelezen', 'Opvang', 'Finn is ingeschreven.', 'van_buiten') returning id into bron;
+  insert into gezin_bronnen (kanaal, afzender, tekst, vertrouwen) values ('meelezen', 'Opvang', 'Finn is ingeschreven.', 'van_buiten') returning id into bron_id;
   begin
     insert into gezin_bronnen (kanaal, afzender, tekst, vertrouwen, zichtbaar) values ('meelezen', 'Opvang', 'x', 'van_buiten', 'eigenaar');
     raise exception 'iets meegelezen werd privé zonder eigenaar';
   exception when check_violation then null;
   end;
 
-  delete from gezin_bronnen where id = bron;
+  delete from gezin_bronnen where id = bron_id;
   delete from gezin_meelezen;
   delete from gezin_meeleesbronnen;
 end $$;
