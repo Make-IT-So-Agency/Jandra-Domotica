@@ -6,7 +6,8 @@ import { after } from "next/server";
 
 import { bewaarGeheim, wisGeheim } from "@/lib/gezin/kluis";
 import { leesSleutelinvoer, staart } from "@/lib/gezin/kluisregels";
-import { KLUIS_MAILGEHEIM, KLUIS_MAILSLEUTEL, MAIL, domeinVan, isMailgeheim, leesAfzender } from "@/lib/gezin/mail-in";
+import { KLUIS_MAILGEHEIM, KLUIS_MAILSLEUTEL, MAIL, domeinVan, isMailgeheim, leesAfzender, leesSite } from "@/lib/gezin/mail-in";
+import { lijstTaken } from "@/lib/gezin/opslag";
 import { werkMailBij, wisAfzender, zetAfzender, zetWachtendeVan, zoekMail } from "@/lib/gezin/mail-opslag";
 import { verwerkMail } from "@/lib/gezin/verwerken";
 import { isHoofdbeheerder } from "@/lib/rollen";
@@ -56,6 +57,15 @@ export async function beslisMailActie(formulier: FormData): Promise<void> {
       leesStraks([mail.id, ...andere]);
       return null;
     }
+    if (keuze === "melding") {
+      // Deze afzender stuurt enkel verwittigingen: geen lezen, wel een kaart met een knop naar zijn site.
+      const adres = domeinVan(mail.van);
+      await zetAfzender(adres, "melding", persoon.id);
+      await werkMailBij(mail.id, { staat: "te_lezen", reden: null, van_persoon_id: null, pogingen: 0, gestart_op: null, laatste_fout: null }, ["wacht"]);
+      const andere = await zetWachtendeVan(adres, "te_lezen");
+      leesStraks([mail.id, ...andere]);
+      return null;
+    }
     if (keuze === "eens") {
       await werkMailBij(mail.id, { staat: "te_lezen", van_persoon_id: null, pogingen: 0, gestart_op: null, laatste_fout: null }, ["wacht"]);
       leesStraks([mail.id]);
@@ -74,7 +84,7 @@ export async function beslisMailActie(formulier: FormData): Promise<void> {
   }, "De keuze bewaren mislukt.");
   if ("fout" in uitkomst) terug("fout", uitkomst.fout);
   if (uitkomst.waarde) terug("fout", uitkomst.waarde);
-  terug("goed", keuze === "nooit" ? "Van dat adres komt niets meer binnen." : keuze === "weg" ? "Weggehaald, ongelezen." : "De hub leest de mail nu. Wat ze onthoudt, staat hier zo meteen.");
+  terug("goed", keuze === "nooit" ? "Van dat adres komt niets meer binnen." : keuze === "weg" ? "Weggehaald, ongelezen." : keuze === "melding" ? "Van die afzender maakt de hub voortaan een kaart met een knop naar zijn site, zonder de mail te lezen. Kies hieronder bij welke taak dat hoort." : "De hub leest de mail nu. Wat ze onthoudt, staat hier zo meteen.");
 }
 
 /** Een mislukte mail opnieuw laten lezen, of ze weghalen. */
@@ -93,13 +103,19 @@ export async function voegAfzenderToeActie(formulier: FormData): Promise<void> {
   const { persoon } = await vereistGezinslid();
   const adres = leesAfzender(String(formulier.get("adres") ?? ""));
   if (!adres) terug("fout", "Geef een adres (juf@school.be) of een domein (@school.be).");
-  const staat = formulier.get("staat") === "geblokkeerd" ? "geblokkeerd" : "toegelaten";
+  const gekozen = String(formulier.get("staat") ?? "");
+  const staat = gekozen === "geblokkeerd" || gekozen === "melding" ? gekozen : "toegelaten";
+  const siteInvoer = String(formulier.get("site") ?? "").trim();
+  const site = siteInvoer ? leesSite(siteInvoer) : null;
+  if (staat === "melding" && siteInvoer && !site) terug("fout", "Dat is geen site: geef enkel de naam, zoals gimme.eu.");
+  const taak = String(formulier.get("taak") ?? "");
   const uitkomst = await probeer(async () => {
-    await zetAfzender(adres, staat, persoon.id);
-    leesStraks(await zetWachtendeVan(adres, staat === "toegelaten" ? "te_lezen" : "weg"));
+    const taakId = staat === "melding" && taak ? ((await lijstTaken()).find((kandidaat) => kandidaat.id === taak)?.id ?? null) : null;
+    await zetAfzender(adres, staat, persoon.id, { site, taakId });
+    leesStraks(await zetWachtendeVan(adres, staat === "geblokkeerd" ? "weg" : "te_lezen"));
   }, "De afzender bewaren mislukt.");
   if ("fout" in uitkomst) terug("fout", uitkomst.fout);
-  terug("goed", staat === "toegelaten" ? `Mail van ${adres} wordt voortaan gelezen.` : `Mail van ${adres} komt niet meer binnen.`);
+  terug("goed", staat === "toegelaten" ? `Mail van ${adres} wordt voortaan gelezen.` : staat === "melding" ? `Van ${adres} maakt de hub voortaan een kaart met een knop, zonder de mail te lezen.` : `Mail van ${adres} komt niet meer binnen.`);
 }
 
 export async function wisAfzenderActie(formulier: FormData): Promise<void> {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { GeenToegang } from "@/components/geen-toegang";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { CHAT, MAX_BERICHT } from "@/lib/gezin/begrijpen";
-import { GEHEUGEN, dagVoluit, draagtTekst, extraTekst } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, dagVoluit, draagtTekst, extraTekst, leesLinks } from "@/lib/gezin/geheugen";
 import { GEZINSCHAT, MAX_VRAAG, vraagstand } from "@/lib/gezin/gezinschat";
 import { lijstVragen, ongelezen } from "@/lib/gezin/gezinschat-opslag";
 import { MAIL } from "@/lib/gezin/mail-in";
@@ -84,7 +84,16 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             <strong>{signaal.tekst}</strong>
           )}
           <span className="hulp">{ondertitel(rij)}</span>
-          {kaart?.tekst ? <p>{kaart.tekst}</p> : null}
+          {kaart?.tekst && leesLinks(kaart.kenmerken).length === 0 ? <p>{kaart.tekst}</p> : null}
+          {kaart ? (
+            <span className="kaartlinks">
+              {leesLinks(kaart.kenmerken).map((link) => (
+                <a key={link.url} className="knop stil klein" href={link.url} target="_blank" rel="noopener noreferrer">
+                  Open: {link.tekst}
+                </a>
+              ))}
+            </span>
+          ) : null}
         </div>
         {uitgesteld ? (
           <form action={haalTerugActie} className="knoppenrij">

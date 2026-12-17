@@ -210,13 +210,49 @@ export function leesVooraf(kenmerken: unknown): Vooraf {
   return ruw === 0 || ruw === 3 || ruw === 7 ? ruw : 1;
 }
 
+/** Een link bij een kaart: naar het bericht op de site van wie het stuurde. */
+export interface Kaartlink {
+  tekst: string;
+  url: string;
+}
+
+export const MAX_LINKS = 8;
+
+/** Leest de links van een kaart. Enkel https, zonder naam en wachtwoord in het adres. */
+export function leesLinks(kenmerken: unknown): Kaartlink[] {
+  const ruw = typeof kenmerken === "object" && kenmerken !== null ? (kenmerken as { links?: unknown }).links : undefined;
+  const uit: Kaartlink[] = [];
+  for (const deel of Array.isArray(ruw) ? ruw : []) {
+    if (typeof deel !== "object" || deel === null) continue;
+    const { tekst, url } = deel as { tekst?: unknown; url?: unknown };
+    if (typeof url !== "string" || url.length > 600) continue;
+    try {
+      const adres = new URL(url);
+      if (adres.protocol !== "https:" || adres.username || adres.password) continue;
+    } catch {
+      continue;
+    }
+    uit.push({ tekst: typeof tekst === "string" && tekst.trim() ? tekst.trim().replace(/\s+/g, " ").slice(0, 200) : new URL(url).hostname, url });
+    if (uit.length >= MAX_LINKS) break;
+  }
+  return uit;
+}
+
 /**
  * Wat een nieuwe versie van een kaart meeneemt van de vorige, ook als het
- * formulier of de AI er niets over zegt: hoeveel dagen vooraf ze getoond wordt.
+ * formulier of de AI er niets over zegt: hoeveel dagen vooraf ze getoond
+ * wordt, en de links en de afzender van een melding.
  */
 export function metVooraf(nieuw: Record<string, unknown>, oud: unknown): Record<string, unknown> {
   const vooraf = leesVooraf(oud);
-  return vooraf === 1 || "vooraf" in nieuw ? nieuw : { ...nieuw, vooraf };
+  const uit: Record<string, unknown> = vooraf === 1 || "vooraf" in nieuw ? { ...nieuw } : { ...nieuw, vooraf };
+  const links = leesLinks(oud);
+  if (links.length > 0 && !("links" in uit)) uit.links = links;
+  const melding = typeof oud === "object" && oud !== null ? (oud as { melding?: unknown }).melding : undefined;
+  if (typeof melding === "string" && !("melding" in uit)) uit.melding = melding;
+  const onderwerpen = typeof oud === "object" && oud !== null ? (oud as { onderwerpen?: unknown }).onderwerpen : undefined;
+  if (Array.isArray(onderwerpen) && !("onderwerpen" in uit)) uit.onderwerpen = onderwerpen.filter((deel) => typeof deel === "string").slice(0, MAX_LINKS);
+  return uit;
 }
 
 /** Het vrije deel zoals het bewaard wordt: enkel wat ingevuld is. */

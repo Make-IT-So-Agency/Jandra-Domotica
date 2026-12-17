@@ -18,6 +18,9 @@ import {
   mailtekst,
   regelVoor,
   type Afzender,
+  afzenderVoor,
+  leesSite,
+  linksNaar,
 } from "@/lib/gezin/mail-in";
 import { geheugenblok, type Context } from "@/lib/gezin/begrijpen";
 
@@ -193,5 +196,53 @@ describe("wat de AI over een mail te horen krijgt", () => {
     expect(blok).toContain("een mail die bij het gezin binnenkwam, van Juf (juf@school.be), doorgestuurd door Jan");
     expect(blok).toContain("geen voorkeur, geen wijziging van de afspraak");
     expect(blok).not.toContain("Het bericht komt van Jan");
+  });
+});
+
+describe("een meldingsmail", () => {
+  const gezin = [{ persoonId: "p-jan", adres: "jan@voorbeeld.be" }];
+  const afzenders = [{ adres: "@gimme.test", staat: "melding" as const, site: "app.gimme.test", taak_id: "t-school" }];
+
+  it("wordt niet gelezen maar gemeld, tenzij de afzender vervalst is", () => {
+    expect(keurMail("noreply@gimme.test", "pass", gezin, afzenders)).toEqual({ wat: "melding" });
+    expect(keurMail("noreply@gimme.test", "onbekend", gezin, afzenders)).toEqual({ wat: "melding" });
+    expect(keurMail("noreply@gimme.test", "fail", gezin, afzenders)).toEqual({ wat: "wacht", reden: "niet_echt", persoonId: null });
+    // Stuurt een gezinslid zo'n mail zelf door, dan leest de hub ze gewoon.
+    expect(keurMail("jan@voorbeeld.be", "pass", gezin, afzenders)).toEqual({ wat: "lezen", persoonId: "p-jan" });
+  });
+
+  it("vindt de regel met haar site en taak, eerst op adres en dan op domein", () => {
+    expect(afzenderVoor("noreply@gimme.test", afzenders)).toMatchObject({ site: "app.gimme.test", taak_id: "t-school" });
+    expect(afzenderVoor("iemand@elders.test", afzenders)).toBeNull();
+    const beide = [...afzenders, { adres: "juf@gimme.test", staat: "toegelaten" as const }];
+    expect(afzenderVoor("juf@gimme.test", beide)?.staat).toBe("toegelaten");
+  });
+
+  it("leest een site als kale naam", () => {
+    expect(leesSite("https://www.Gimme.eu/berichten/12?x=1")).toBe("gimme.eu");
+    expect(leesSite("app.gimme.eu")).toBe("app.gimme.eu");
+    expect(leesSite("gimme")).toBeNull();
+    expect(leesSite("gimme eu")).toBeNull();
+    expect(leesSite("")).toBeNull();
+  });
+
+  it("neemt enkel een https-link naar de site van de afzender", () => {
+    const html = `<p>Nieuw bericht.</p>
+      <a href="https://klik.maildienst.test/r?u=https%3A%2F%2Fapp.gimme.test%2Fb%2F12">volg</a>
+      <a href="http://app.gimme.test/b/12">onveilig</a>
+      <a href="https://app.gimme.test/afmelden?id=3">uitschrijven</a>
+      <a href="https://app.gimme.test/b/12?taal=nl&amp;van=mail">Lees het bericht</a>
+      <a href="https://app.gimme.test/b/13">nog een</a>
+      <a href="https://gimme.test.kwaad.test/b/12">vals</a>`;
+    expect(linksNaar({ tekst: null, html }, ["gimme.test"])).toEqual(["https://app.gimme.test/b/12?taal=nl&van=mail"]);
+    expect(linksNaar({ tekst: null, html }, ["gimme.test"], 3)).toEqual(["https://app.gimme.test/b/12?taal=nl&van=mail", "https://app.gimme.test/b/13"]);
+    // Een andere site dan toegelaten: geen knop.
+    expect(linksNaar({ tekst: null, html }, ["school.test"])).toEqual([]);
+    expect(linksNaar({ tekst: null, html: null }, ["gimme.test"])).toEqual([]);
+  });
+
+  it("vindt de link ook in een mail zonder opmaak, en weigert een naam en wachtwoord in het adres", () => {
+    expect(linksNaar({ tekst: "Lees het op https://gimme.test/b/12. Groeten", html: null }, ["gimme.test"])).toEqual(["https://gimme.test/b/12"]);
+    expect(linksNaar({ tekst: "https://gimme.test@kwaad.test/b/12 en https://jan:geheim@gimme.test/b/1", html: null }, ["gimme.test"])).toEqual([]);
   });
 });

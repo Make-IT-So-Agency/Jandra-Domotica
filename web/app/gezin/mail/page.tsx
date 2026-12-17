@@ -9,7 +9,7 @@ import { kluisstand } from "@/lib/gezin/kluis";
 import { MAX_SLEUTEL } from "@/lib/gezin/kluisregels";
 import { KLUIS_MAILGEHEIM, KLUIS_MAILSLEUTEL, MAILINGANG, MAX_MAILS_PER_DAG, REDENNAMEN, domeinVan } from "@/lib/gezin/mail-in";
 import { heeftResendSleutel, lijstAfzenders, lijstMail, type Mail } from "@/lib/gezin/mail-opslag";
-import { lijstPersonen } from "@/lib/gezin/opslag";
+import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { isHoofdbeheerder } from "@/lib/rollen";
 import { gezinslid } from "@/lib/toegang";
 
@@ -40,15 +40,17 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
 
-  const [mails, afzenders, personen, geheim, sleutel, resend] = await Promise.all([
+  const [mails, afzenders, personen, taken, geheim, sleutel, resend] = await Promise.all([
     lijstMail(),
     lijstAfzenders(),
     lijstPersonen(),
+    lijstTaken(),
     kluisstand(KLUIS_MAILGEHEIM),
     kluisstand(KLUIS_MAILSLEUTEL),
     heeftResendSleutel(),
   ]);
   const beheerder = isHoofdbeheerder(lid.gebruiker);
+  const taaknaam = new Map(taken.map((taak) => [taak.id, taak.naam]));
   const dag = vandaag();
   const wachtend = mails.filter((mail) => mail.staat === "wacht");
   const bezig = mails.filter((mail) => mail.staat === "te_lezen" || mail.staat === "mislukt");
@@ -90,6 +92,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
                 <div className="knoppenrij">
                   {keuzeknop(beslisMailActie, mail.id, "altijd", "Altijd van dit adres", "klein")}
                   {keuzeknop(beslisMailActie, mail.id, "domein", `Altijd van ${domeinVan(mail.van)}`, "stil klein")}
+                  {keuzeknop(beslisMailActie, mail.id, "melding", `Enkel melden, met een knop naar ${domeinVan(mail.van).slice(1)}`, "stil klein")}
                   {keuzeknop(beslisMailActie, mail.id, "eens", "Enkel deze", "stil klein")}
                   {keuzeknop(beslisMailActie, mail.id, "weg", "Weg", "stil klein")}
                   {keuzeknop(beslisMailActie, mail.id, "nooit", "Nooit van dit adres", "stil klein gevaar")}
@@ -170,7 +173,13 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
               <li key={regel.adres} className="signaal">
                 <div>
                   <strong>{regel.adres.startsWith("@") ? `iedereen van ${regel.adres}` : regel.adres}</strong>
-                  <span className="hulp">{regel.staat === "toegelaten" ? "toegelaten" : "geblokkeerd"}</span>
+                  <span className="hulp">
+                    {regel.staat === "toegelaten"
+                      ? "toegelaten: de hub leest wat van hier komt"
+                      : regel.staat === "melding"
+                        ? `enkel melden: een kaart met een knop naar ${regel.site ?? (regel.adres.startsWith("@") ? regel.adres.slice(1) : domeinVan(regel.adres).slice(1))}${regel.taak_id && taaknaam.get(regel.taak_id) ? `, bij de taak “${taaknaam.get(regel.taak_id)}”` : ", bij geen taak"}`
+                        : "geblokkeerd"}
+                  </span>
                 </div>
                 <form action={wisAfzenderActie} className="knoppenrij">
                   <input type="hidden" name="adres" value={regel.adres} />
@@ -188,8 +197,31 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
           <label htmlFor="staat">Wat de hub ermee doet</label>
           <select id="staat" name="staat" defaultValue="toegelaten">
             <option value="toegelaten">Toelaten: de hub leest wat van hier komt</option>
+            <option value="melding">Enkel melden: geen lezen, wel een kaart met een knop naar hun site</option>
             <option value="geblokkeerd">Blokkeren: wat van hier komt, gaat ongelezen weg</option>
           </select>
+          <p className="hulp">
+            “Enkel melden” is voor wie enkel een verwittiging met een link stuurt, zoals het platform van de school: het bericht zelf lees je daar. De twee velden hieronder gelden enkel dan.
+          </p>
+          <div className="veldenrij">
+            <div>
+              <label htmlFor="site">Site waar de knop naartoe mag (als die anders is dan het domein)</label>
+              <input id="site" name="site" type="text" autoComplete="off" spellCheck={false} maxLength={253} placeholder="gimme.eu" />
+            </div>
+            <div>
+              <label htmlFor="taak">Hoort bij taak</label>
+              <select id="taak" name="taak" defaultValue="">
+                <option value="">geen: het komt bij jullie allebei</option>
+                {taken
+                  .filter((taak) => taak.actief)
+                  .map((taak) => (
+                    <option key={taak.id} value={taak.id}>
+                      {taak.naam}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          </div>
           <div className="knoppenrij">
             <button type="submit">Bewaren</button>
           </div>

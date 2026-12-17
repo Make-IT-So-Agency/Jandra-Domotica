@@ -13,6 +13,7 @@ import {
   dagVoluit,
   draagtTekst,
   leesExtra,
+  leesLinks,
   isVoorbij,
   magZichtbaarheidKiezen,
   ondertitel,
@@ -106,6 +107,15 @@ export default async function Kaartpagina({
             ))}
         </dl>
         {kaart.tekst ? <p style={{ whiteSpace: "pre-wrap" }}>{kaart.tekst}</p> : null}
+        {leesLinks(kaart.kenmerken).length > 0 ? (
+          <p className="kaartlinks">
+            {leesLinks(kaart.kenmerken).map((link) => (
+              <a key={link.url} className="knop stil klein" href={link.url} target="_blank" rel="noopener noreferrer">
+                Open: {link.tekst}
+              </a>
+            ))}
+          </p>
+        ) : null}
       </div>
 
       <h2>Bron</h2>

@@ -4388,6 +4388,16 @@ details.palet:not([open]) {
   margin-top: 18px;
 }
 
+.kaartlinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kaartlinks:empty {
+  display: none;
+}
+
 .ritmekop {
   display: flex;
   flex-wrap: wrap;

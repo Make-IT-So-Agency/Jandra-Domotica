@@ -11,6 +11,7 @@ import {
   KIES_SYSTEEM,
   KIESVORM,
   KLEIN_GEHEUGEN,
+  LEEG_BEWIJS,
   LEES_SYSTEEM,
   LEESVORM,
   MAX_POGINGEN,
@@ -27,7 +28,7 @@ import {
 import { bezetVan } from "./agenda-opslag";
 import { leesFotosVanBron } from "./bijlagen-opslag";
 import { vindBotsingen } from "./botsing";
-import type { Ding, Kaart } from "./geheugen";
+import { MAX_LINKS, leesLinks, type Ding, type Kaart, type Kaartlink } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
 import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
@@ -37,10 +38,15 @@ import {
   MAX_MAILPOGINGEN,
   MAX_MAILS_PER_DAG,
   MAX_PDF_BYTES,
+  afzenderVoor,
   brontekst,
+  domeinVan,
   keurMail,
   kiesBijlagen,
+  linksNaar,
   mailtekst,
+  regelVoor,
+  type Afzender,
 } from "./mail-in";
 import { gelezenVandaag, gezinsadressen, haalBijlage, haalBijlagen, haalMail, lijstAfzenders, lijstTeLezen, werkMailBij, zoekMail, type Mail } from "./mail-opslag";
 import { rondeOp, uurInBelgie } from "./meldingen";
@@ -516,6 +522,59 @@ async function alsFoto(bytes: Uint8Array): Promise<string | null> {
 }
 
 /**
+ * Maakt van een meldingsmail een kaart "te doen" met een knop naar het bericht
+ * op de site van de afzender. De tekst van de mail wordt niet bewaard en gaat
+ * niet naar de AI-dienst: de hub neemt enkel het onderwerp en de link. Komt er
+ * dezelfde dag nog een melding van dezelfde afzender en is de vorige nog niet
+ * afgevinkt, dan komt ze op dezelfde kaart.
+ */
+async function maakMelding(mail: Mail, inhoud: { tekst: string | null; html: string | null }, regel: Afzender | null): Promise<string> {
+  const dag = vandaag();
+  const domein = domeinVan(mail.van).slice(1);
+  const afzender = (mail.van_naam || domein).replace(/\s+/g, " ").trim().slice(0, 60);
+  const onderwerp = (mail.onderwerp || "Nieuw bericht").replace(/\s+/g, " ").trim().slice(0, 200);
+  const [link] = linksNaar(inhoud, [regel?.site ?? "", domein].filter(Boolean));
+  const nieuw: Kaartlink[] = link ? [{ tekst: onderwerp, url: link }] : [];
+
+  // De kaart van vandaag van dezelfde afzender, als die nog open staat.
+  const { data: bestaand, error } = await db().from("gezin_kaarten").select("id, tekst, kenmerken").eq("wanneer", dag).eq("soort", "te_doen").is("opgevolgd_door", null).is("geldig_tot", null).eq("kenmerken->>melding", domein).limit(1).maybeSingle();
+  if (error) throw new Error(`De meldingen van vandaag lezen mislukt: ${error.message}`);
+  let vervangt: string | null = null;
+  let onderwerpen = [onderwerp];
+  let links = nieuw;
+  if (bestaand) {
+    const gedaan = await db().from("gezin_signalen").select("id", { count: "exact", head: true }).eq("kaart_id", bestaand.id).eq("reactie", "gedaan");
+    if (!gedaan.error && (gedaan.count ?? 0) === 0) {
+      vervangt = bestaand.id as string;
+      const eerder = (bestaand.kenmerken as { onderwerpen?: unknown } | null)?.onderwerpen;
+      onderwerpen = [...(Array.isArray(eerder) ? eerder.filter((deel): deel is string => typeof deel === "string") : []), onderwerp].slice(-MAX_LINKS);
+      links = [...leesLinks(bestaand.kenmerken), ...nieuw].slice(-MAX_LINKS);
+    }
+  }
+
+  const bron = await db()
+    .from("gezin_bronnen")
+    .insert({ kanaal: "mail", van_persoon_id: null, afzender: mail.van.slice(0, 200), tekst: `Melding van ${afzender}: ${onderwerp}${link ? `\n${link}` : ""}`.slice(0, 2000), vertrouwen: "van_buiten", zichtbaar: "gezin", soort: vervangt ? "verbetering" : "invoer" })
+    .select("id")
+    .single();
+  if (bron.error) throw new Error(`Bewaren mislukt: ${bron.error.message}`);
+  const titel = onderwerpen.length === 1 ? `${afzender}: ${onderwerp}` : `${afzender}: ${onderwerpen.length} nieuwe berichten`;
+  const { data, error: fout } = await db().rpc("gezin_schrijf_kaart", {
+    p_bron: bron.data.id,
+    p_kaart: { soort: "te_doen", titel: titel.slice(0, 200), tekst: onderwerpen.length === 1 ? "" : onderwerpen.join("\n"), kenmerken: { melding: domein, links, onderwerpen }, taak_id: regel?.taak_id ?? null, draagt_soort: null, draagt_persoon_id: null, wanneer: dag, tijdstip: null, herhaling: null, vervalt_op: null, zekerheid: "gezegd", staat: "actief", citaat: onderwerp },
+    p_dingen: [],
+    p_vervangt: vervangt,
+    p_vandaag: dag,
+  });
+  if (fout) {
+    await db().from("gezin_bronnen").delete().eq("id", bron.data.id);
+    throw new Error(`Bewaren mislukt: ${fout.message}`);
+  }
+  await zetSignalenKlaar();
+  return data as string;
+}
+
+/**
  * Leest één mail die binnenkwam. De tekst en de bijlagen worden bij Resend
  * opgehaald en gaan naar de AI-dienst; bewaard wordt enkel wat de hub eruit
  * onthoudt, met de tekst van de mail als bron. Een mail is van het hele
@@ -528,10 +587,14 @@ export async function verwerkMail(mailId: string): Promise<Mailuitkomst> {
   try {
     mail = await zoekMail(mailId);
     if (!mail || mail.staat !== "te_lezen") return "niets";
-    const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
-    if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
-    // Een stortvloed aan mail mag de rekening van de AI-dienst niet doen oplopen: de rest wacht tot morgen.
-    if ((await gelezenVandaag()) >= MAX_MAILS_PER_DAG) return "vol";
+    // Een melding gaat niet naar de AI-dienst: daar is geen sleutel en geen dagplafond voor nodig.
+    const enkelMelding = !mail.reden && regelVoor(mail.van, await lijstAfzenders()) === "melding" && !(await gezinsadressen()).some((persoon) => persoon.adres === mail!.van);
+    if (!enkelMelding) {
+      const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
+      if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
+      // Een stortvloed aan mail mag de rekening van de AI-dienst niet doen oplopen: de rest wacht tot morgen.
+      if ((await gelezenVandaag()) >= MAX_MAILS_PER_DAG) return "vol";
+    }
     const genomen = await db().rpc("gezin_neem_mail", { p_mail: mailId });
     if (genomen.error) throw new Error(genomen.error.message);
     if (genomen.data !== true) return "bezet";
@@ -554,6 +617,11 @@ export async function verwerkMail(mailId: string): Promise<Mailuitkomst> {
       if (keuring.wat === "wacht") {
         await werkMailBij(mail.id, { staat: "wacht", reden: keuring.reden, van_persoon_id: null, gestart_op: null, pogingen: 0 });
         return "wacht";
+      }
+      if (keuring.wat === "melding") {
+        const kaartId = await maakMelding(mail, inhoud, afzenderVoor(mail.van, await lijstAfzenders()));
+        await werkMailBij(mail.id, { staat: "verwerkt", bron_id: null, van_persoon_id: null, gegevens: { ...LEEG_BEWIJS, kaarten: [{ id: kaartId, wat: "nieuw" }], overgeslagen: 0, melding: true }, gestart_op: null, laatste_fout: null });
+        return "verwerkt";
       }
       doorgestuurdDoor = keuring.persoonId;
     }
