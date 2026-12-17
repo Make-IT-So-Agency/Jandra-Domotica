@@ -4586,3 +4586,318 @@ html[data-onderweg] {
     animation-duration: 2s;
   }
 }
+
+/* Gezin, de stroom: wat open staat bovenaan vast, het gesprek, en onderaan het invoerveld. */
+.verborgen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stroom {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.stroom .gesprek {
+  margin: 0;
+}
+
+.lade {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-kaart, 14px);
+  background: var(--accent-zacht);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+}
+
+.lade:not([data-open]) {
+  gap: 0;
+}
+
+.ladekop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tekst);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ladekop span {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#lade-inhoud {
+  display: grid;
+  gap: 8px;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.ladelijst {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ladelijst li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--vlak);
+}
+
+.ladelijst li > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.ladelijst .knoppenrij,
+.berichtknoppen {
+  gap: 6px;
+  margin: 0;
+}
+
+.ladelijst .knoppenrij > *,
+.ladelijst .knoppenrij > form > button,
+.berichtknoppen > form > button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* Enkel voor jou: gestreept omrand, zodat het nooit op een gedeeld bericht lijkt. */
+.gesprek .beurt.prive .ballon {
+  border: 1.5px dashed var(--let-op, #8a5c0c);
+  background: var(--let-op-zacht, #f6ecd6);
+}
+
+.gesprek .beurt.aan-hub .ballon {
+  border: 1.5px dotted var(--accent);
+}
+
+.gesprek.onderweg {
+  opacity: 0.65;
+}
+
+.invoer {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+}
+
+.invoerveld {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-kaart, 14px);
+  background: var(--vlak);
+  box-shadow: 0 -2px 14px rgb(0 0 0 / 0.1);
+}
+
+.invoer[data-prive] .invoerveld {
+  border: 2px dashed var(--let-op, #8a5c0c);
+  background: var(--let-op-zacht, #f6ecd6);
+}
+
+.invoerrij {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.invoerrij textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 30vh;
+  margin: 0;
+  resize: none;
+  field-sizing: content;
+}
+
+.invoerrij > button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.invoerknoppen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+.invoerveld .hulp {
+  margin: 0;
+}
+
+button.slot {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+button.slot.aan {
+  background: var(--let-op, #8a5c0c);
+  border-color: var(--let-op, #8a5c0c);
+  color: var(--vlak);
+}
+
+.invoerfotos {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.invoerfotos summary {
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ladetitel {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ladetitel .hulp {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snelbericht {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 24px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  background: var(--vlak);
+  color: var(--zacht);
+  text-decoration: none;
+  box-shadow: 0 -2px 14px rgb(0 0 0 / 0.1);
+}
+
+.snelbericht span:last-child {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 899.98px) {
+  /* Boven de tabbalk blijven, en onder de balk bovenaan. */
+  .invoer,
+  .snelbericht {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+
+  .lade {
+    top: 60px;
+    padding: 8px 12px;
+  }
+
+  /* Op de gsm: één regel per punt, de titel links en de knoppen rechts. */
+  .ladelijst li {
+    flex-wrap: nowrap;
+    padding: 6px 8px;
+  }
+
+  .ladelijst li > div:first-child {
+    flex: 1 1 auto;
+  }
+
+  .ladelijst li > div:first-child .hulp {
+    display: none;
+  }
+
+  .ladelijst li > div:first-child strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ladelijst .knoppenrij {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  #lade-inhoud {
+    max-height: 34vh;
+  }
+}
+
+/* De lade dichtgeklapt: enkel de kop. */
+#lade-inhoud[hidden] {
+  display: none;
+}
+
+/* Op een breed scherm staat wat open is naast het gesprek in plaats van erboven. */
+@media (min-width: 1240px) {
+  .stroom {
+    max-width: 1100px;
+    grid-template-columns: minmax(0, 760px) minmax(260px, 320px);
+    column-gap: 20px;
+    align-items: start;
+  }
+
+  .stroom > * {
+    grid-column: 1;
+  }
+
+  .stroom > .lade {
+    grid-column: 2;
+    grid-row: 1 / span 20;
+    top: 20px;
+  }
+
+  .stroom > .lade #lade-inhoud {
+    max-height: calc(100vh - 120px);
+  }
+
+  .stroom > .lade .ladelijst li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .stroom > .lade .ladelijst li > div:first-child {
+    flex: 0 0 auto;
+  }
+}

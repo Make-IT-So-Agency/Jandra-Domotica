@@ -27,7 +27,7 @@ describe("wat er in een melding staat", () => {
   });
 
   it("noemt één ding bij naam", () => {
-    expect(stelMeldingOp("avond", [regel("Zwemzak klaarzetten", "2026-12-16")], DAG)).toMatchObject({ titel: "Morgen: Zwemzak klaarzetten", aantal: 1, pad: "/gezin/vandaag" });
+    expect(stelMeldingOp("avond", [regel("Zwemzak klaarzetten", "2026-12-16")], DAG)).toMatchObject({ titel: "Morgen: Zwemzak klaarzetten", aantal: 1, pad: "/gezin" });
   });
 
   it("bundelt: 's ochtends alles van vandaag en wat te laat is, hoogstens drie titels", () => {

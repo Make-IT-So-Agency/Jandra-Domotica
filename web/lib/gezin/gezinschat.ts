@@ -16,7 +16,15 @@ import type { Persoon } from "./afspraak";
 import { plus } from "./signalen";
 import type { Weekdag } from "./week";
 
-export const GEZINSCHAT = "/gezin/gezinschat";
+/** De gezinschat staat sinds de stroom op één pagina, samen met het eigen gesprek met de hub. */
+export const GEZINSCHAT = "/gezin";
+
+/**
+ * In de stroom leest de hub mee zodra het even stil is: zoveel seconden na het
+ * laatste bericht. De ronde om de paar minuten blijft het vangnet, met
+ * STIL_SECONDEN.
+ */
+export const STROOM_STIL_SECONDEN = 25;
 
 /** Zo lang moet het stil zijn voor de hub leest wat nieuw is. */
 export const STIL_SECONDEN = 180;

@@ -33,7 +33,8 @@ import {
   type Zekerheid,
 } from "./geheugen";
 
-export const CHAT = "/gezin/chat";
+/** Het gesprek met de hub staat sinds de stroom op één pagina, samen met het gezinsgesprek en wat open staat. */
+export const CHAT = "/gezin";
 
 export const MAX_BERICHT = 4000;
 export const MAX_ITEMS = 12;

@@ -9,6 +9,9 @@ const nextConfig = {
   // het overzicht van de module: dat is ook een goede plek om te landen.
   async redirects() {
     return [
+      // De twee chats van Gezin staan sinds de stroom samen op /gezin; oude bladwijzers en meldingen komen daar uit.
+      { source: "/gezin/chat", destination: "/gezin", permanent: false },
+      { source: "/gezin/gezinschat", destination: "/gezin", permanent: false },
       ...["rapporten", "vennootschappen", "tarieven", "instellingen"].flatMap((deel) => [
         { source: `/${deel}`, destination: `/laadpalen/${deel}`, permanent: false },
         { source: `/${deel}/:rest*`, destination: `/laadpalen/${deel}/:rest*`, permanent: false },

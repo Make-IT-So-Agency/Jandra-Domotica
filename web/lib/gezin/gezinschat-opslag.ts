@@ -114,6 +114,52 @@ export async function eerderBegonnen(nu: Date = new Date()): Promise<{ vandaag: 
   return { vandaag: begonnen, gevraagd };
 }
 
+export type Priveuitkomst =
+  | { soort: "verplaatst"; tekst: string }
+  | { soort: "met_kaarten"; bronId: string }
+  | { soort: "geweigerd"; reden: string };
+
+/**
+ * Wat er moet gebeuren om een eigen bericht uit de gezinschat alsnog privé te
+ * maken. Leest enkel; de actie voert het uit.
+ *
+ * - De hub onthield er nog niets uit: het bericht gaat weg uit de gezinschat
+ *   en komt als privébericht bij de hub.
+ * - De hub onthield er iets uit, en alles wat ze toen las was van deze
+ *   persoon: de kaarten worden privé, en de berichten en het ontvangstbewijs
+ *   verhuizen naar het eigen gesprek (gezin_maak_gezinschat_prive, in één beweging).
+ * - De hub las het samen met een bericht van de ander: dat kan niet in één
+ *   keer privé, want dan verdwijnt ook wat de ander zei.
+ */
+export async function bekijkPriveMaken(persoonId: string, id: string): Promise<Priveuitkomst> {
+  if (!isNummer(id)) return { soort: "geweigerd", reden: "Dat bericht bestaat niet meer." };
+  const eigen = await db().from("gezin_gezinschat").select("id, tekst, bron_id, staat").eq("id", id).eq("persoon_id", persoonId).eq("rol", "gebruiker").maybeSingle();
+  if (eigen.error) throw new Error(`De gezinschat lezen mislukt: ${eigen.error.message}`);
+  if (!eigen.data) return { soort: "geweigerd", reden: "Dat bericht bestaat niet meer, of is niet van jou." };
+  if (eigen.data.staat === "bezig") return { soort: "geweigerd", reden: "De hub leest dit bericht net. Probeer het over een minuut opnieuw." };
+  const bronId = eigen.data.bron_id as string | null;
+  if (!bronId) return { soort: "verplaatst", tekst: eigen.data.tekst as string };
+
+  const samen = await db().from("gezin_gezinschat").select("id, rol, persoon_id, tekst, gegevens, created_at").eq("bron_id", bronId).order("created_at");
+  if (samen.error) throw new Error(`De gezinschat lezen mislukt: ${samen.error.message}`);
+  const rijen = samen.data ?? [];
+  if (rijen.some((rij) => rij.rol === "gebruiker" && rij.persoon_id !== persoonId)) {
+    return { soort: "geweigerd", reden: "De hub las dit samen met een bericht van iemand anders. Zet de kaart zelf op “enkel voor mij”, of wis ze: dan gaat alles uit dat stuk gesprek mee." };
+  }
+  // De bron moet ook zelf van deze persoon zijn: enkel wie iets ingaf, kiest wie het ziet.
+  const bron = await db().from("gezin_bronnen").select("van_persoon_id").eq("id", bronId).maybeSingle();
+  if (bron.error) throw new Error(`De gezinschat lezen mislukt: ${bron.error.message}`);
+  if (!bron.data || bron.data.van_persoon_id !== persoonId) return { soort: "geweigerd", reden: "Dit komt niet enkel van jou: enkel wie het ingaf, kiest wie het ziet." };
+  return { soort: "met_kaarten", bronId };
+}
+
+/** Haalt een eigen bericht zonder kaarten weg uit de gezinschat. Geeft terug of het er nog stond. */
+export async function haalUitGezinschat(persoonId: string, id: string): Promise<boolean> {
+  const { data, error } = await db().from("gezin_gezinschat").delete().eq("id", id).eq("persoon_id", persoonId).eq("rol", "gebruiker").is("bron_id", null).neq("staat", "bezig").select("id");
+  if (error) throw new Error(`Het bericht weghalen mislukt: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
 /** Onthoudt dat deze persoon het gesprek tot nu las. */
 export async function markeerGelezen(persoonId: string): Promise<void> {
   const { error } = await db().from("gezin_gezinschat_gelezen").upsert({ persoon_id: persoonId, tot: new Date().toISOString() }, { onConflict: "persoon_id" });

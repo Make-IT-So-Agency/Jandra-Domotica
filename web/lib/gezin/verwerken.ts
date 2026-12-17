@@ -344,12 +344,12 @@ export type Gezinschatuitkomst = "verwerkt" | "geen_sleutel" | "niets" | "misluk
  * voor mij" zitten er nooit bij, van niemand. Ze zegt enkel iets terug als ze
  * iets onthield, of als ze aangesproken werd.
  */
-export async function verwerkGezinschat(meteen = false): Promise<Gezinschatuitkomst> {
+export async function verwerkGezinschat(meteen = false, stilSeconden: number = STIL_SECONDEN): Promise<Gezinschatuitkomst> {
   let regels: Chatregel[] = [];
   try {
     const lezen = (await lijstInstellingen()).find((instelling) => instelling.werk === "lezen")!;
     if (!(await heeftSleutel(lezen.dienst))) return "geen_sleutel";
-    const genomen = await db().rpc("gezin_neem_gezinschat", { p_stil_seconden: meteen ? 0 : STIL_SECONDEN });
+    const genomen = await db().rpc("gezin_neem_gezinschat", { p_stil_seconden: meteen ? 0 : stilSeconden });
     if (genomen.error) throw new Error(genomen.error.message);
     regels = ((genomen.data ?? []) as Parameters<typeof alsRegel>[0][]).map(alsRegel).sort((a, b) => a.created_at.localeCompare(b.created_at));
     if (regels.length === 0) return "niets";

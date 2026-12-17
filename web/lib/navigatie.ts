@@ -174,16 +174,15 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       kort: "Gezin",
       icoon: "hart",
       uitleg: "Wat er vandaag voor jou klaarstaat, het gesprek met de hub, wat hij onthoudt, en wie wat draagt.",
-      start: `${GEZIN}/vandaag`,
+      start: GEZIN,
       // Wat je elke dag opent bovenaan; wat je af en toe nakijkt en wat je één keer instelt eronder.
       secties: [
         {
           naam: null,
           paginas: [
+            { pad: GEZIN, naam: "Gesprek" },
             { pad: `${GEZIN}/vandaag`, naam: "Vandaag" },
             { pad: `${GEZIN}/week`, naam: "De week" },
-            { pad: `${GEZIN}/chat`, naam: "Chat" },
-            { pad: `${GEZIN}/gezinschat`, naam: "Gezinschat" },
           ],
         },
         {
@@ -207,10 +206,10 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
         },
       ],
       tabs: [
+        { pad: GEZIN, naam: "Gesprek", icoon: "ballon" },
         { pad: `${GEZIN}/vandaag`, naam: "Vandaag", icoon: "zon" },
         { pad: `${GEZIN}/week`, naam: "Week", icoon: "kalender" },
-        { pad: `${GEZIN}/chat`, naam: "Chat", icoon: "ballon" },
-        { pad: `${GEZIN}/gezinschat`, naam: "Gezin", icoon: "mensen" },
+        { pad: `${GEZIN}/geheugen`, naam: "Geheugen", icoon: "mand" },
       ],
     });
   }
