@@ -2,7 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/supabase";
 
-import { type Drager, type Fase, type Keuze, type Persoon, type Taak } from "./afspraak";
+import { type Drager, type Fase, type HoeVaak, type Keuze, type Persoon, type Taak } from "./afspraak";
 
 /**
  * Lezen en schrijven van de afspraak van Gezin. Alles loopt server-side met
@@ -10,7 +10,7 @@ import { type Drager, type Fase, type Keuze, type Persoon, type Taak } from "./a
  */
 
 const PERSOONVELDEN = "id, naam, soort, kleur, volgorde, gebruiker_id";
-const TAAKVELDEN = "id, naam, domein, volgorde, af_is, actief";
+const TAAKVELDEN = "id, naam, domein, volgorde, af_is, actief, hoe_vaak";
 const DRAGERVELDEN = "id, taak_id, fase, soort, persoon_id, geldig_van, geldig_tot, gewijzigd_door";
 
 export async function lijstPersonen(): Promise<Persoon[]> {
@@ -81,6 +81,7 @@ export interface Taakgegevens {
   domein: string;
   af_is: string | null;
   actief: boolean;
+  hoe_vaak: HoeVaak | null;
 }
 
 function dubbel(error: { code?: string; message: string }, wat: string): Error {

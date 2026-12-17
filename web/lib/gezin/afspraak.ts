@@ -51,6 +51,16 @@ export interface Taak {
   volgorde: number;
   af_is: string | null;
   actief: boolean;
+  /** Hoe vaak het werk van deze taak terugkomt; leeg als ze niet ingedeeld is. */
+  hoe_vaak?: HoeVaak | null;
+}
+
+export const HOE_VAAK = ["dagelijks", "wekelijks", "af_en_toe"] as const;
+export type HoeVaak = (typeof HOE_VAAK)[number];
+export const HOE_VAAK_NAMEN: Record<HoeVaak, string> = { dagelijks: "Elke dag", wekelijks: "Elke week", af_en_toe: "Af en toe" };
+
+export function isHoeVaak(waarde: unknown): waarde is HoeVaak {
+  return waarde === "dagelijks" || waarde === "wekelijks" || waarde === "af_en_toe";
 }
 
 /** Eén rij uit de geschiedenis: wie een fase van een taak droeg, en van wanneer tot wanneer. */
@@ -188,6 +198,29 @@ export function telling(
     }
   }
   return { perPersoon: volwassenen.map((persoon) => ({ persoon, aantal: aantallen.get(persoon.id) ?? 0 })), samen, nvt };
+}
+
+/** De telling voor één soort taak. */
+export interface Lastregel {
+  soort: HoeVaak | null;
+  taken: number;
+  telling: Telling;
+}
+
+/**
+ * De last per soort taak: dezelfde telling van het denkwerk, maar apart voor
+ * wat elke dag terugkomt, wat elke week terugkomt en wat af en toe speelt.
+ * Een vakje bij een dagelijkse taak weegt anders dan een bij een jaarlijkse.
+ * Wat niet ingedeeld is, staat apart; een soort zonder taken valt weg.
+ */
+export function lastPerSoort(taken: Taak[], rijen: Drager[], personen: Persoon[], dag: string): Lastregel[] {
+  const actief = taken.filter((taak) => taak.actief);
+  return ([...HOE_VAAK, null] as (HoeVaak | null)[])
+    .map((soort) => {
+      const groep = actief.filter((taak) => (taak.hoe_vaak ?? null) === soort);
+      return { soort, taken: groep.length, telling: telling(groep, rijen, personen, dag) };
+    })
+    .filter((regel) => regel.taken > 0);
 }
 
 export interface Domein {
