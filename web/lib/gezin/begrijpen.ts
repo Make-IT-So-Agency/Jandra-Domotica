@@ -23,6 +23,7 @@ import {
   isKaartsoort,
   leesExtra,
   maakKenmerken,
+  metVooraf,
   schoonMee,
   wanneerTekst,
   type Herhaling,
@@ -514,7 +515,9 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
   const oud = vervangt && bestaand ? leesExtra(bestaand.kenmerken, context.personen) : { rijdt: null, mee: [] };
   const chauffeur = zoekVolwassene(context.personen, woord(ruw.rijdt, 80));
   const mee = schoonMee(ruw.mee);
-  const kenmerken = soort === "gebeurtenis" && wanneer.dag ? maakKenmerken({ rijdt: chauffeur?.id ?? oud.rijdt, mee: mee.length > 0 ? mee : oud.mee }) : {};
+  const eigen = soort === "gebeurtenis" && wanneer.dag ? maakKenmerken({ rijdt: chauffeur?.id ?? oud.rijdt, mee: mee.length > 0 ? mee : oud.mee }) : {};
+  // Hoeveel dagen vooraf de hub iets toont, blijft staan bij een verbetering.
+  const kenmerken = vervangt && bestaand ? metVooraf(eigen, bestaand.kenmerken) : eigen;
 
   return {
     item: {

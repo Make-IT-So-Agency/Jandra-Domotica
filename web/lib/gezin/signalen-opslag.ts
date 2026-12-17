@@ -35,7 +35,7 @@ async function schrijfRonde(ronde: Omit<Ronde, "gelopen_op">): Promise<void> {
   if (error) console.error("Gezin: het resultaat van de signalenronde bewaren mislukt:", error.message);
 }
 
-async function alleKaarten(): Promise<Signaalkaart[]> {
+export async function alleKaarten(): Promise<Signaalkaart[]> {
   const { data, error } = await db()
     .from("gezin_kaarten")
     .select("*, bron:gezin_bronnen!inner(van_persoon_id, zichtbaar)")

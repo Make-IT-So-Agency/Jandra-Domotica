@@ -201,6 +201,23 @@ export function leesExtra(kenmerken: unknown, personen: Persoon[]): Extra {
   return { rijdt: rijdt?.id ?? null, mee: schoonMee(ruw.mee) };
 }
 
+/** Hoeveel dagen vooraf een ritme of iets te doen op Vandaag komt. Standaard de avond ervoor. */
+export type Vooraf = 0 | 1 | 3 | 7;
+
+export function leesVooraf(kenmerken: unknown): Vooraf {
+  const ruw = typeof kenmerken === "object" && kenmerken !== null ? (kenmerken as { vooraf?: unknown }).vooraf : undefined;
+  return ruw === 0 || ruw === 3 || ruw === 7 ? ruw : 1;
+}
+
+/**
+ * Wat een nieuwe versie van een kaart meeneemt van de vorige, ook als het
+ * formulier of de AI er niets over zegt: hoeveel dagen vooraf ze getoond wordt.
+ */
+export function metVooraf(nieuw: Record<string, unknown>, oud: unknown): Record<string, unknown> {
+  const vooraf = leesVooraf(oud);
+  return vooraf === 1 || "vooraf" in nieuw ? nieuw : { ...nieuw, vooraf };
+}
+
 /** Het vrije deel zoals het bewaard wordt: enkel wat ingevuld is. */
 export function maakKenmerken(extra: Extra): Record<string, unknown> {
   return { ...(extra.rijdt ? { rijdt: extra.rijdt } : {}), ...(extra.mee.length > 0 ? { mee: extra.mee } : {}) };

@@ -4,7 +4,7 @@ import { db } from "@/lib/supabase";
 
 import { vandaag } from "./afspraak";
 import { koppelBijlagen, ruimLosseBijlagenOp } from "./bijlagen-opslag";
-import { isNummer, type Bron, type Ding, type Kaart, type Kaartgegevens, type Kaartsoort, type Verband } from "./geheugen";
+import { isNummer, metVooraf, type Bron, type Ding, type Kaart, type Kaartgegevens, type Kaartsoort, type Verband } from "./geheugen";
 
 /**
  * Lezen en schrijven van het geheugen. Elke functie krijgt de kijker mee: het
@@ -186,7 +186,7 @@ export async function verbeterKaart(kijker: string, kaartId: string, wat: { zin:
   if (!kaart) throw new Error("Die kaart bestaat niet meer.");
   const bron = await maakBron(kijker, wat.zin, false, "verbetering", wat.kanaal);
   // Wie rijdt en wat mee moet, blijft staan als de verbetering er niets over zegt.
-  const gegevens = wat.gegevens.kenmerken === undefined ? { ...wat.gegevens, kenmerken: kaart.kenmerken ?? {} } : wat.gegevens;
+  const gegevens = wat.gegevens.kenmerken === undefined ? { ...wat.gegevens, kenmerken: kaart.kenmerken ?? {} } : { ...wat.gegevens, kenmerken: metVooraf(wat.gegevens.kenmerken, kaart.kenmerken) };
   return schrijfKaart(bron, gegevens, wat.zin, wat.dingen, kaartId);
 }
 

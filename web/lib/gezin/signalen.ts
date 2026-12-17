@@ -7,7 +7,7 @@
  */
 
 import { dragerOp, type Drager, type Persoon } from "./afspraak";
-import type { Herhaling, Kaart } from "./geheugen";
+import { leesVooraf, type Herhaling, type Kaart } from "./geheugen";
 
 export const VANDAAG = "/gezin/vandaag";
 
@@ -143,7 +143,8 @@ export function opPauze(pauzes: Pauze[], taakId: string | null, dag: string): bo
  *   iets te doen     de avond ervoor; zonder dag meteen
  *   een gebeurtenis  de avond ervoor
  *   iets dat vervalt dertig dagen vooraf
- *   een ritme        de avond voor elke keer (niet voor een dagelijks ritme)
+ *   een ritme        de avond voor elke keer (niet voor een dagelijks ritme);
+ *                    vroeger of pas op de dag zelf als de kaart dat zegt
  *   iets te bekijken meteen, bij wie het ingaf
  *
  * Een voorgesteld ritme geeft niets tot iemand ja zei. Wat op pauze staat,
@@ -175,7 +176,7 @@ export function planSignalen(kaarten: Signaalkaart[], dragers: Drager[], persone
     if (kaart.herhaling) {
       if (!kaart.wanneer) continue;
       const keer = volgendeKeer(kaart.wanneer, kaart.herhaling, vandaag);
-      if (keer) zet(rij, "ritme", keer, plus(keer, -1));
+      if (keer) zet(rij, "ritme", keer, plus(keer, -leesVooraf(kaart.kenmerken)));
     } else if (kaart.soort === "te_doen") {
       if (kaart.wanneer) zet(rij, "te_doen", kaart.wanneer, plus(kaart.wanneer, -1));
       else zet(rij, "te_doen", kaart.geldig_van, kaart.geldig_van);

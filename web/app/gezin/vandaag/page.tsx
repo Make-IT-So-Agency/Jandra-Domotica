@@ -11,6 +11,8 @@ import { MAIL } from "@/lib/gezin/mail-in";
 import { AGENDA } from "@/lib/gezin/agenda";
 import { zoekKoppeling } from "@/lib/gezin/agenda-opslag";
 import { telWachtend } from "@/lib/gezin/mail-opslag";
+import { ONDERHOUD } from "@/lib/gezin/onderhoud";
+import { telOpen } from "@/lib/gezin/onderhoud-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { REACTIENAMEN, SIGNAALNAMEN, knoppenVoor, rondeTekst, wanneerKort } from "@/lib/gezin/signalen";
 import { laatsteRonde, lijstPauzes, lijstVandaag, type Vandaagregel } from "@/lib/gezin/signalen-opslag";
@@ -32,7 +34,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
 
   const dag = vandaag();
-  const [pauzes, personen, taken, ronde, vragen, nieuwInChat, wachtendeMail, koppeling] = await Promise.all([
+  const [pauzes, personen, taken, ronde, vragen, nieuwInChat, wachtendeMail, koppeling, vragenVanHub] = await Promise.all([
     lijstPauzes(),
     lijstPersonen(),
     lijstTaken(),
@@ -41,6 +43,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
     ongelezen(lid.persoon.id),
     telWachtend().catch(() => 0),
     zoekKoppeling(lid.persoon.id).catch(() => null),
+    telOpen(lid.persoon.id).catch(() => 0),
   ]);
   const agendaVerlopen = koppeling?.staat === "verlopen";
   const persoonsnaam = (id: string) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
@@ -142,6 +145,12 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       {agendaVerlopen ? (
         <p className="melding let-op">
           <Link href={AGENDA}>Je Google Agenda is losgeraakt</Link>: koppel opnieuw om ze bij te houden.
+        </p>
+      ) : null}
+
+      {vragenVanHub > 0 ? (
+        <p className="melding">
+          <Link href={ONDERHOUD}>{vragenVanHub === 1 ? "1 vraag van de hub" : `${vragenVanHub} vragen van de hub`}</Link> over het geheugen.
         </p>
       ) : null}
 

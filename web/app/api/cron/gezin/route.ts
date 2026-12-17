@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { controleerCronSleutel } from "@/lib/cron";
 import { kijkBijlagenNa } from "@/lib/gezin/bijlagen-opslag";
+import { doeOnderhoud } from "@/lib/gezin/onderhoud-opslag";
 import { zoekRitmesMetAi } from "@/lib/gezin/ritmes-opslag";
 import { zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { herneemBerichten, herneemMail } from "@/lib/gezin/verwerken";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * De nachtelijke ronde van Gezin. Vijf dingen:
+ * De nachtelijke ronde van Gezin. Zes dingen:
  *
  * - de foto's nakijken: elke foto krijgt een kopie in de bucket ernaast, wat
  *   uit de hoofdbucket verdween wordt teruggezet, en wat nergens meer bij
@@ -23,7 +24,10 @@ export const maxDuration = 300;
  * - de signalen klaarzetten: wat vandaag bij wie op Vandaag komt. Het
  *   resultaat staat onderaan de pagina Vandaag;
  * - de AI laten meekijken welke losse afspraken over hetzelfde gaan, zodat
- *   de pagina Ritmes meer kan herkennen. Enkel als er iets wijzigde.
+ *   de pagina Ritmes meer kan herkennen. Enkel als er iets wijzigde;
+ * - het onderhoud: dubbels, wat wellicht niet meer nodig is, en ritmes die te
+ *   vroeg of te laat komen. Per soort voorstel vraagt de hub het, doet ze het
+ *   zelf of zwijgt ze, naargelang wat het gezin haar leerde.
  *
  * Twee keer lopen kan geen kwaad.
  */
@@ -43,8 +47,9 @@ export async function GET(request: Request) {
   // Na de berichten: wat daar nog uit kwam, telt meteen mee.
   const signalen = await zetSignalenKlaar();
   const ritmes = await zoekRitmesMetAi();
+  const onderhoud = await doeOnderhoud();
   return NextResponse.json(
-    { ok: !verslag.fout && verslag.vermist === 0 && berichten !== null && berichten.mislukt === 0 && !signalen.fout, ...verslag, berichten, mail, signalen, ritmes },
+    { ok: !verslag.fout && verslag.vermist === 0 && berichten !== null && berichten.mislukt === 0 && !signalen.fout, ...verslag, berichten, mail, signalen, ritmes, onderhoud },
     { status: verslag.fout || berichten === null || signalen.fout ? 500 : 200 },
   );
 }
