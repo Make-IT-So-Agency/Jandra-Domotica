@@ -329,6 +329,11 @@ onderaan (enkel de hoofdbeheerder ziet dat blok).
 5. Laat daarna de gezinsmailbox automatisch doorsturen naar het ontvangstadres.
    Gmail stuurt eerst een bevestigingsmail; die wacht op de pagina Mail op een
    keuze, en de bevestigingscode staat in het onderwerp.
+6. Mails die enkel zeggen dat er elders iets klaarstaat (zoals van Gimme): kies
+   bij de eerste mail **Enkel melden, met een knop naar …**, of voeg het adres
+   toe onder Afzenders met de keuze *enkel melden*. Vul daar de site in als de
+   knop ontbreekt (de link in de mail gaat dan langs een andere site), en kies
+   de taak, zodat de kaart bij de juiste persoon op Vandaag komt.
 
 ---
 

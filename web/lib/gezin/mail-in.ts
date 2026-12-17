@@ -116,7 +116,57 @@ export function leesEchtheid(ruw: unknown): Echtheid {
 
 export interface Afzender {
   adres: string;
-  staat: "toegelaten" | "geblokkeerd";
+  /** melding: de hub leest de mail niet, maar toont een knop naar de site van de afzender. */
+  staat: "toegelaten" | "geblokkeerd" | "melding";
+  /** Bij een melding: de site waar de link naartoe mag gaan, als die anders is dan het domein van de afzender. */
+  site?: string | null;
+  /** Bij een melding: de taak waar ze bij hoort. */
+  taak_id?: string | null;
+}
+
+/** De regel zelf (met site en taak), voor wie meer nodig heeft dan de stand. */
+export function afzenderVoor(adres: string, afzenders: Afzender[]): Afzender | null {
+  return afzenders.find((regel) => regel.adres === adres) ?? afzenders.find((regel) => regel.adres === domeinVan(adres)) ?? null;
+}
+
+/** Een site zoals iemand ze typt ("https://app.gimme.eu/…", "Gimme.eu") als kale naam; null als het er geen is. */
+export function leesSite(invoer: string): string | null {
+  const waarde = invoer.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0];
+  return /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,24}$/.test(waarde) ? waarde : null;
+}
+
+/** Hoeveel links de hub hoogstens uit één melding haalt. */
+export const MAX_LINKS_PER_MELDING = 1;
+
+/**
+ * De link uit een meldingsmail: de eerste https-link die naar een van de
+ * toegelaten sites gaat (de site zelf of een deel ervan). Al de rest
+ * (omleidingen van maildiensten, uitschrijflinks elders, http) valt weg, zodat
+ * de knop in de hub nooit ergens anders heen leidt dan naar de afzender.
+ */
+export function linksNaar(inhoud: { tekst: string | null; html: string | null }, sites: string[], max = MAX_LINKS_PER_MELDING): string[] {
+  const toegelaten = sites.map((site) => site.toLowerCase().replace(/^@/, "")).filter(Boolean);
+  const gevonden: string[] = [];
+  const kandidaten = [...(inhoud.html ?? "").matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((treffer) => treffer[1].replace(/&amp;/g, "&"));
+  kandidaten.push(...((inhoud.tekst ?? "").match(/https:\/\/[^\s<>"')\]]+/g) ?? []));
+  for (const ruw of kandidaten) {
+    const adres = ruw.trim().replace(/[.,;:!?]+$/, "");
+    if (!adres.startsWith("https://") || adres.length > 600) continue;
+    let gastheer: string;
+    try {
+      const url = new URL(adres);
+      if (url.protocol !== "https:" || url.username || url.password) continue;
+      gastheer = url.hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+    if (!toegelaten.some((site) => gastheer === site || gastheer.endsWith(`.${site}`))) continue;
+    // Uitschrijven en instellingen zijn niet het bericht.
+    if (/unsubscribe|uitschrijven|afmelden|preferences|voorkeuren/i.test(adres)) continue;
+    if (!gevonden.includes(adres)) gevonden.push(adres);
+    if (gevonden.length >= max) break;
+  }
+  return gevonden;
 }
 
 /** Een adres of een domein ("@school.be") dat iemand in het veld typte; null als het geen van beide is. */
@@ -137,6 +187,7 @@ export function regelVoor(adres: string, afzenders: Afzender[]): Afzender["staat
 export type Keuring =
   | { wat: "lezen"; persoonId: string | null }
   | { wat: "wacht"; reden: "onbekend" | "niet_echt"; persoonId: string | null }
+  | { wat: "melding" }
   | { wat: "weg" };
 
 /**
@@ -149,6 +200,8 @@ export type Keuring =
  *   Sandra voordoen;
  * - van een toegelaten afzender: lezen, tenzij de mailserver zegt dat de
  *   afzender vervalst is;
+ * - van een afzender die enkel meldingen stuurt: geen lezen, wel een kaart
+ *   met een knop naar zijn site;
  * - al de rest wacht tot iemand kiest.
  */
 export function keurMail(van: string, echtheid: Echtheid, gezin: { persoonId: string; adres: string }[], afzenders: Afzender[]): Keuring {
@@ -157,6 +210,8 @@ export function keurMail(van: string, echtheid: Echtheid, gezin: { persoonId: st
   const lid = gezin.find((persoon) => persoon.adres === van);
   if (lid) return echtheid === "pass" ? { wat: "lezen", persoonId: lid.persoonId } : { wat: "wacht", reden: "niet_echt", persoonId: null };
   if (regel === "toegelaten") return echtheid === "fail" ? { wat: "wacht", reden: "niet_echt", persoonId: null } : { wat: "lezen", persoonId: null };
+  // Een melding wordt niet gelezen, maar haar knop moet wel van de echte afzender komen.
+  if (regel === "melding") return echtheid === "fail" ? { wat: "wacht", reden: "niet_echt", persoonId: null } : { wat: "melding" };
   return { wat: "wacht", reden: "onbekend", persoonId: null };
 }
 

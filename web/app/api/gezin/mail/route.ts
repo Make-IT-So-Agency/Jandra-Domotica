@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const wat =
       regel === "geblokkeerd"
         ? { staat: "weg" as const, reden: null, persoonId: null }
-        : lid || regel === "toegelaten"
+        : lid || regel === "toegelaten" || regel === "melding"
           ? { staat: "te_lezen" as const, reden: null, persoonId: lid?.persoonId ?? null }
           : { staat: "wacht" as const, reden: "onbekend" as const, persoonId: null };
     const id = await noteerMail(verwittiging, wat);

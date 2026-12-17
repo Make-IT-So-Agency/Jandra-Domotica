@@ -106,13 +106,15 @@ export async function gezinsadressen(): Promise<{ persoonId: string; adres: stri
 }
 
 export async function lijstAfzenders(): Promise<(Afzender & { created_at: string })[]> {
-  const { data, error } = await db().from("gezin_afzenders").select("adres, staat, created_at").order("adres");
+  const { data, error } = await db().from("gezin_afzenders").select("adres, staat, site, taak_id, created_at").order("adres");
   if (error) throw new Error(`De afzenders lezen mislukt: ${error.message}`);
   return (data ?? []) as (Afzender & { created_at: string })[];
 }
 
-export async function zetAfzender(adres: string, staat: Afzender["staat"], persoonId: string): Promise<void> {
-  const { error } = await db().from("gezin_afzenders").upsert({ adres, staat, door_persoon_id: persoonId, updated_at: new Date().toISOString() }, { onConflict: "adres" });
+export async function zetAfzender(adres: string, staat: Afzender["staat"], persoonId: string, melding: { site?: string | null; taakId?: string | null } = {}): Promise<void> {
+  const { error } = await db()
+    .from("gezin_afzenders")
+    .upsert({ adres, staat, site: staat === "melding" ? (melding.site ?? null) : null, taak_id: staat === "melding" ? (melding.taakId ?? null) : null, door_persoon_id: persoonId, updated_at: new Date().toISOString() }, { onConflict: "adres" });
   if (error) throw new Error(`De afzender bewaren mislukt: ${error.message}`);
 }
 

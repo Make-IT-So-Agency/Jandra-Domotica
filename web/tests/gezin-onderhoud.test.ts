@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { leesVooraf, metVooraf, type Kaart } from "@/lib/gezin/geheugen";
+import { leesLinks, leesVooraf, metVooraf, type Kaart } from "@/lib/gezin/geheugen";
 import {
   REEKS_VOOR_VRAAG,
   REGELS,
@@ -213,6 +213,17 @@ describe("hoeveel dagen vooraf", () => {
     expect(metVooraf({}, { vooraf: 0 })).toEqual({ vooraf: 0 });
     expect(metVooraf({ rijdt: "p1" }, {})).toEqual({ rijdt: "p1" });
     expect(metVooraf({ vooraf: 7 }, { vooraf: 3 })).toEqual({ vooraf: 7 });
+  });
+
+  it("neemt ook de links en de afzender van een melding mee, en leest enkel veilige links", () => {
+    const oud = { melding: "gimme.test", links: [{ tekst: "Brief", url: "https://gimme.test/b/1" }] };
+    expect(metVooraf({}, oud)).toEqual(oud);
+    expect(metVooraf({ links: [] }, oud)).toEqual({ links: [], melding: "gimme.test" });
+    expect(leesLinks({ links: [{ tekst: " Brief  1 ", url: "https://gimme.test/b/1" }, { tekst: "x", url: "http://gimme.test/b/2" }, { tekst: "y", url: "javascript:alert(1)" }, { url: "https://gimme.test/b/3" }, { tekst: "z", url: "https://jan:pw@gimme.test/" }, 7] })).toEqual([
+      { tekst: "Brief 1", url: "https://gimme.test/b/1" },
+      { tekst: "gimme.test", url: "https://gimme.test/b/3" },
+    ]);
+    expect(leesLinks(null)).toEqual([]);
   });
 
   it("zet een ritme vroeger of pas op de dag zelf op Vandaag", () => {
