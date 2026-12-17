@@ -20,6 +20,8 @@ import {
   wisVerbandActie,
 } from "../../acties";
 
+import { Dossierblok } from "../../../dossier";
+
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ding" };
 
@@ -73,6 +75,8 @@ export default async function Dingpagina({
           </form>
         </div>
       ) : null}
+
+      {doel ? null : <Dossierblok kijker={lid.persoon.id} soort="ding" id={ding.id} />}
 
       <h2>Kaarten</h2>
       {kaarten.length === 0 ? (
