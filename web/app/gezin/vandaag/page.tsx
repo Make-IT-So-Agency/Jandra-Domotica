@@ -24,7 +24,7 @@ import { antwoordVraagActie, bergVraagOpActie, haalTerugActie, hefPauzeOpActie, 
 import { Kaartkop } from "../kaartkop";
 import { Teller } from "./teller";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
-import { noem } from "@/lib/gezin/assistent";
+import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 // Wat je hier ingeeft, wordt na het antwoord aan de browser begrepen, in dezelfde functie.
@@ -86,7 +86,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             <Kaartkop kaart={kaart} onder={ondertitel(rij)} />
           ) : (
             <>
-              <strong>{signaal.tekst}</strong>
+              <strong>{hernoem(signaal.tekst, hub)}</strong>
               <span className="hulp">{ondertitel(rij)}</span>
             </>
           )}
@@ -174,7 +174,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             {aanMij.map(({ vraag }) => (
               <li key={vraag.id} className="signaal">
                 <div>
-                  <strong>{vraag.tekst}</strong>
+                  <strong>{hernoem(vraag.tekst, hub)}</strong>
                   <span className="hulp">{persoonsnaam(vraag.van_persoon_id)} vraagt het je · {dagTekst(vraag.created_at.slice(0, 10))}</span>
                 </div>
                 <div className="knoppenrij">
@@ -193,7 +193,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             {vanMij.map(({ vraag, stand }) => (
               <li key={vraag.id} className={stand === "seintje" ? "signaal te-laat" : "signaal"}>
                 <div>
-                  <strong>{vraag.tekst}</strong>
+                  <strong>{hernoem(vraag.tekst, hub)}</strong>
                   <span className="hulp">
                     {stand === "beantwoord"
                       ? `${persoonsnaam(vraag.aan_persoon_id)} zei ${vraag.antwoord}`

@@ -1,4 +1,4 @@
-import { noem, type Hub } from "./assistent";
+import { hernoem, noem, type Hub } from "./assistent";
 import { leesHub } from "./assistent-opslag";
 import "server-only";
 
@@ -449,7 +449,7 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
                 geheugenblok(context),
                 nummers.length > 0 ? `\nUit dit stuk net onthouden: ${kaarten.map((kaart) => kaart.kaart.titel).join("; ")}. Herhaal dat niet: de hub toont het zelf.` : "",
                 bewijs.voorstel ? "\nDe hub toont zelf een voorstel om de afspraak te wijzigen, met een knop om te bevestigen. Zeg niet dat het al gewijzigd is." : "",
-                eerder.length > 0 ? `\nWat eerder gezegd is:\n${eerder.map((regel) => `${naam(regel.persoon_id)}: ${regel.tekst.trim().slice(0, 600)}`).join("\n")}` : "",
+                eerder.length > 0 ? `\nWat eerder gezegd is:\n${eerder.map((regel) => `${naam(regel.persoon_id)}: ${hernoem(regel.tekst.trim().slice(0, 600), hub)}`).join("\n")}` : "",
                 `\nHet stuk waar je nu op antwoordt:\n${tekst}`,
               ].join(""),
               [],

@@ -27,7 +27,7 @@ import { gezinslid } from "@/lib/toegang";
 import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
-import { noem } from "@/lib/gezin/assistent";
+import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Kaart" };
@@ -123,7 +123,7 @@ export default async function Kaartpagina({
 
       <h2>Bron</h2>
       <div className="kaart">
-        {kaart.citaat ? <blockquote className="citaat">{kaart.citaat}</blockquote> : null}
+        {kaart.citaat ? <blockquote className="citaat">{hernoem(kaart.citaat, hub)}</blockquote> : null}
         <p className="hulp">
           {vanWie}, {KANAALNAMEN[bron.kanaal]} op {moment(bron.created_at)} · {VERTROUWENNAMEN[bron.vertrouwen]}
           {bron.soort === "verbetering" ? " · een verbetering" : ""}
@@ -131,7 +131,7 @@ export default async function Kaartpagina({
         {bron.tekst && bron.tekst !== kaart.citaat ? (
           <details>
             <summary>De volledige bron</summary>
-            <p style={{ whiteSpace: "pre-wrap" }}>{bron.tekst}</p>
+            <p style={{ whiteSpace: "pre-wrap" }}>{hernoem(bron.tekst, hub)}</p>
           </details>
         ) : null}
         {fotos.length > 0 ? (

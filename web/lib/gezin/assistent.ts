@@ -22,10 +22,20 @@ export interface Hub {
   De: string;
   /** Hoe je hem aanspreekt in het gesprek: "hub" of "Bert". */
   roep: string;
+  /** Hoe hij vroeger heette: in oude berichten wordt ook die aanspreking de naam van nu. */
+  vroeger: string[];
 }
 
-export function maakHub(naam: string | null): Hub {
-  return naam ? { naam, de: naam, De: naam, roep: naam } : { naam: null, de: "de hub", De: "De hub", roep: "hub" };
+export function maakHub(naam: string | null, vroeger: string[] = []): Hub {
+  const eerder = vroeger.filter((oud) => oud.toLocaleLowerCase("nl-BE") !== (naam ?? "hub").toLocaleLowerCase("nl-BE"));
+  return naam ? { naam, de: naam, De: naam, roep: naam, vroeger: eerder } : { naam: null, de: "de hub", De: "De hub", roep: "hub", vroeger: eerder };
+}
+
+/** De lijst van vroegere namen na een naamswissel: de oude naam erbij, de nieuwe eruit, hoogstens tien. */
+export function naWissel(vroeger: string[], oud: string | null, nieuw: string | null): string[] {
+  const zelfde = (a: string, b: string) => a.toLocaleLowerCase("nl-BE") === b.toLocaleLowerCase("nl-BE");
+  const lijst = oud ? [...vroeger.filter((naam) => !zelfde(naam, oud)), oud] : [...vroeger];
+  return lijst.filter((naam) => !nieuw || !zelfde(naam, nieuw)).slice(-10);
 }
 
 export const STANDAARD_HUB = maakHub(null);
@@ -55,6 +65,31 @@ export function noem(tekst: string, hub: Hub): string {
 }
 
 const ontsnap = (tekst: string) => tekst.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Zet de naam van nu in een tekst van vroeger: een oud bericht, een citaat op
+ * een kaart, een antwoord van toen. De opgeslagen tekst zelf wijzigt nooit;
+ * dit gebeurt bij het tonen, zodat het ook na een volgende naamswissel klopt.
+ *
+ * - "de hub" en het losse woord "hub" worden de naam van nu (niet in "USB-hub").
+ * - Een vroegere naam enkel waar hij een aanspreking is: "@Bert", "Bert, …"
+ *   aan het begin van een regel, of "…, Bert?" aan het einde. Zo blijft een
+ *   echte Bert in een oud bericht wie hij was.
+ */
+export function hernoem(tekst: string, hub: Hub): string {
+  let uit = tekst;
+  if (hub.naam) {
+    uit = noem(uit, hub).replace(/(^|[^\p{L}\p{N}-])(@?)hub(?![\p{L}\p{N}-])/giu, (_, voor: string, aap: string) => `${voor}${aap}${hub.naam}`);
+  }
+  for (const oud of hub.vroeger) {
+    const naam = ontsnap(oud);
+    uit = uit
+      .replace(new RegExp(`(^|[^\\p{L}\\p{N}@])@${naam}(?![\\p{L}\\p{N}])`, "giu"), `$1@${hub.roep}`)
+      .replace(new RegExp(`^(\\s*(?:\\p{L}+:\\s*)?)${naam}(?=[,:])`, "gimu"), `$1${hub.roep}`)
+      .replace(new RegExp(`(,\\s*)${naam}(?=[?!.]*\\s*$)`, "gimu"), `$1${hub.roep}`);
+  }
+  return uit;
+}
 
 /** Of een bericht de assistent aanspreekt: "Bert, …", "@Bert", "wat denk je, Bert?". Enkel de naam die nu geldt telt. */
 export function spreektAan(tekst: string, roep: string): boolean {

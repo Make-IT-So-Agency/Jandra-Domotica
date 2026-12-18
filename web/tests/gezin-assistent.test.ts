@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Persoon } from "@/lib/gezin/afspraak";
-import { genoemd, leesAssistentnaam, maakHub, naamfout, noem, passend, spreektAan, zoekAanzet } from "@/lib/gezin/assistent";
+import { genoemd, hernoem, leesAssistentnaam, maakHub, naWissel, naamfout, noem, passend, spreektAan, zoekAanzet } from "@/lib/gezin/assistent";
 
 const PERSONEN = [{ id: "j", naam: "Jan", soort: "volwassene" }, { id: "s", naam: "Sandra", soort: "volwassene" }] as Persoon[];
 const BERT = maakHub("Bert");
@@ -72,5 +72,37 @@ describe("iemand noemen met een apenstaartje", () => {
   it("kiest de namen die passen bij wat getypt is", () => {
     expect(passend(["Bert", "Sandra"], "s")).toEqual(["Sandra"]);
     expect(passend(["Bert", "Sandra"], "")).toEqual(["Bert", "Sandra"]);
+  });
+});
+
+describe("een tekst van vroeger", () => {
+  it("krijgt de naam van nu waar hub stond, ook als aanspreking", () => {
+    expect(hernoem("hub, wanneer is het zwemmen?", BERT)).toBe("Bert, wanneer is het zwemmen?");
+    expect(hernoem("Jan: Ja, hub, noteer dat\nSandra: @hub en dinsdag?", BERT)).toBe("Jan: Ja, Bert, noteer dat\nSandra: @Bert en dinsdag?");
+    expect(hernoem("Dat weet de hub al.", BERT)).toBe("Dat weet Bert al.");
+  });
+
+  it("laat een ander soort hub en langere woorden met rust", () => {
+    expect(hernoem("De USB-hub is stuk en Hubert komt eten.", BERT)).toBe("De USB-hub is stuk en Hubert komt eten.");
+  });
+
+  it("neemt na een tweede wissel ook de vorige naam mee, maar enkel als aanspreking", () => {
+    const max = maakHub("Max", ["Bert"]);
+    expect(hernoem("Bert, wat eten we?", max)).toBe("Max, wat eten we?");
+    expect(hernoem("Sandra: @Bert help eens", max)).toBe("Sandra: @Max help eens");
+    expect(hernoem("wat denk je, Bert?", max)).toBe("wat denk je, Max?");
+    expect(hernoem("Nonkel Bert komt zaterdag en Bert brengt taart.", max)).toBe("Nonkel Bert komt zaterdag en Bert brengt taart.");
+  });
+
+  it("gaat terug naar hub als de naam weer weg is", () => {
+    expect(hernoem("Bert, wat eten we?", maakHub(null, ["Bert"]))).toBe("hub, wat eten we?");
+    expect(hernoem("hub, wat eten we?", maakHub(null, ["Bert"]))).toBe("hub, wat eten we?");
+  });
+
+  it("houdt bij hoe hij vroeger heette, zonder de naam van nu", () => {
+    expect(naWissel([], null, "Bert")).toEqual([]);
+    expect(naWissel([], "Bert", "Max")).toEqual(["Bert"]);
+    expect(naWissel(["Bert"], "Max", "Bert")).toEqual(["Max"]);
+    expect(maakHub("Bert", ["Bert", "Max"]).vroeger).toEqual(["Max"]);
   });
 });

@@ -29,7 +29,7 @@ import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
 import { Teller } from "./vandaag/teller";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
-import { noem } from "@/lib/gezin/assistent";
+import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 // Het begrijpen loopt na het antwoord aan de browser, in dezelfde functie.
@@ -102,7 +102,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
     <li key={rij.id}>
       <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} />
-      {rij.citaat ? <q>{rij.citaat}</q> : null}
+      {rij.citaat ? <q>{hernoem(rij.citaat, hub)}</q> : null}
       <div className="icoonrij">
         <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="icoonknop" aria-label={`Klopt niet: ${rij.titel} verbeteren`} title="Klopt niet: verbeteren">
           <Icoon naam="potlood" />
@@ -183,7 +183,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`g-${regel.id}`} className={vanMij ? "beurt ik" : "beurt"}>
         <div className="ballon">
-          {regel.tekst.split(/\n{2,}/).map((alinea, index) => (
+          {hernoem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => (
             <p key={index}>{alinea}</p>
           ))}
         </div>
@@ -226,7 +226,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`g-${regel.id}`} className="beurt hub">
         <div className="ballon">
-          {regel.tekst ? noem(regel.tekst, hub).split(/\n+/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
+          {regel.tekst ? hernoem(regel.tekst, hub).split(/\n+/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
           {niemand.length > 0 ? (
             <ul className="bewijs">
               {niemand.map((punt) => {
@@ -285,7 +285,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`e-${regel.id}`} className={helemaalPrive ? "beurt ik prive" : "beurt ik aan-hub"}>
         <div className="ballon">
-          {regel.bron.tekst ? <p>{regel.bron.tekst}</p> : null}
+          {regel.bron.tekst ? <p>{hernoem(regel.bron.tekst, hub)}</p> : null}
           {beelden.length > 0 ? (
             <ul className="fotorij" aria-label="Foto's bij dit bericht">
               {beelden.map((foto, index) => (
@@ -334,7 +334,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`e-${regel.id}`} className={helemaalPrive ? "beurt hub prive" : "beurt hub aan-hub"}>
         <div className="ballon">
-          {regel.tekst ? noem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
+          {regel.tekst ? hernoem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
           {gemaakt.length > 0 ? (
             <>
               <h3>Onthouden</h3>
@@ -389,7 +389,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       <Lade
         aantal={aantalOpen}
         kop={aantalOpen === 0 ? "Niets open voor jou" : `Open voor jou · ${aantalOpen}`}
-        eerste={aanMij[0] ? vraagzin(aanMij[0].vraag, naam(aanMij[0].vraag.van_persoon_id)) : (openSignalen[0]?.kaart?.titel ?? openSignalen[0]?.signaal.tekst)}
+        eerste={aanMij[0] ? hernoem(vraagzin(aanMij[0].vraag, naam(aanMij[0].vraag.van_persoon_id)), hub) : (openSignalen[0]?.kaart?.titel ?? (openSignalen[0] ? hernoem(openSignalen[0].signaal.tekst, hub) : undefined))}
       >
         {aantalOpen === 0 ? (
           <p className="hulp">Alles is afgehandeld. Wat eraan komt, staat op <Link href={VANDAAG}>Vandaag</Link>.</p>
@@ -398,7 +398,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
             {aanMij.map(({ vraag }) => (
               <li key={vraag.id}>
                 <div>
-                  <strong>{vraagzin(vraag, naam(vraag.van_persoon_id))}</strong>
+                  <strong>{hernoem(vraagzin(vraag, naam(vraag.van_persoon_id)), hub)}</strong>
                 </div>
                 <div className="knoppenrij">
                   {(["ja", "nee", "later"] as const).map((keuze, index) => (
@@ -420,7 +420,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                   <strong>
                     {naam(vraag.aan_persoon_id)} zei {vraag.antwoord === "ja" || vraag.antwoord === "nee" ? ANTWOORDNAMEN[vraag.antwoord] : "iets"}
                   </strong>
-                  <span className="hulp">op je vraag: {vraag.tekst}</span>
+                  <span className="hulp">op je vraag: {hernoem(vraag.tekst, hub)}</span>
                 </div>
                 <form action={bergVraagOpActie} className="knoppenrij">
                   <input type="hidden" name="naar" value="stroom" />
@@ -438,7 +438,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                     <Kaartkop kaart={rij.kaart} onder={wanneerVan(personen, rij)} />
                   ) : (
                     <>
-                      <strong>{rij.signaal.tekst}</strong>
+                      <strong>{hernoem(rij.signaal.tekst, hub)}</strong>
                       <span className="hulp">{wanneerVan(personen, rij)}</span>
                     </>
                   )}

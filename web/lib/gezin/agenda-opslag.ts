@@ -1,3 +1,5 @@
+import { noem } from "./assistent";
+import { leesHub } from "./assistent-opslag";
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
@@ -338,7 +340,7 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
 
     let agendaId = koppeling.agenda_id;
     if (!agendaId) {
-      const gemaakt = await google(token, "POST", "/calendars", { summary: AGENDANAAM, timeZone: TIJDZONE, description: "De afspraken van het gezin, bijgehouden door de hub. Een titel, dag of uur die je hier wijzigt en wat je hier toevoegt, neemt de hub over. Wissen doe je in de hub." });
+      const gemaakt = await google(token, "POST", "/calendars", { summary: AGENDANAAM, timeZone: TIJDZONE, description: noem("De afspraken van het gezin, bijgehouden door de hub. Een titel, dag of uur die je hier wijzigt en wat je hier toevoegt, neemt de hub over. Wissen doe je in de app.", await leesHub()) });
       if (gemaakt.status >= 300 || typeof gemaakt.json.id !== "string") throw new Error(`De agenda maken bij Google mislukt (${gemaakt.status}).`);
       agendaId = gemaakt.json.id;
       // Een nieuwe agenda is leeg: wat de hub over een vorige onthield, klopt niet meer.
@@ -462,7 +464,7 @@ async function lijstGewijzigd(token: string, agendaId: string, vanaf: string | n
  *    wordt verbeterd (de oude versie blijft bewaard);
  *  - een afspraak die iemand zelf toevoegde: een nieuwe kaart voor het gezin;
  *  - een afspraak van de hub die gewist werd: de kaart blijft, en de ronde
- *    zet de afspraak terug. Wissen doe je in de hub.
+ *    zet de afspraak terug. Wissen doe je in de app.
  *
  * Dit is de agenda van de hub zelf; uit iemands andere agenda's leest ze
  * nooit een afspraak. Niets hiervan gaat naar de AI-dienst.
