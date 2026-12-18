@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { Fotoveld } from "./geheugen/fotoveld";
+import { Icoon } from "./icoon";
 import { stuurInStroomActie } from "./stroom-acties";
 
 interface Onderweg {
@@ -98,36 +99,42 @@ export function Invoer({ max, anderen }: { max: number; anderen: string }) {
         <label htmlFor="bericht" className="verborgen">
           Je bericht
         </label>
-        <div className="invoerrij">
-          <textarea
-            id="bericht"
-            name="bericht"
-            ref={veld}
-            rows={1}
-            maxLength={max}
-            placeholder={prive ? "Enkel voor jou en de hub…" : `Zeg iets tegen ${anderen}, of “hub, …”`}
-            onKeyDown={(gebeurtenis) => {
-              // Met een toetsenbord verstuurt Enter; op een aanraakscherm maakt Enter een nieuwe regel.
-              if (gebeurtenis.key === "Enter" && !gebeurtenis.shiftKey && !gebeurtenis.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
-                gebeurtenis.preventDefault();
-                formulier.current?.requestSubmit();
-              }
-            }}
-          />
-          <button type="submit">Stuur</button>
-        </div>
-        <div className="invoerknoppen">
-          <button type="button" className={prive ? "slot aan" : "slot stil"} aria-pressed={prive} onClick={() => setPrive((was) => !was)}>
-            {prive ? "Enkel voor mij" : "Voor het gezin"}
-          </button>
-          <details className="invoerfotos">
-            <summary>Foto erbij</summary>
-            <Fotoveld key={ronde} />
-          </details>
-        </div>
+        <Fotoveld key={ronde} compact />
+        <textarea
+          id="bericht"
+          name="bericht"
+          ref={veld}
+          rows={1}
+          maxLength={max}
+          placeholder={prive ? "Enkel voor jou…" : "Zeg iets…"}
+          aria-describedby="bericht-uitleg"
+          onKeyDown={(gebeurtenis) => {
+            // Met een toetsenbord verstuurt Enter; op een aanraakscherm maakt Enter een nieuwe regel.
+            if (gebeurtenis.key === "Enter" && !gebeurtenis.shiftKey && !gebeurtenis.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
+              gebeurtenis.preventDefault();
+              formulier.current?.requestSubmit();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={prive ? "icoonknop slot aan" : "icoonknop slot"}
+          aria-pressed={prive}
+          aria-label={prive ? "Enkel voor mij: tik om weer met het gezin te delen" : "Voor het gezin: tik om dit bericht enkel voor jou te houden"}
+          title={prive ? "Enkel voor mij" : "Voor het gezin"}
+          onClick={() => setPrive((was) => !was)}
+        >
+          <Icoon naam={prive ? "slot" : "slot-open"} />
+        </button>
+        <button type="submit" className="icoonknop stuurknop" aria-label="Versturen" title="Versturen">
+          <Icoon naam="stuur" />
+        </button>
+        <span id="bericht-uitleg" className="verborgen">
+          {prive ? "Enkel voor jou en de hub." : `${anderen} leest mee. Zeg “hub, …” om de hub iets te vragen.`}
+        </span>
         {prive ? (
-          <p className="hulp" role="status">
-            Dit bericht ziet enkel jij, ook wat de hub eruit onthoudt. Daarna staat het slotje weer uit.
+          <p className="hulp slotuitleg" role="status">
+            Enkel voor jou, ook wat de hub eruit onthoudt. Daarna staat het slotje weer open.
           </p>
         ) : null}
       </form>

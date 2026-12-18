@@ -4728,62 +4728,140 @@ html[data-onderweg] {
   background: var(--let-op-zacht, #f6ecd6);
 }
 
-.invoerrij {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
+/* Het invoerveld zoals in een berichtenapp: foto, tekst, slotje, sturen op één rij. */
+.invoerveld {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: end;
 }
 
-.invoerrij textarea {
-  flex: 1 1 auto;
+.invoerveld textarea {
   min-width: 0;
-  min-height: 44px;
+  min-height: 40px;
   max-height: 30vh;
   margin: 0;
+  padding: 9px 12px;
   resize: none;
   field-sizing: content;
 }
 
-.invoerrij > button {
-  flex: 0 0 auto;
-  width: auto;
+.invoerveld .slotuitleg,
+.invoerveld .fotostand {
+  grid-column: 1 / -1;
 }
 
-.invoerknoppen {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 6px 14px;
+.invoerveld .fotostand {
+  grid-row: 1;
+  display: grid;
+  gap: 6px;
 }
 
-.invoerveld .hulp {
+.fotoveld.compact {
+  display: contents;
+}
+
+.fotorij.klein {
   margin: 0;
+  gap: 8px;
 }
 
-button.slot {
+.fotorij.klein li {
+  position: relative;
+}
+
+.fotorij.klein img {
+  width: 56px;
+  height: 56px;
+}
+
+.fotorij.klein button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  font-size: 14px;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+/* Een knop die enkel een icoon toont; wat ze doet, staat in haar titel en voor de schermlezer. */
+.icoonknop {
+  display: inline-grid;
+  place-items: center;
   flex: 0 0 auto;
-  width: auto;
-  padding: 4px 10px;
-  font-size: 13px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--zacht);
+  cursor: pointer;
+  text-decoration: none;
 }
 
-button.slot.aan {
-  background: var(--let-op, #8a5c0c);
-  border-color: var(--let-op, #8a5c0c);
+.icoonknop:hover,
+.icoonknop:focus-visible {
+  background: var(--accent-zacht);
+  color: var(--accent);
+}
+
+.icoonknop[data-uit] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.icoonknop.stuurknop {
+  background: var(--accent);
   color: var(--vlak);
 }
 
-.invoerfotos {
-  flex: 1 1 140px;
-  min-width: 0;
+.icoonknop.slot.aan {
+  background: var(--let-op, #8a5c0c);
+  color: var(--vlak);
 }
 
-.invoerfotos summary {
-  padding: 4px 0;
-  cursor: pointer;
-  color: var(--accent);
+.icoonrij {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+}
+
+.icoonrij .icoonknop {
+  width: 34px;
+  height: 34px;
+}
+
+.icoonrij form {
+  display: contents;
+}
+
+/* Compactere ballonnen in het gesprek. */
+.stroom .gesprek {
+  gap: 10px;
+}
+
+.stroom .gesprek .ballon {
+  padding: 9px 12px;
+}
+
+.stroom .gesprek .beurt {
+  gap: 2px;
+}
+
+.stroom .bewijs {
+  gap: 8px;
+}
+
+.stroom .bewijs li {
+  gap: 1px;
+}
+
+.stroom .bewijs q {
   font-size: 13px;
-  font-weight: 700;
 }
 
 .ladetitel {
@@ -4900,4 +4978,18 @@ button.slot.aan {
   .stroom > .lade .ladelijst li > div:first-child {
     flex: 0 0 auto;
   }
+}
+
+/* Een icoonknop die bezig is: het rondje in plaats van het icoon. */
+.icoonknop[data-bezig] svg {
+  display: none;
+}
+
+.icoonknop[data-bezig]::after {
+  margin-left: 0;
+}
+
+.invoerveld .icoonknop svg {
+  width: 24px;
+  height: 24px;
 }

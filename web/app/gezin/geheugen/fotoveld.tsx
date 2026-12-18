@@ -6,6 +6,7 @@ import { verkleinFoto } from "@/lib/bouw/verklein";
 import { zetOp } from "@/lib/bouw/zet-op";
 import { FOTO_ZIJDE, MAX_BIJLAGEN, grootteTekst } from "@/lib/gezin/bijlagen";
 
+import { Icoon } from "../icoon";
 import { haalFotoWegActie, rondFotoAfActie, vraagFotoUploadAan } from "./acties";
 
 interface Klaar {
@@ -32,7 +33,7 @@ async function verklein(bestand: File): Promise<Blob> {
  * Zolang een foto onderweg is, laat het veld het formulier niet vertrekken:
  * anders zou de kaart er staan zonder haar foto.
  */
-export function Fotoveld({ aanbod }: { aanbod?: File[] } = {}) {
+export function Fotoveld({ aanbod, compact }: { aanbod?: File[]; compact?: boolean } = {}) {
   const [klaar, setKlaar] = useState<Klaar[]>([]);
   const [stand, setStand] = useState<string | null>(null);
   const [fouten, setFouten] = useState<string[]>([]);
@@ -102,6 +103,53 @@ export function Fotoveld({ aanbod }: { aanbod?: File[] } = {}) {
     setKlaar((lijst) => lijst.filter((andere) => andere.id !== foto.id));
     URL.revokeObjectURL(foto.voorbeeld);
     void haalFotoWegActie(foto.id);
+  }
+
+  const kies = (gebeurtenis: React.ChangeEvent<HTMLInputElement>) => {
+    const bestanden = Array.from(gebeurtenis.target.files ?? []);
+    gebeurtenis.target.value = "";
+    if (bestanden.length > 0) void laadOp(bestanden);
+  };
+
+  // In het invoerveld van het gesprek: enkel een foto-icoon. Het toestel vraagt zelf: camera of bibliotheek.
+  if (compact) {
+    return (
+      <div ref={anker} className="fotoveld compact">
+        <label className="icoonknop fotoknop" title="Foto erbij: neem er een, of kies uit je bibliotheek" data-uit={stand !== null || klaar.length >= MAX_BIJLAGEN ? "" : undefined}>
+          <Icoon naam="foto" />
+          <span className="verborgen">Foto erbij</span>
+          <input type="file" accept="image/*" multiple className="verborgen" disabled={stand !== null || klaar.length >= MAX_BIJLAGEN} onChange={kies} />
+        </label>
+        {stand || fouten.length > 0 || klaar.length > 0 ? (
+          <div className="fotostand">
+            {stand ? (
+              <p className="hulp" role="status">
+                {stand}
+              </p>
+            ) : null}
+            {fouten.map((fout) => (
+              <div key={fout} className="melding fout" role="alert">
+                {fout}
+              </div>
+            ))}
+            {klaar.length > 0 ? (
+              <ul className="fotorij klein">
+                {klaar.map((foto, index) => (
+                  <li key={foto.id}>
+                    <input type="hidden" name="bijlage" value={foto.id} />
+                    {/* eslint-disable-next-line @next/next/no-img-element -- een voorbeeld uit het geheugen van de browser */}
+                    <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} />
+                    <button type="button" className="stil klein" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`}>
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   return (
