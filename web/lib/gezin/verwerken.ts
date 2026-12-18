@@ -209,7 +209,7 @@ async function zoekBotsingen(kijker: string, nummers: string[], spreker: string,
   }
 }
 
-export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
+export async function verwerkBron(bronId: string, opties: { metKaarten?: string[] } = {}): Promise<Verwerkuitkomst> {
   let bron: Bronrij | null = null;
   try {
     const { data, error } = await db().from("gezin_bronnen").select("id, kanaal, van_persoon_id, tekst, zichtbaar, staat, pogingen").eq("id", bronId).maybeSingle();
@@ -246,6 +246,11 @@ export async function verwerkBron(bronId: string): Promise<Verwerkuitkomst> {
 
     const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
     const gekozen = await kiesKaarten(kijker, alle, dingen, inhoud, bron.tekst, fotos);
+    // Gaat het bericht over een bepaalde kaart (een verbetering vanop haar pagina), dan gaat die zeker mee.
+    for (const id of opties.metKaarten ?? []) {
+      const erbij = alle.find((kaart) => kaart.id === id);
+      if (erbij && !gekozen.some((kaart) => kaart.id === id)) gekozen.push(erbij);
+    }
     const context: Context = {
       vandaag: dag,
       kijker: persoon,

@@ -83,7 +83,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       <li key={signaal.id} className={teLaat ? "signaal te-laat" : "signaal"}>
         <div>
           {kaart ? (
-            <Kaartkop kaart={kaart} onder={ondertitel(rij)} />
+            <Kaartkop kaart={kaart} onder={ondertitel(rij)} wie={{ personen, naar: "vandaag" }} />
           ) : (
             <>
               <strong>{hernoem(signaal.tekst, hub)}</strong>

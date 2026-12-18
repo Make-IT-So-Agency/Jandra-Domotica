@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/supabase";
 
+import { leesToewijzing, type Toewijzing } from "./aanpassen";
 import { vandaag } from "./afspraak";
 import { leesBewijs, type Bewijs } from "./begrijpen";
 import { isNummer } from "./geheugen";
@@ -22,6 +23,8 @@ export interface Chatregel {
   tekst: string;
   bewijs: Bewijs;
   punten: (Beginpunt & { genomen?: string })[];
+  /** Enkel bij de hub: iemand duidde een ander aan voor een kaart, en die kan zeggen dat het niet gaat. */
+  toewijzing: Toewijzing | null;
   bron_id: string | null;
   staat: "nieuw" | "bezig" | "klaar";
   pogingen: number;
@@ -30,11 +33,11 @@ export interface Chatregel {
 
 const VELDEN = "id, rol, persoon_id, soort, tekst, gegevens, bron_id, staat, pogingen, created_at";
 
-type Rij = Omit<Chatregel, "bewijs" | "punten"> & { gegevens: unknown };
+type Rij = Omit<Chatregel, "bewijs" | "punten" | "toewijzing"> & { gegevens: unknown };
 
 export function alsRegel({ gegevens, ...rij }: Rij): Chatregel {
   const punten = leesBeginpunten(gegevens).map((punt) => ({ ...punt, genomen: typeof (punt as { genomen?: unknown }).genomen === "string" ? ((punt as { genomen?: string }).genomen as string) : undefined }));
-  return { ...rij, bewijs: leesBewijs(gegevens), punten };
+  return { ...rij, bewijs: leesBewijs(gegevens), punten, toewijzing: leesToewijzing(gegevens) };
 }
 
 /** De laatste regels van de gezinschat, de oudste eerst. */
