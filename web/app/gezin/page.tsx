@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Lock, Pencil, Trash2, Users } from "lucide-react";
+
 import { GeenToegang } from "@/components/geen-toegang";
-import { magWeigeren } from "@/lib/gezin/aanpassen";
+import { Ballon, Ballonkop, Dagscheiding } from "@/components/jandra/ballon";
+import { Icoonknop } from "@/components/jandra/icoonknop";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { heeftDrager, magWeigeren } from "@/lib/gezin/aanpassen";
 import { FASENAMEN, dagTekst, dragernaam, vandaag, type Persoon, type Taak } from "@/lib/gezin/afspraak";
 import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
 import { MAX_BERICHT, verwerking, type Bewijs } from "@/lib/gezin/begrijpen";
 import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, leesLinks, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
 import { kaartenMetNummers, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
@@ -22,9 +29,8 @@ import { gezinslid } from "@/lib/toegang";
 import { Bijblijven } from "./bijblijven";
 import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, wisItemActie, zetItemZichtbaarActie } from "./chat/acties";
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
-import { Icoon } from "./icoon";
+import { Drager } from "./drager";
 import { Invoer } from "./invoer";
-import { Kaartkop } from "./kaartkop";
 import { Lade } from "./lade";
 import { weigerToewijzingActie } from "./kaart-acties";
 import { maakPriveActie } from "./stroom-acties";
@@ -38,7 +44,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 export const metadata: Metadata = { title: "Gezin" };
 
-const uur = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" }).format(new Date(tijd));
+const uur = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", timeStyle: "short" }).format(new Date(tijd));
+const dagVan = (tijd: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date(tijd));
+const dagnaam = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", weekday: "long", day: "numeric", month: "long" }).format(new Date(tijd));
 
 /**
  * De stroom: het gezinsgesprek, je eigen gesprek met de hub en wat open staat,
@@ -123,66 +131,89 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   }
   const aantalOpen = openPunten.length + aanMij.length + beantwoordeVragen.length;
 
+  const kleur = (id: string | null) => personen.find((persoon) => persoon.id === id)?.kleur ?? null;
+  const dragerkeuzes = [
+    ...personen.filter((persoon) => persoon.soort === "volwassene").map((persoon) => ({ waarde: persoon.id, naam: persoon.naam, kleur: persoon.kleur })),
+    { waarde: "samen", naam: "Samen" },
+    { waarde: "", naam: "Niemand" },
+  ];
+  /** Het knopje met wie een kaart draagt: tik en kies iemand anders. */
+  const drager = (rij: Kaart) =>
+    heeftDrager(rij.soort) && !rij.opgevolgd_door ? (
+      <Drager kaart={rij.id} naar="stroom" keuzes={dragerkeuzes} nu={rij.draagt_soort === "samen" ? "samen" : rij.draagt_soort === "persoon" ? (rij.draagt_persoon_id ?? "") : ""} />
+    ) : null;
+  const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
+
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
-    <li key={rij.id}>
-      <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} wie={{ personen, naar: "stroom" }} />
-      {rij.citaat ? <q>{hernoem(rij.citaat, hub)}</q> : null}
-      <div className="icoonrij">
-        <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="icoonknop" aria-label={`Klopt niet: ${rij.titel} verbeteren`} title="Klopt niet: verbeteren">
-          <Icoon naam="potlood" />
-        </Link>
-        {opties.zichtbaarheid ? (
-          <form action={zetItemZichtbaarActie}>
+    <Kaartrij
+      key={rij.id}
+      titel={rij.titel}
+      href={`${GEHEUGEN}/kaart/${rij.id}`}
+      onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
+      citaat={rij.citaat ? hernoem(rij.citaat, hub) : undefined}
+      links={leesLinks(rij.kenmerken)}
+      wie={drager(rij)}
+      acties={
+        <>
+          <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-muted-foreground" })} aria-label={`${rij.titel} aanpassen`} title="Aanpassen">
+            <Pencil />
+          </Link>
+          {opties.zichtbaarheid ? (
+            <form action={zetItemZichtbaarActie}>
+              <input type="hidden" name="id" value={rij.id} />
+              <input type="hidden" name="prive" value={prive.has(rij.id) ? "nee" : "ja"} />
+              <Icoonknop type="submit" wat={prive.has(rij.id) ? `${rij.titel} delen met het gezin` : `${rij.titel} enkel voor mij houden`}>
+                {prive.has(rij.id) ? <Users /> : <Lock />}
+              </Icoonknop>
+            </form>
+          ) : null}
+          <form action={wisItemActie}>
             <input type="hidden" name="id" value={rij.id} />
-            <input type="hidden" name="prive" value={prive.has(rij.id) ? "nee" : "ja"} />
-            <button type="submit" className="icoonknop" aria-label={prive.has(rij.id) ? `${rij.titel} delen met het gezin` : `${rij.titel} enkel voor mij houden`} title={prive.has(rij.id) ? "Delen met het gezin" : "Enkel voor mij"}>
-              <Icoon naam={prive.has(rij.id) ? "mensen" : "slot"} />
-            </button>
+            <Icoonknop type="submit" wat={`${rij.titel} wissen`}>
+              <Trash2 />
+            </Icoonknop>
           </form>
-        ) : null}
-        <form action={wisItemActie}>
-          <input type="hidden" name="id" value={rij.id} />
-          <button type="submit" className="icoonknop" aria-label={`${rij.titel} wissen`} title="Wissen">
-            <Icoon naam="prullenbak" />
-          </button>
-        </form>
-      </div>
-    </li>
+        </>
+      }
+    />
   );
+
+  const hulp = "text-xs text-muted-foreground";
 
   const voorstelblok = (bewijs: Bewijs, regelId: string, beslis: (formulier: FormData) => Promise<void>) => {
     const voorstel = bewijs.voorstel;
     if (!voorstel) return null;
     return (
       <>
-        <h3>Voorstel: de afspraak wijzigen vanaf {dagTekst(voorstel.vanaf)}</h3>
-        <ul className="bewijs">
+        <Ballonkop>Voorstel: de afspraak wijzigen vanaf {dagTekst(voorstel.vanaf)}</Ballonkop>
+        <Kaartlijst>
           {voorstel.regels.map((wijziging) => (
-            <li key={`${wijziging.taak_id}-${wijziging.fase}`}>
-              <strong>{taken.find((taak: Taak) => taak.id === wijziging.taak_id)?.naam ?? "Een taak die niet meer bestaat"}</strong>
-              <span className="hulp">
-                {FASENAMEN[wijziging.fase].toLowerCase()}: {dragernaam(wijziging.van, personen)} → {dragernaam(wijziging.naar, personen)}
-              </span>
-            </li>
+            <Kaartrij
+              key={`${wijziging.taak_id}-${wijziging.fase}`}
+              titel={taken.find((taak: Taak) => taak.id === wijziging.taak_id)?.naam ?? "Een taak die niet meer bestaat"}
+              onder={`${FASENAMEN[wijziging.fase].toLowerCase()}: ${dragernaam(wijziging.van, personen)} → ${dragernaam(wijziging.naar, personen)}`}
+            />
           ))}
-        </ul>
+        </Kaartlijst>
         {voorstel.staat === "open" ? (
-          <div className="knoppenrij">
+          <div className="flex flex-wrap gap-2">
             <form action={beslis}>
               <input type="hidden" name="id" value={regelId} />
               <input type="hidden" name="keuze" value="ja" />
-              <button type="submit">Bevestigen</button>
+              <Button type="submit" size="sm">
+                Bevestigen
+              </Button>
             </form>
             <form action={beslis}>
               <input type="hidden" name="id" value={regelId} />
               <input type="hidden" name="keuze" value="nee" />
-              <button type="submit" className="stil">
+              <Button type="submit" size="sm" variant="outline">
                 Niet doen
-              </button>
+              </Button>
             </form>
           </div>
         ) : (
-          <p className="hulp">{voorstel.staat === "bevestigd" ? "Bevestigd: de afspraak is gewijzigd." : "Niet gedaan: de afspraak bleef zoals ze was."}</p>
+          <p className={hulp}>{voorstel.staat === "bevestigd" ? "Bevestigd: de afspraak is gewijzigd." : "Niet gedaan: de afspraak bleef zoals ze was."}</p>
         )}
       </>
     );
@@ -191,8 +222,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const botsingen = (bewijs: Bewijs) =>
     bewijs.botsingen.length > 0 ? (
       <>
-        <h3>Let op: dit botst</h3>
-        <ul className="bewijs botsingen">
+        <Ballonkop letOp>Let op: dit botst</Ballonkop>
+        <ul className="flex flex-col gap-1 rounded-xl border border-let-op/30 bg-let-op-zacht p-3 text-sm">
           {bewijs.botsingen.map((zin) => (
             <li key={zin}>{zin}</li>
           ))}
@@ -204,41 +235,38 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
   const gezinsbericht = (regel: Chatregel) => {
     const vanMij = regel.persoon_id === ik;
+    const leest = regel.staat === "bezig" || (regel.staat !== "klaar" && aangesproken(regel.tekst, hub.roep)) ? `${hub.de} leest het…` : regel.id === laatsteOngelezen ? (sleutel ? `${hub.de} leest mee zodra het even stil is` : "") : "";
     return (
-      <li key={`g-${regel.id}`} className={vanMij ? "beurt ik" : "beurt"}>
-        <div className="ballon">
-          {hernoem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => (
-            <p key={index}>{alinea}</p>
-          ))}
-        </div>
-        <span className="hulp">
-          {[
-            vanMij ? "" : naam(regel.persoon_id),
-            uur(regel.created_at),
-            regel.staat === "bezig" || (regel.staat !== "klaar" && aangesproken(regel.tekst, hub.roep)) ? `${hub.de} leest het…` : regel.id === laatsteOngelezen ? (sleutel ? `${hub.de} leest mee zodra het even stil is` : "") : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-        {vanMij ? (
-          <div className="icoonrij">
-            <form action={maakPriveActie}>
-              <input type="hidden" name="id" value={regel.id} />
-              <button type="submit" className="icoonknop" aria-label="Maak dit bericht privé" title="Maak privé: haalt het weg bij de ander">
-                <Icoon naam="slot" />
-              </button>
-            </form>
-            {!regel.bron_id ? (
-              <form action={wisBerichtActie}>
+      <Ballon
+        key={`g-${regel.id}`}
+        kant={vanMij ? "ik" : "ander"}
+        naam={naam(regel.persoon_id)}
+        kleur={kleur(regel.persoon_id)}
+        tijd={uur(regel.created_at)}
+        noot={leest || undefined}
+        acties={
+          vanMij ? (
+            <>
+              <form action={maakPriveActie}>
                 <input type="hidden" name="id" value={regel.id} />
-                <button type="submit" className="icoonknop" aria-label="Dit bericht wissen" title="Wissen">
-                  <Icoon naam="prullenbak" />
-                </button>
+                <Icoonknop type="submit" wat="Maak privé: haalt het weg bij de ander">
+                  <Lock />
+                </Icoonknop>
               </form>
-            ) : null}
-          </div>
-        ) : null}
-      </li>
+              {!regel.bron_id ? (
+                <form action={wisBerichtActie}>
+                  <input type="hidden" name="id" value={regel.id} />
+                  <Icoonknop type="submit" wat="Dit bericht wissen">
+                    <Trash2 />
+                  </Icoonknop>
+                </form>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {tekst(regel.tekst, /\n{2,}/)}
+      </Ballon>
     );
   };
 
@@ -248,70 +276,73 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
     const niemand = regel.punten.filter((punt) => punt.soort === "niemand");
     return (
-      <li key={`g-${regel.id}`} className="beurt hub">
-        <div className="ballon">
-          {regel.tekst ? hernoem(regel.tekst, hub).split(/\n+/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
-          {niemand.length > 0 ? (
-            <ul className="bewijs">
-              {niemand.map((punt) => {
-                const rij = kaart.get(punt.kaart_id);
-                return (
-                  <li key={`${punt.kaart_id}-${punt.dag}`}>
-                    <strong>{punt.titel}</strong>
-                    {punt.genomen ? (
-                      <span className="hulp">{punt.genomen} neemt dit.</span>
-                    ) : rij && !rij.opgevolgd_door && !rij.draagt_soort && !rij.herhaling ? (
-                      <form action={neemPuntActie} className="knoppenrij">
+      <Ballon key={`g-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" tijd={uur(regel.created_at)}>
+        {regel.tekst ? tekst(regel.tekst, /\n+/) : null}
+        {niemand.length > 0 ? (
+          <Kaartlijst>
+            {niemand.map((punt) => {
+              const rij = kaart.get(punt.kaart_id);
+              return (
+                <Kaartrij
+                  key={`${punt.kaart_id}-${punt.dag}`}
+                  titel={punt.titel}
+                  onder={punt.genomen ? `${punt.genomen} neemt dit.` : undefined}
+                  knoppen={
+                    punt.genomen ? null : rij && !rij.opgevolgd_door && !rij.draagt_soort && !rij.herhaling ? (
+                      <form action={neemPuntActie}>
                         <input type="hidden" name="id" value={regel.id} />
                         <input type="hidden" name="kaart" value={punt.kaart_id} />
-                        <button type="submit" className="klein">
+                        <Button type="submit" size="sm">
                           Ik neem het
-                        </button>
+                        </Button>
                       </form>
                     ) : rij?.herhaling && !rij.draagt_soort ? (
-                      <span className="hulp">
-                        Dit komt terug: zeg hier wie het neemt, of pas het aan op de <Link href={`${GEHEUGEN}/kaart/${rij.id}`}>kaart</Link>.
+                      <span className={hulp}>
+                        Dit komt terug: zeg hier wie het neemt, of pas het aan op de{" "}
+                        <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="underline underline-offset-2">
+                          kaart
+                        </Link>
+                        .
                       </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          {gemaakt.length > 0 ? (
-            <>
-              <h3>Onthouden uit jullie gesprek</h3>
-              <ul className="bewijs">{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: false }))}</ul>
-            </>
-          ) : null}
-          {botsingen(regel.bewijs)}
-          {vergeten.length > 0 ? (
-            <>
-              <h3>Willen jullie dit vergeten?</h3>
-              <p className="hulp">{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
-              <ul className="bewijs">{vergeten.map((rij) => item(rij, { zichtbaarheid: false }))}</ul>
-            </>
-          ) : null}
-          {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
-          {regel.toewijzing ? (
-            magWeigeren(regel.toewijzing, ik) ? (
-              <form action={weigerToewijzingActie} className="knoppenrij">
-                <input type="hidden" name="id" value={regel.id} />
-                <Link href={`${GEHEUGEN}/kaart/${regel.toewijzing.kaart_id}`} className="knop stil klein">
-                  Bekijk
-                </Link>
-                <button type="submit" className="stil klein">
-                  Dat gaat niet voor mij
-                </button>
-              </form>
-            ) : regel.toewijzing.staat === "geweigerd" ? (
-              <p className="hulp">{naam(regel.toewijzing.geweigerd_door ?? null)} kan dit niet nemen.</p>
-            ) : null
-          ) : null}
-          {gewist ? <p className="hulp">Wat hier onthouden was, is gewist.</p> : null}
-        </div>
-        <span className="hulp">{hub.De} · {uur(regel.created_at)}</span>
-      </li>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </Kaartlijst>
+        ) : null}
+        {gemaakt.length > 0 ? (
+          <>
+            <Ballonkop>Onthouden uit jullie gesprek</Ballonkop>
+            <Kaartlijst>{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: false }))}</Kaartlijst>
+          </>
+        ) : null}
+        {botsingen(regel.bewijs)}
+        {vergeten.length > 0 ? (
+          <>
+            <Ballonkop>Willen jullie dit vergeten?</Ballonkop>
+            <p className={hulp}>{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
+            <Kaartlijst>{vergeten.map((rij) => item(rij, { zichtbaarheid: false }))}</Kaartlijst>
+          </>
+        ) : null}
+        {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
+        {regel.toewijzing ? (
+          magWeigeren(regel.toewijzing, ik) ? (
+            <form action={weigerToewijzingActie} className="flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={regel.id} />
+              <Link href={`${GEHEUGEN}/kaart/${regel.toewijzing.kaart_id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Bekijk
+              </Link>
+              <Button type="submit" variant="outline" size="sm">
+                Dat gaat niet voor mij
+              </Button>
+            </form>
+          ) : regel.toewijzing.staat === "geweigerd" ? (
+            <p className={hulp}>{naam(regel.toewijzing.geweigerd_door ?? null)} kan dit niet nemen.</p>
+          ) : null
+        ) : null}
+        {gewist ? <p className={hulp}>Wat hier onthouden was, is gewist.</p> : null}
+      </Ballon>
     );
   };
 
@@ -322,44 +353,44 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     const beelden = fotos.filter((foto) => foto.bijlage.bron_id === regel.bron.id);
     const helemaalPrive = regel.bron.zichtbaar === "eigenaar";
     return (
-      <li key={`e-${regel.id}`} className={helemaalPrive ? "beurt ik prive" : "beurt ik aan-hub"}>
-        <div className="ballon">
-          {regel.bron.tekst ? <p>{hernoem(regel.bron.tekst, hub)}</p> : null}
-          {beelden.length > 0 ? (
-            <ul className="fotorij" aria-label="Foto's bij dit bericht">
-              {beelden.map((foto, index) => (
-                <li key={foto.bijlage.id}>
-                  <a href={foto.url} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- een link naar de privé-opslag die na tien minuten vervalt */}
-                    <img src={foto.url} alt={`Foto ${index + 1} bij dit bericht`} loading="lazy" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-        <span className="hulp">
-          {[uur(regel.created_at), helemaalPrive ? "enkel voor jou" : `aan ${hub.de} · ${anderenTekst} ziet enkel wat ${hub.de} eruit onthoudt`].join(" · ")}
-        </span>
-        {stand === "bezig" ? (
-          <p className="hulp" role="status">
-            {hub.De} leest het…
-          </p>
+      <Ballon
+        key={`e-${regel.id}`}
+        kant="ik"
+        prive={helemaalPrive}
+        tijd={uur(regel.created_at)}
+        noot={[helemaalPrive ? "" : `aan ${hub.de}`, stand === "bezig" ? `${hub.de} leest het…` : ""].filter(Boolean).join(" · ") || undefined}
+      >
+        {regel.bron.tekst ? <p>{hernoem(regel.bron.tekst, hub)}</p> : null}
+        {beelden.length > 0 ? (
+          <ul className="flex flex-wrap gap-2" aria-label="Foto's bij dit bericht">
+            {beelden.map((foto, index) => (
+              <li key={foto.bijlage.id}>
+                <a href={foto.url} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- een link naar de privé-opslag die na tien minuten vervalt */}
+                  <img src={foto.url} alt={`Foto ${index + 1} bij dit bericht`} loading="lazy" className="max-h-56 rounded-lg border object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
         ) : null}
-        {stand === "geen_sleutel" ? <p className="hulp">Bewaard. De AI-dienst staat nog niet aan; {hub.de} leest dit zodra ze aanstaat.</p> : null}
+        {stand === "geen_sleutel" ? <p className={hulp}>Bewaard. De AI-dienst staat nog niet aan; {hub.de} leest dit zodra ze aanstaat.</p> : null}
         {stand === "wacht" || stand === "mislukt" ? (
-          <form action={probeerOpnieuwActie} className="melding fout">
+          <form action={probeerOpnieuwActie}>
             <input type="hidden" name="bron" value={regel.bron.id} />
-            <span>
+            <Melding
+              soort="fout"
+              actie={
+                <Button type="submit" variant="outline" size="sm">
+                  Nu opnieuw proberen
+                </Button>
+              }
+            >
               {stand === "mislukt" ? "Niet verwerkt, na drie pogingen." : `Nog niet verwerkt. ${hub.De} probeert het vannacht opnieuw.`}
               {regel.bron.laatste_fout ? ` ${regel.bron.laatste_fout}` : ""} Je bericht is bewaard.
-            </span>
-            <button type="submit" className="stil klein">
-              Nu opnieuw proberen
-            </button>
+            </Melding>
           </form>
         ) : null}
-      </li>
+      </Ballon>
     );
   };
 
@@ -371,44 +402,36 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     const leeg = !regel.tekst && gemaakt.length === 0 && dubbels.length === 0 && vergeten.length === 0 && !regel.bewijs.voorstel && regel.bewijs.botsingen.length === 0;
     const helemaalPrive = regel.bron.zichtbaar === "eigenaar";
     return (
-      <li key={`e-${regel.id}`} className={helemaalPrive ? "beurt hub prive" : "beurt hub aan-hub"}>
-        <div className="ballon">
-          {regel.tekst ? hernoem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
-          {gemaakt.length > 0 ? (
-            <>
-              <h3>Onthouden</h3>
-              <ul className="bewijs">{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: true }))}</ul>
-            </>
-          ) : null}
-          {botsingen(regel.bewijs)}
-          {dubbels.length > 0 ? (
-            <>
-              <h3>Dat wist ik al</h3>
-              <ul className="bewijs">
-                {dubbels.map((rij) => (
-                  <li key={rij.id}>
-                    <Link href={`${GEHEUGEN}/kaart/${rij.id}`}>
-                      <strong>{rij.titel}</strong>
-                    </Link>
-                    <span className="hulp">{ondertitel(rij, personen, dag)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {vergeten.length > 0 ? (
-            <>
-              <h3>Wil je dit vergeten?</h3>
-              <p className="hulp">{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
-              <ul className="bewijs">{vergeten.map((rij) => item(rij, { zichtbaarheid: true }))}</ul>
-            </>
-          ) : null}
-          {voorstelblok(regel.bewijs, regel.id, beslisEigenVoorstelActie)}
-          {gewist ? <p className="hulp">Wat hier onthouden was, is gewist.</p> : null}
-          {leeg ? <p className="hulp">Gelezen. Er was niets te onthouden.</p> : null}
-        </div>
-        <span className="hulp">{hub.De} · {uur(regel.created_at)} · {helemaalPrive ? "enkel voor jou" : "enkel jij ziet dit antwoord"}</span>
-      </li>
+      <Ballon key={`e-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" prive={helemaalPrive} tijd={uur(regel.created_at)} noot={helemaalPrive ? undefined : "enkel jij ziet dit antwoord"}>
+        {regel.tekst ? tekst(regel.tekst, /\n{2,}/) : null}
+        {gemaakt.length > 0 ? (
+          <>
+            <Ballonkop>Onthouden</Ballonkop>
+            <Kaartlijst>{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: true }))}</Kaartlijst>
+          </>
+        ) : null}
+        {botsingen(regel.bewijs)}
+        {dubbels.length > 0 ? (
+          <>
+            <Ballonkop>Dat wist ik al</Ballonkop>
+            <Kaartlijst>
+              {dubbels.map((rij) => (
+                <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={ondertitel(rij, personen, dag)} />
+              ))}
+            </Kaartlijst>
+          </>
+        ) : null}
+        {vergeten.length > 0 ? (
+          <>
+            <Ballonkop>Wil je dit vergeten?</Ballonkop>
+            <p className={hulp}>{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
+            <Kaartlijst>{vergeten.map((rij) => item(rij, { zichtbaarheid: true }))}</Kaartlijst>
+          </>
+        ) : null}
+        {voorstelblok(regel.bewijs, regel.id, beslisEigenVoorstelActie)}
+        {gewist ? <p className={hulp}>Wat hier onthouden was, is gewist.</p> : null}
+        {leeg ? <p className={hulp}>Gelezen. Er was niets te onthouden.</p> : null}
+      </Ballon>
     );
   };
 
@@ -422,120 +445,126 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return [signaal.soort === "te_doen" ? "" : SIGNAALNAMEN[signaal.soort], bijKaart?.wanneer ? wanneerKort(signaal.dag, dag) : "", bijKaart?.tijdstip?.slice(0, 5) ?? "", taak].filter(Boolean).join(" · ");
   };
 
+  // Het gesprek, met een streep waar een nieuwe dag begint.
+  const beurten: React.ReactNode[] = [];
+  let vorigeDag = "";
+  for (const rij of stroom) {
+    const dezeDag = dagVan(rij.regel.created_at);
+    if (dezeDag !== vorigeDag) {
+      const verschil = Math.round((new Date(dag).getTime() - new Date(dezeDag).getTime()) / 86_400_000);
+      beurten.push(<Dagscheiding key={`dag-${dezeDag}`}>{verschil === 0 ? "Vandaag" : verschil === 1 ? "Gisteren" : dagnaam(rij.regel.created_at)}</Dagscheiding>);
+      vorigeDag = dezeDag;
+    }
+    beurten.push(rij.soort === "gezin" ? (rij.regel.rol === "gebruiker" ? gezinsbericht(rij.regel) : gezinsantwoord(rij.regel)) : rij.regel.rol === "gebruiker" ? eigenBericht(rij.regel) : eigenAntwoord(rij.regel));
+  }
+
   return (
-    <div className="stroom">
+    <div className="stroom ui grid max-w-[760px] gap-4 ruim:max-w-[1100px] ruim:grid-cols-[minmax(0,760px)_minmax(260px,320px)] ruim:items-start ruim:gap-x-5">
       <Teller aantal={aantalOpen} />
-      <h1 className="verborgen">Gezin</h1>
+      <h1 className="sr-only">Gezin</h1>
 
       <Lade
+        className="sticky top-[60px] z-10 breed:top-2 ruim:top-5 ruim:col-start-2 ruim:row-start-1"
         aantal={aantalOpen}
-        kop={aantalOpen === 0 ? "Niets open voor jou" : `Open voor jou · ${aantalOpen}`}
+        kop={aantalOpen === 0 ? "Niets open voor jou" : "Open voor jou"}
         eerste={aanMij[0] ? hernoem(vraagzin(aanMij[0].vraag, naam(aanMij[0].vraag.van_persoon_id)), hub) : (openSignalen[0]?.kaart?.titel ?? (openSignalen[0] ? hernoem(openSignalen[0].signaal.tekst, hub) : undefined))}
       >
         {aantalOpen === 0 ? (
-          <p className="hulp">Alles is afgehandeld. Wat eraan komt, staat op <Link href={VANDAAG}>Vandaag</Link>.</p>
+          <p className="text-sm text-muted-foreground">
+            Alles is afgehandeld. Wat eraan komt, staat op{" "}
+            <Link href={VANDAAG} className="underline underline-offset-2">
+              Vandaag
+            </Link>
+            .
+          </p>
         ) : (
-          <ul className="ladelijst">
+          <Kaartlijst plat>
             {aanMij.map(({ vraag }) => (
-              <li key={vraag.id}>
-                <div>
-                  <strong>{hernoem(vraagzin(vraag, naam(vraag.van_persoon_id)), hub)}</strong>
-                </div>
-                <div className="knoppenrij">
-                  {(["ja", "nee", "later"] as const).map((keuze, index) => (
-                    <form action={antwoordVraagActie} key={keuze}>
-                      <input type="hidden" name="naar" value="stroom" />
-                      <input type="hidden" name="vraag" value={vraag.id} />
-                      <input type="hidden" name="keuze" value={keuze} />
-                      <button type="submit" className={index === 0 ? "klein" : "stil klein"}>
-                        {keuze === "later" ? "Later" : keuze === "ja" ? "Ja" : "Nee"}
-                      </button>
-                    </form>
-                  ))}
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={vraag.id}
+                titel={hernoem(vraagzin(vraag, naam(vraag.van_persoon_id)), hub)}
+                knoppen={(["ja", "nee", "later"] as const).map((keuze, index) => (
+                  <form action={antwoordVraagActie} key={keuze}>
+                    <input type="hidden" name="naar" value="stroom" />
+                    <input type="hidden" name="vraag" value={vraag.id} />
+                    <input type="hidden" name="keuze" value={keuze} />
+                    <Button type="submit" size="sm" variant={index === 0 ? "default" : "outline"}>
+                      {keuze === "later" ? "Later" : keuze === "ja" ? "Ja" : "Nee"}
+                    </Button>
+                  </form>
+                ))}
+              />
             ))}
             {beantwoordeVragen.map(({ vraag }) => (
-              <li key={vraag.id}>
-                <div>
-                  <strong>
-                    {naam(vraag.aan_persoon_id)} zei {vraag.antwoord === "ja" || vraag.antwoord === "nee" ? ANTWOORDNAMEN[vraag.antwoord] : "iets"}
-                  </strong>
-                  <span className="hulp">op je vraag: {hernoem(vraag.tekst, hub)}</span>
-                </div>
-                <form action={bergVraagOpActie} className="knoppenrij">
-                  <input type="hidden" name="naar" value="stroom" />
-                  <input type="hidden" name="vraag" value={vraag.id} />
-                  <button type="submit" className="stil klein">
-                    Gezien
-                  </button>
-                </form>
-              </li>
+              <Kaartrij
+                plat
+                key={vraag.id}
+                titel={`${naam(vraag.aan_persoon_id)} zei ${vraag.antwoord === "ja" || vraag.antwoord === "nee" ? ANTWOORDNAMEN[vraag.antwoord] : "iets"}`}
+                onder={`op je vraag: ${hernoem(vraag.tekst, hub)}`}
+                knoppen={
+                  <form action={bergVraagOpActie}>
+                    <input type="hidden" name="naar" value="stroom" />
+                    <input type="hidden" name="vraag" value={vraag.id} />
+                    <Button type="submit" size="sm" variant="outline">
+                      Gezien
+                    </Button>
+                  </form>
+                }
+              />
             ))}
             {openPunten.map(({ rij, signalen }) => (
-              <li key={rij.signaal.id}>
-                <div>
-                  {rij.kaart ? (
-                    <Kaartkop kaart={rij.kaart} onder={wanneerVan(personen, rij)} wie={{ personen, naar: "stroom" }} />
-                  ) : (
-                    <>
-                      <strong>{hernoem(rij.signaal.tekst, hub)}</strong>
-                      <span className="hulp">{wanneerVan(personen, rij)}</span>
-                    </>
-                  )}
-                </div>
-                <div className="knoppenrij">
-                  {knoppenVoor(rij.signaal.soort)
-                    .slice(0, 2)
-                    .map((knop, index) => (
-                      <form action={reageerActie} key={knop.reactie}>
-                        <input type="hidden" name="naar" value="stroom" />
-                        {signalen.map((id) => (
-                          <input key={id} type="hidden" name="signaal" value={id} />
-                        ))}
-                        <input type="hidden" name="reactie" value={knop.reactie} />
-                        <button type="submit" className={index === 0 ? "klein" : "stil klein"}>
-                          {knop.naam}
-                        </button>
-                      </form>
-                    ))}
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={rij.signaal.id}
+                titel={rij.kaart ? rij.kaart.titel : hernoem(rij.signaal.tekst, hub)}
+                href={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined}
+                onder={wanneerVan(personen, rij)}
+                links={rij.kaart ? leesLinks(rij.kaart.kenmerken) : []}
+                wie={rij.kaart ? drager(rij.kaart) : null}
+                knoppen={knoppenVoor(rij.signaal.soort)
+                  .slice(0, 2)
+                  .map((knop, index) => (
+                    <form action={reageerActie} key={knop.reactie}>
+                      <input type="hidden" name="naar" value="stroom" />
+                      {signalen.map((id) => (
+                        <input key={id} type="hidden" name="signaal" value={id} />
+                      ))}
+                      <input type="hidden" name="reactie" value={knop.reactie} />
+                      <Button type="submit" size="sm" variant={index === 0 ? "default" : "outline"}>
+                        {knop.naam}
+                      </Button>
+                    </form>
+                  ))}
+              />
             ))}
-          </ul>
+          </Kaartlijst>
         )}
         {aantalOpen > 0 ? (
-          <p className="hulp">
-            Meer keuzes, en wat eraan komt: <Link href={VANDAAG}>Vandaag</Link>.
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+            Meer keuzes, en wat eraan komt:{" "}
+            <Link href={VANDAAG} className="underline underline-offset-2">
+              Vandaag
+            </Link>
+            .
           </p>
         ) : null}
       </Lade>
 
-      <div className="stroomkolom">
+      <div className="grid min-w-0 gap-4 ruim:col-start-1 ruim:row-start-1">
+        {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
+        {!sleutel ? <Melding soort="let-op">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; {hub.de} leest het zodra ze aanstaat.</Melding> : null}
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
-      {!sleutel ? <div className="melding fout">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; {hub.de} leest het zodra ze aanstaat.</div> : null}
+        {stroom.length === 0 ? (
+          <div className="grid min-h-40 place-items-center rounded-xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground breed:min-h-[calc(100dvh-150px)]">Nog niets gezegd. Probeer: “Finn heeft dinsdag zwemmen, zwemzak mee”.</div>
+        ) : (
+          <ol className="flex flex-col justify-end gap-3 breed:min-h-[calc(100dvh-150px)]" aria-label="Het gesprek">
+            {beurten}
+          </ol>
+        )}
 
-      {stroom.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog niets gezegd. Probeer: “Finn heeft dinsdag zwemmen, zwemzak mee”.</p>
-        </div>
-      ) : (
-        <ol className="gesprek" aria-label="Het gesprek">
-          {stroom.map((rij) =>
-            rij.soort === "gezin"
-              ? rij.regel.rol === "gebruiker"
-                ? gezinsbericht(rij.regel)
-                : gezinsantwoord(rij.regel)
-              : rij.regel.rol === "gebruiker"
-                ? eigenBericht(rij.regel)
-                : eigenAntwoord(rij.regel),
-          )}
-        </ol>
-      )}
-
-      <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} />
-      <Bijblijven regels={stroom.length} snel={snel} />
+        <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} />
+        <Bijblijven regels={stroom.length} snel={snel} />
       </div>
     </div>
   );

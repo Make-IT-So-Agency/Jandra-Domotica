@@ -1,12 +1,16 @@
 "use client";
 
+import { Lock, LockOpen, SendHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 
+import { Ballon } from "@/components/jandra/ballon";
+import { Melding } from "@/components/jandra/melding";
+import { Button } from "@/components/ui/button";
 import { passend, zoekAanzet } from "@/lib/gezin/assistent";
+import { cn } from "@/lib/utils";
 
 import { Fotoveld } from "./geheugen/fotoveld";
-import { Icoon } from "./icoon";
 import { stuurInStroomActie } from "./stroom-acties";
 import { useHub } from "./hubnaam";
 
@@ -86,54 +90,53 @@ export function Invoer({ max, anderen, namen }: { max: number; anderen: string; 
   }
 
   return (
-    <div className="invoer" data-prive={prive ? "" : undefined}>
+    <div className="sticky bottom-[calc(54px+max(4px,env(safe-area-inset-bottom)))] z-20 -mx-4 flex flex-col gap-2.5 border-t bg-background px-4 py-2 breed:bottom-0 breed:mx-0 breed:border-t-0 breed:px-0 breed:pt-2 breed:pb-3.5">
       {onderweg.length > 0 ? (
-        <ol className="gesprek onderweg" aria-label="Wordt verstuurd">
+        <ol className="flex flex-col gap-3 opacity-70" aria-label="Wordt verstuurd">
           {onderweg.map((bericht, index) => (
-            <li key={index} className={bericht.prive ? "beurt ik prive" : "beurt ik"}>
-              <div className="ballon">
-                {bericht.tekst ? <p>{bericht.tekst}</p> : null}
-                {bericht.fotos > 0 ? <p className="hulp">{bericht.fotos === 1 ? "1 foto" : `${bericht.fotos} foto's`}</p> : null}
-              </div>
-              <span className="hulp" role="status">
-                {bericht.prive ? "Enkel voor jou · " : ""}wordt verstuurd…
-              </span>
-            </li>
+            <Ballon key={index} kant="ik" prive={bericht.prive} tijd="wordt verstuurd…">
+              {bericht.tekst ? <p>{bericht.tekst}</p> : null}
+              {bericht.fotos > 0 ? <p className="text-xs text-muted-foreground">{bericht.fotos === 1 ? "1 foto" : `${bericht.fotos} foto's`}</p> : null}
+            </Ballon>
           ))}
         </ol>
       ) : null}
 
-      {fout ? (
-        <div className="melding fout" role="alert">
-          {fout}
-        </div>
-      ) : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
 
       <form
         ref={formulier}
-        className="invoerveld"
+        className={cn(
+          "relative flex flex-wrap items-end gap-1 rounded-2xl border bg-vlak p-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
+          prive && "border-dashed border-let-op/70 bg-let-op-zacht/40",
+        )}
         onSubmit={(gebeurtenis) => {
           gebeurtenis.preventDefault();
           verstuur();
         }}
       >
-        <label htmlFor="bericht" className="verborgen">
+        <label htmlFor="bericht" className="sr-only">
           Je bericht
         </label>
         {keuzes.length > 0 ? (
-          <ul id="noemlijst" className="noemlijst" role="listbox" aria-label="Wie wil je noemen">
+          <ul id="noemlijst" className="absolute bottom-full left-0 z-30 mb-2 flex min-w-56 flex-col rounded-xl border bg-popover p-1 shadow-md" role="listbox" aria-label="Wie wil je noemen">
             {keuzes.map((naam, index) => (
               <li key={naam} role="option" aria-selected={index === gekozen}>
                 {/* onMouseDown: voor het veld zijn focus verliest. */}
-                <button type="button" className={index === gekozen ? "stil klein gekozen" : "stil klein"} onMouseDown={(gebeurtenis) => gebeurtenis.preventDefault()} onClick={() => kies(naam)}>
+                <button
+                  type="button"
+                  className={cn("flex min-h-10 w-full items-center justify-between gap-4 rounded-lg px-3 text-left text-sm font-semibold", index === gekozen && "bg-accent")}
+                  onMouseDown={(gebeurtenis) => gebeurtenis.preventDefault()}
+                  onClick={() => kies(naam)}
+                >
                   @{naam}
-                  <span className="hulp">{naam === hub.roep ? "antwoordt meteen" : "krijgt een melding"}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{naam === hub.roep ? "antwoordt meteen" : "krijgt een melding"}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
-        <Fotoveld key={ronde} compact />
+        <Fotoveld key={ronde} ui />
         <textarea
           id="bericht"
           name="bericht"
@@ -142,6 +145,7 @@ export function Invoer({ max, anderen, namen }: { max: number; anderen: string; 
           maxLength={max}
           placeholder={prive ? "Enkel voor jou…" : "Zeg iets…"}
           aria-describedby="bericht-uitleg"
+          className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none self-center bg-transparent px-1.5 py-2 text-base leading-snug outline-none"
           onChange={(gebeurtenis) => {
             setAanzet(zoekAanzet(gebeurtenis.target.value, gebeurtenis.target.selectionStart ?? gebeurtenis.target.value.length));
             setGekozen(0);
@@ -173,24 +177,26 @@ export function Invoer({ max, anderen, namen }: { max: number; anderen: string; 
             }
           }}
         />
-        <button
+        <Button
           type="button"
-          className={prive ? "icoonknop slot aan" : "icoonknop slot"}
+          variant="ghost"
+          size="icon"
+          className={prive ? "bg-let-op-zacht text-let-op hover:bg-let-op-zacht" : "text-muted-foreground"}
           aria-pressed={prive}
           aria-label={prive ? "Enkel voor mij: tik om weer met het gezin te delen" : "Voor het gezin: tik om dit bericht enkel voor jou te houden"}
           title={prive ? "Enkel voor mij" : "Voor het gezin"}
           onClick={() => setPrive((was) => !was)}
         >
-          <Icoon naam={prive ? "slot" : "slot-open"} />
-        </button>
-        <button type="submit" className="icoonknop stuurknop" aria-label="Versturen" title="Versturen">
-          <Icoon naam="stuur" />
-        </button>
-        <span id="bericht-uitleg" className="verborgen">
+          {prive ? <Lock className="size-5" /> : <LockOpen className="size-5" />}
+        </Button>
+        <Button type="submit" size="icon" className="rounded-full" aria-label="Versturen" title="Versturen">
+          <SendHorizontal className="size-5" />
+        </Button>
+        <span id="bericht-uitleg" className="sr-only">
           {prive ? `Enkel voor jou en ${hub.de}.` : `${anderen} leest mee. Zeg “${hub.roep}, …” om ${hub.de} iets te vragen.`}
         </span>
         {prive ? (
-          <p className="hulp slotuitleg" role="status">
+          <p className="basis-full px-2 pb-1 text-xs text-let-op" role="status">
             Enkel voor jou, ook wat {hub.de} eruit onthoudt. Daarna staat het slotje weer open.
           </p>
         ) : null}

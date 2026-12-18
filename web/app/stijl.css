@@ -63,6 +63,10 @@
   --color-sandra: var(--sandra);
   --color-sandra-zacht: var(--sandra-zacht);
 
+  /* Dezelfde grenzen als de rest van de app: breed vanaf 900, ruim vanaf 1240. */
+  --breakpoint-breed: 900px;
+  --breakpoint-ruim: 1240px;
+
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
@@ -76,43 +80,46 @@
    element met de klasse "ui", en in elke bouwsteen zelf (die dragen data-slot,
    ook wanneer ze buiten de pagina getekend worden, zoals een menu of dialoog).
    De oude opmaak van knoppen, velden, titels, tabellen en links geldt daar
-   niet. Buiten "ui" verandert er niets. */
+   niet. Buiten "ui" verandert er niets.
+
+   Staat er in een nieuw scherm nog een oud onderdeel, zet het dan in een
+   element met de klasse "oud": daarbinnen geldt de oude opmaak weer. */
 @layer base {
-  :where(.ui, [data-slot]) :where(button, input, select, textarea, a, h1, h2, h3, table, th, td, label),
+  :where(.ui, [data-slot]) :where(button, input, select, textarea, a, h1, h2, h3, table, th, td, label):not(:where(.oud, .oud *)),
   :where(button, input, select, textarea, a, h1, h2, h3, table, th, td, label):where([data-slot]) {
     all: revert;
   }
 
-  :where(.ui, .ui *, [data-slot], [data-slot] *),
-  :where(.ui, .ui *, [data-slot], [data-slot] *)::before,
-  :where(.ui, .ui *, [data-slot], [data-slot] *)::after {
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *)),
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *))::before,
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *))::after {
     box-sizing: border-box;
     border: 0 solid var(--lijn);
     outline-color: color-mix(in oklab, var(--accent) 50%, transparent);
   }
 
-  :where(.ui, [data-slot]) :where(h1, h2, h3, h4, p, ul, ol, li, figure, blockquote, dl, dd),
+  :where(.ui, [data-slot]) :where(h1, h2, h3, h4, p, ul, ol, li, figure, blockquote, dl, dd):not(:where(.oud, .oud *)),
   :where(h1, h2, h3, h4, p, ul, ol)[data-slot] {
     margin: 0;
     padding: 0;
   }
 
-  :where(.ui, [data-slot]) :where(h1, h2, h3, h4) {
+  :where(.ui, [data-slot]) :where(h1, h2, h3, h4):not(:where(.oud, .oud *)) {
     font-size: inherit;
     font-weight: inherit;
   }
 
-  :where(.ui, [data-slot]) :where(ul, ol) {
+  :where(.ui, [data-slot]) :where(ul, ol):not(:where(.oud, .oud *)) {
     list-style: none;
   }
 
-  :where(.ui, [data-slot]) :where(a),
+  :where(.ui, [data-slot]) :where(a):not(:where(.oud, .oud *)),
   :where(a)[data-slot] {
     color: inherit;
     text-decoration: inherit;
   }
 
-  :where(.ui, [data-slot]) :where(button, input, select, textarea),
+  :where(.ui, [data-slot]) :where(button, input, select, textarea):not(:where(.oud, .oud *)),
   :where(button, input, select, textarea)[data-slot] {
     font: inherit;
     letter-spacing: inherit;
@@ -123,21 +130,17 @@
     padding: 0;
   }
 
-  :where(.ui, [data-slot]) :where(button):not(:disabled),
+  :where(.ui, [data-slot]) :where(button):not(:where(.oud, .oud *)):not(:disabled),
   :where(button)[data-slot]:not(:disabled) {
     cursor: pointer;
   }
 
-  :where(.ui, [data-slot]) :where(textarea) {
-    resize: vertical;
-  }
-
-  :where(.ui, [data-slot]) :where(img, svg, video) {
+  :where(.ui, [data-slot]) :where(img, svg, video):not(:where(.oud, .oud *)) {
     display: block;
     vertical-align: middle;
   }
 
-  :where(.ui, [data-slot]) :where(table) {
+  :where(.ui, [data-slot]) :where(table):not(:where(.oud, .oud *)) {
     border-collapse: collapse;
     text-indent: 0;
   }
