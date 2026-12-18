@@ -181,8 +181,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
           naam: null,
           paginas: [
             { pad: GEZIN, naam: "Gesprek" },
-            { pad: `${GEZIN}/vandaag`, naam: "Vandaag" },
-            { pad: `${GEZIN}/week`, naam: "De week" },
+            { pad: `${GEZIN}/planning`, naam: "Planning" },
           ],
         },
         {
@@ -207,8 +206,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
       ],
       tabs: [
         { pad: GEZIN, naam: "Gesprek", icoon: "ballon" },
-        { pad: `${GEZIN}/vandaag`, naam: "Vandaag", icoon: "zon" },
-        { pad: `${GEZIN}/week`, naam: "Week", icoon: "kalender" },
+        { pad: `${GEZIN}/planning`, naam: "Planning", icoon: "kalender" },
         { pad: `${GEZIN}/geheugen`, naam: "Geheugen", icoon: "mand" },
       ],
     });

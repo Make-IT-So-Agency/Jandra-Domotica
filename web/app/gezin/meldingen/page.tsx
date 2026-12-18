@@ -40,7 +40,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
 
   return (
     <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
-      <Paginakop titel="Meldingen" onder="Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij." />
+      <Paginakop titel="Meldingen" onder="Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt de week erbij." />
 
       {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
       {!aan ? (
@@ -122,7 +122,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
             ’s Avonds, rond 19 uur: wat morgen komt
           </Vinkveld>
           <Vinkveld name="week" value="ja" defaultChecked={instellingen.week}>
-            Op zondagavond: De week staat klaar, voor jullie overleg
+            Op zondagavond: de week staat klaar, voor jullie overleg
           </Vinkveld>
           <Vinkveld name="mail" value="ja" defaultChecked={instellingen.mail}>
             <span className="[overflow-wrap:anywhere]">Een mail naar {lid.gebruiker.email} als de melding op geen enkel toestel aankomt</span>

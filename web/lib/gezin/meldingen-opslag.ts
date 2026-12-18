@@ -259,7 +259,7 @@ export async function stuurRonde(nu: Date = new Date()): Promise<Rondeverslag> {
       const [kaarten, dragers, overleg] = await Promise.all([lijstKaarten(persoon.id), lijstDragers(), lijstVoorOverleg(persoon.id)]);
       const aantal = weekbeeld(kaarten, plus(maandagVan(dag), 7), dragers, personen).reduce((som, weekdag) => som + weekdag.items.length, 0);
       const teBespreken = overleg.bleefLiggen.length + overleg.kanNiet.length;
-      await stuur("week", { ...weekmelding(aantal, teBespreken), aantal, pad: `${WEEK}?week=volgende` });
+      await stuur("week", { ...weekmelding(aantal, teBespreken), aantal, pad: `${WEEK}?toon=overleg` });
     }
   }
 

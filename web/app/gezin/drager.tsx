@@ -5,10 +5,12 @@ import { Wiekeuze, type Wiekeus } from "@/components/jandra/wiekeuze";
 import { zetDragerActie } from "./kaart-acties";
 
 /** Wie een kaart draagt, als knopje op de kaart zelf: tik en kies iemand anders, zonder formulier. */
-export function Drager({ kaart, nu, keuzes, naar }: { kaart: string; nu: string; keuzes: Wiekeus[]; naar: "stroom" | "vandaag" }) {
+export function Drager({ kaart, nu, keuzes, naar, compact, anders }: { kaart: string; nu: string; keuzes: Wiekeus[]; naar: "stroom" | "vandaag"; compact?: boolean; anders?: { naam: string; kleur?: "jan" | "sandra" | null } }) {
   return (
     <Wiekeuze
       wat="Wie draagt het"
+      compact={compact}
+      anders={anders}
       nu={nu}
       keuzes={keuzes}
       kies={async (waarde) => {

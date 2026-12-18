@@ -8,7 +8,8 @@ import { dragerOp, type Drager, type Persoon } from "./afspraak";
 import type { Kaart } from "./geheugen";
 import { plus, volgendeKeer } from "./signalen";
 
-export const WEEK = "/gezin/week";
+/** De week is opgegaan in de planning. */
+export const WEEK = "/gezin/planning";
 
 /** De maandag van de week waarin een dag valt. */
 export function maandagVan(dag: string): string {

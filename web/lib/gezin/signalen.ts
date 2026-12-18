@@ -9,7 +9,8 @@
 import { dragerOp, type Drager, type Persoon } from "./afspraak";
 import { leesVooraf, type Herhaling, type Kaart } from "./geheugen";
 
-export const VANDAAG = "/gezin/vandaag";
+/** Vandaag is opgegaan in de planning; de naam bleef waar ze al gebruikt werd. */
+export const VANDAAG = "/gezin/planning";
 
 /** Hoeveel nieuwe signalen één persoon per dag hoogstens krijgt; de rest wacht. */
 export const PLAFOND = 8;

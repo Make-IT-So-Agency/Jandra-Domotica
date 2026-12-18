@@ -34,7 +34,7 @@ export default async function Meeleespagina({ searchParams }: { searchParams: Pr
     <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
       <Paginakop
         titel="Meelezen"
-        onder={`${hub.De} leest mee uit wat andere delen van de app al bijhouden, zodat niemand het twee keer moet ingeven. Wat ze leest, wordt een gewone kaart voor het hele gezin: ze staat op Vandaag en in De week, met haar bron erbij.`}
+        onder={`${hub.De} leest mee uit wat andere delen van de app al bijhouden, zodat niemand het twee keer moet ingeven. Wat ze leest, wordt een gewone kaart voor het hele gezin: ze staat in de planning, met haar bron erbij.`}
       />
       {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 

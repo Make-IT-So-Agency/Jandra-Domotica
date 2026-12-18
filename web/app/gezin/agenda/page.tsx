@@ -61,7 +61,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                       <>
                         leest {hub.de}, voor{" "}
                         <Link href={WEEK} className="underline underline-offset-2">
-                          De week
+                          de planning
                         </Link>
                       </>
                     ) : (
@@ -109,7 +109,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                     [
                       [`maakt één eigen agenda “${AGENDANAAM}”`, "Enkel daarin schrijft en leest ze: de afspraken en ritmes die jij in Gezin mag zien. Wat je er zelf in zet of wijzigt, wordt een kaart voor het hele gezin."],
                       ["leest je andere agenda’s niet", `Titels, plaatsen en genodigden van je eigen afspraken ziet ${hub.de} nooit. Daar vraagt ze Google geen toestemming voor.`],
-                      ["ziet wanneer je bezet bent, als je dat aanvinkt", "Enkel begin en einde. Het gezin ziet die blokken in De week. Ze worden niet bewaard en gaan niet naar de AI-dienst."],
+                      ["ziet wanneer je bezet bent, als je dat aanvinkt", "Enkel begin en einde. Het gezin ziet die blokken in de planning. Ze worden niet bewaard en gaan niet naar de AI-dienst."],
                       ["bewaart je toestemming versleuteld", "Ontkoppelen trekt ze in bij Google en wist ze hier."],
                     ] as const
                   ).map(([wat, betekent]) => (

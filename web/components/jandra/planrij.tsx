@@ -1,0 +1,82 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
+
+/**
+ * Eén regel in een planning: links het rondje om af te vinken, dan het uur en
+ * de titel, rechts wie het draagt en het menu. Ongeveer 48 pixels hoog.
+ */
+export function Planrij({
+  vink,
+  uur,
+  titel,
+  href,
+  onder,
+  klaar,
+  wie,
+  menu,
+}: {
+  /** Het rondje links. Zonder: een puntje, voor iets waar wie kijkt niets aan moet doen. */
+  vink?: ReactNode;
+  uur?: string;
+  titel: string;
+  href?: string;
+  onder?: ReactNode;
+  klaar?: boolean;
+  wie?: ReactNode;
+  menu?: ReactNode;
+}) {
+  const naam = cn("block truncate font-heading text-[0.95rem] leading-tight font-medium", klaar && "text-muted-foreground line-through");
+  return (
+    <li className="flex min-h-12 items-center gap-1 border-b py-0.5 last:border-b-0">
+      {vink ?? (
+        <span className="grid size-10 shrink-0 place-items-center" aria-hidden="true">
+          <span className="size-1.5 rounded-full bg-border" />
+        </span>
+      )}
+      {uur ? <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{uur}</span> : null}
+      <div className="min-w-0 flex-1">
+        {href ? (
+          <Link href={href} className={cn(naam, "underline-offset-4 hover:underline")}>
+            {titel}
+          </Link>
+        ) : (
+          <span className={naam}>{titel}</span>
+        )}
+        {onder ? <p className="truncate text-xs text-muted-foreground">{onder}</p> : null}
+      </div>
+      {wie}
+      {menu}
+    </li>
+  );
+}
+
+/** Het rondje van een rij: leeg om te doen, gestippeld om te zien, gevuld als het klaar is. */
+export function Vinkrondje({ soort }: { soort: "doen" | "zien" | "klaar" }) {
+  return (
+    <span
+      className={cn(
+        "grid size-[22px] place-items-center rounded-full border-2 text-[11px] leading-none font-bold transition-colors",
+        soort === "klaar" ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/70 text-transparent group-hover/vink:border-primary group-hover/vink:text-primary",
+        soort === "zien" && "border-dashed",
+      )}
+      aria-hidden="true"
+    >
+      ✓
+    </span>
+  );
+}
+
+/** De kop boven de rijen van één dag. */
+export function Dagkop({ id, naam, datum, soort, children }: { id?: string; naam: string; datum?: string; soort?: "vandaag" | "laat"; children?: ReactNode }) {
+  return (
+    <h2 id={id} className={cn("flex scroll-mt-40 items-baseline justify-between gap-2 pt-3 pb-0.5 font-heading text-sm font-bold first-letter:uppercase breed:scroll-mt-28", soort === "vandaag" && "text-primary", soort === "laat" && "text-destructive")}>
+      <span>
+        {naam}
+        {datum ? <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">{datum}</span> : null}
+      </span>
+      {children}
+    </h2>
+  );
+}

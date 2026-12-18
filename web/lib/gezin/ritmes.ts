@@ -57,7 +57,7 @@ export const BEGINRITME: Ritmevoorstel[] = [
   jaar("contracten:verzekeringen", "verzekeringen", 11, "Verzekeringen overlopen", "Klopt wat verzekerd is nog met wat jullie hebben?"),
   { sleutel: "budget:maand", taak: "sparen", titel: "Budget van de maand bekijken", reden: "Kort samen kijken wat erin en eruit ging.", herhaling: "maandelijks" },
   jaar("abonnementen:jaar", "abonnementen", 1, "Abonnementen overlopen: wat mag weg?", "Eén keer per jaar opzeggen wat niemand nog gebruikt."),
-  { sleutel: "agenda:weekoverleg", taak: "gezinsagenda", titel: "Weekoverleg: de week overlopen", reden: "Het vaste kwartier per week, met De week erbij.", herhaling: "wekelijks", weekdag: 0 },
+  { sleutel: "agenda:weekoverleg", taak: "gezinsagenda", titel: "Weekoverleg: de week overlopen", reden: "Het vaste kwartier per week, met de planning erbij.", herhaling: "wekelijks", weekdag: 0 },
   { sleutel: "verjaardagen:maand", taak: "verjaardagen", titel: "Verjaardagen van volgende maand: cadeaus voorzien", reden: "Een maand vooraf kijken wie jarig is, dan komt geen cadeau te laat.", herhaling: "maandelijks" },
   jaar("feest:sinterklaas", "feestdagen", 11, "Sinterklaas voorbereiden", "Brieven, cadeaus en wie waar viert."),
   jaar("feest:kerst", "feestdagen", 12, "Kerst en nieuwjaar voorbereiden", "Wie komt, wat eten jullie, welke cadeaus."),
