@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Paginakop, Paneel, Stappen, Veld } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vandaag } from "@/lib/gezin/afspraak";
 import { GEHEUGEN, ondertitel } from "@/lib/gezin/geheugen";
 import { kaartenMetNummers } from "@/lib/gezin/geheugen-opslag";
@@ -23,14 +29,14 @@ export const metadata: Metadata = { title: "Mail" };
 const moment = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" }).format(new Date(tijd));
 
 /** Eén knop is één formulier: de keuze reist mee als verborgen veld. */
-function keuzeknop(actie: (formulier: FormData) => Promise<void>, id: string, keuze: string, tekst: string, klasse: string) {
+function keuzeknop(actie: (formulier: FormData) => Promise<void>, id: string, keuze: string, tekst: string, soort: "eerste" | "gewoon" | "gevaar" = "gewoon") {
   return (
     <form action={actie} key={keuze}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="keuze" value={keuze} />
-      <button type="submit" className={klasse}>
+      <Button type="submit" size="sm" variant={soort === "eerste" ? "default" : soort === "gevaar" ? "destructive" : "outline"} className="h-auto min-h-8 py-1 whitespace-normal">
         {tekst}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -66,227 +72,240 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
   const ingesteld = geheim.aanwezig && geheim.leesbaar;
   const adres = (process.env.AUTH_URL ?? "").trim().replace(/\/+$/, "");
 
-  return (
-    <>
-      <h1>Mail</h1>
-      <p className="inleiding">
-        Wat jullie naar {hub.de} doorsturen, leest ze zoals een bericht in de chat: een factuur wordt iets te doen met bedrag en vervaldag, een brief van school een gebeurtenis. De mail zelf blijft in jullie mailbox.
-      </p>
+  const hulp = "text-xs text-muted-foreground";
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+  return (
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop
+        titel="Mail"
+        onder={`Wat jullie naar ${hub.de} doorsturen, leest ze zoals een bericht in het gesprek: een factuur wordt iets te doen met bedrag en vervaldag, een brief van school een gebeurtenis. De mail zelf blijft in jullie mailbox.`}
+      />
+
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
       {!ingesteld ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           {geheim.aanwezig ? "Het geheim van Resend is niet meer te lezen (AUTH_SECRET is gewijzigd). Geef het opnieuw in." : "Mail ontvangen is nog niet ingesteld."} {beheerder ? "Dat doe je onderaan deze pagina." : "De hoofdbeheerder doet dat één keer."}
-        </div>
+        </Melding>
       ) : null}
 
       {wachtend.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="wacht">
-          <h2 id="wacht">Wacht op jullie keuze</h2>
-          <p className="hulp">{hub.De} las deze mails nog niet. Ze kent enkel de afzender en het onderwerp.</p>
-          <ul className="signalen">
+        <Paneel titel="Wacht op jullie keuze" id="wacht" uitleg={`${hub.De} las deze mails nog niet. Ze kent enkel de afzender en het onderwerp.`}>
+          <Kaartlijst plat>
             {wachtend.map((mail) => (
-              <li key={mail.id} className="signaal">
-                <div>
-                  <strong>{mail.onderwerp || "(geen onderwerp)"}</strong>
-                  <span className="hulp">{[afzender(mail), moment(mail.created_at), mail.bijlagen > 0 ? (mail.bijlagen === 1 ? "1 bijlage" : `${mail.bijlagen} bijlagen`) : ""].filter(Boolean).join(" · ")}</span>
-                  <p>{REDENNAMEN[mail.reden ?? "onbekend"]}</p>
-                </div>
-                <div className="knoppenrij">
-                  {keuzeknop(beslisMailActie, mail.id, "altijd", "Altijd van dit adres", "klein")}
-                  {keuzeknop(beslisMailActie, mail.id, "domein", `Altijd van ${domeinVan(mail.van)}`, "stil klein")}
-                  {keuzeknop(beslisMailActie, mail.id, "melding", `Enkel melden, met een knop naar ${domeinVan(mail.van).slice(1)}`, "stil klein")}
-                  {keuzeknop(beslisMailActie, mail.id, "eens", "Enkel deze", "stil klein")}
-                  {keuzeknop(beslisMailActie, mail.id, "weg", "Weg", "stil klein")}
-                  {keuzeknop(beslisMailActie, mail.id, "nooit", "Nooit van dit adres", "stil klein gevaar")}
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={mail.id}
+                titel={mail.onderwerp || "(geen onderwerp)"}
+                onder={[afzender(mail), moment(mail.created_at), mail.bijlagen > 0 ? (mail.bijlagen === 1 ? "1 bijlage" : `${mail.bijlagen} bijlagen`) : ""].filter(Boolean).join(" · ")}
+                knoppen={
+                  <>
+                    {keuzeknop(beslisMailActie, mail.id, "altijd", "Altijd van dit adres", "eerste")}
+                    {keuzeknop(beslisMailActie, mail.id, "domein", `Altijd van ${domeinVan(mail.van)}`)}
+                    {keuzeknop(beslisMailActie, mail.id, "melding", `Enkel melden, met een knop naar ${domeinVan(mail.van).slice(1)}`)}
+                    {keuzeknop(beslisMailActie, mail.id, "eens", "Enkel deze")}
+                    {keuzeknop(beslisMailActie, mail.id, "weg", "Weg")}
+                    {keuzeknop(beslisMailActie, mail.id, "nooit", "Nooit van dit adres", "gevaar")}
+                  </>
+                }
+              >
+                {REDENNAMEN[mail.reden ?? "onbekend"]}
+              </Kaartrij>
             ))}
-          </ul>
-        </section>
+          </Kaartlijst>
+        </Paneel>
       ) : null}
 
       {bezig.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="bezig">
-          <h2 id="bezig">Nog te lezen</h2>
-          <ul className="signalen">
+        <Paneel titel="Nog te lezen" id="bezig">
+          <Kaartlijst plat>
             {bezig.map((mail) => (
-              <li key={mail.id} className={mail.staat === "mislukt" ? "signaal te-laat" : "signaal"}>
-                <div>
-                  <strong>{mail.onderwerp || "(geen onderwerp)"}</strong>
-                  <span className="hulp">{[afzender(mail), moment(mail.created_at), mail.staat === "mislukt" ? "lezen mislukt" : `${hub.de} leest ze zo meteen, of vannacht`].join(" · ")}</span>
-                  {mail.laatste_fout ? <p>{mail.laatste_fout}</p> : null}
-                </div>
-                <div className="knoppenrij">
-                  {keuzeknop(herneemMailActie, mail.id, "opnieuw", "Nu lezen", "stil klein")}
-                  {keuzeknop(herneemMailActie, mail.id, "weg", "Weg", "stil klein")}
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={mail.id}
+                titel={mail.onderwerp || "(geen onderwerp)"}
+                vlag={mail.staat === "mislukt" ? <Badge variant="destructive">lezen mislukt</Badge> : null}
+                onder={[afzender(mail), moment(mail.created_at), mail.staat === "mislukt" ? "" : `${hub.de} leest ze zo meteen, of vannacht`].filter(Boolean).join(" · ")}
+                knoppen={
+                  <>
+                    {keuzeknop(herneemMailActie, mail.id, "opnieuw", "Nu lezen")}
+                    {keuzeknop(herneemMailActie, mail.id, "weg", "Weg")}
+                  </>
+                }
+              >
+                {mail.laatste_fout || null}
+              </Kaartrij>
             ))}
-          </ul>
-        </section>
+          </Kaartlijst>
+        </Paneel>
       ) : null}
 
-      <section className="kaart vandaagblok" aria-labelledby="gelezen">
-        <h2 id="gelezen">Gelezen</h2>
+      <Paneel titel="Gelezen" id="gelezen">
         {gelezen.length === 0 ? (
-          <p className="leeg">Nog niets. Stuur een mail door naar het ontvangstadres van {hub.de}.</p>
+          <p className="text-sm text-muted-foreground">Nog niets. Stuur een mail door naar het ontvangstadres van {hub.de}.</p>
         ) : (
-          <ul className="signalen">
+          <Kaartlijst plat>
             {gelezen.map((mail) => {
               const onthouden = mail.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: kaart.get(rij.id)!, wat: rij.wat }] : []));
               const gewist = mail.bewijs.kaarten.length > 0 && onthouden.length === 0;
               return (
-                <li key={mail.id} className="signaal">
-                  <div>
-                    <strong>{mail.onderwerp || "(geen onderwerp)"}</strong>
-                    <span className="hulp">
-                      {[afzender(mail), mail.van_persoon_id ? `doorgestuurd door ${personen.find((persoon) => persoon.id === mail.van_persoon_id)?.naam ?? "een gezinslid"}` : "", moment(mail.created_at)].filter(Boolean).join(" · ")}
-                    </span>
+                <Kaartrij
+                  plat
+                  key={mail.id}
+                  titel={mail.onderwerp || "(geen onderwerp)"}
+                  onder={[afzender(mail), mail.van_persoon_id ? `doorgestuurd door ${personen.find((persoon) => persoon.id === mail.van_persoon_id)?.naam ?? "een gezinslid"}` : "", moment(mail.created_at)].filter(Boolean).join(" · ")}
+                >
+                  <div className="flex flex-col gap-1.5">
                     {onthouden.length > 0 ? (
-                      <ul className="bewijs">
+                      <Kaartlijst>
                         {onthouden.map(({ rij, wat }) => (
-                          <li key={rij.id}>
-                            <Link href={`${GEHEUGEN}/kaart/${rij.id}`}>{rij.titel}</Link>
-                            <span className="hulp"> {[ondertitel(rij, personen, dag), wat === "bijgewerkt" ? "bijgewerkt" : ""].filter(Boolean).join(" · ")}</span>
-                          </li>
+                          <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={[ondertitel(rij, personen, dag), wat === "bijgewerkt" ? "bijgewerkt" : ""].filter(Boolean).join(" · ")} />
                         ))}
-                      </ul>
+                      </Kaartlijst>
                     ) : (
-                      <p className="hulp">{gewist ? `Wat ${hub.de} hieruit onthield, is intussen gewist.` : mail.bewijs.dubbels.length > 0 ? `Dat wist ${hub.de} al.` : "Niets om te onthouden."}</p>
+                      <span className={hulp}>{gewist ? `Wat ${hub.de} hieruit onthield, is intussen gewist.` : mail.bewijs.dubbels.length > 0 ? `Dat wist ${hub.de} al.` : "Niets om te onthouden."}</span>
                     )}
-                    {mail.overgeslagen > 0 ? <p className="hulp">{mail.overgeslagen === 1 ? `Eén bijlage las ${hub.de} niet` : `${mail.overgeslagen} bijlagen las ${hub.de} niet`}: te groot, te veel, of geen pdf of foto.</p> : null}
+                    {mail.overgeslagen > 0 ? <span className={hulp}>{mail.overgeslagen === 1 ? `Eén bijlage las ${hub.de} niet` : `${mail.overgeslagen} bijlagen las ${hub.de} niet`}: te groot, te veel, of geen pdf of foto.</span> : null}
                   </div>
-                </li>
+                </Kaartrij>
               );
             })}
-          </ul>
+          </Kaartlijst>
         )}
-        <p className="hulp">Klopt er iets niet, open dan de kaart en verbeter of wis ze daar. {hub.De} leest hoogstens {MAX_MAILS_PER_DAG} mails per dag; wat erbovenop komt, leest ze de volgende nacht.</p>
-      </section>
-
-      <section className="kaart vandaagblok" aria-labelledby="afzenders">
-        <h2 id="afzenders">Van wie {hub.de} mail leest</h2>
-        <p className="hulp">
-          Wat jullie zelf doorsturen vanaf het adres waarmee jullie aanmelden, leest {hub.de} altijd. Van ieder ander enkel als die hier toegelaten is; al de rest wacht op jullie keuze.
+        <p className={`${hulp} mt-3 border-t pt-3`}>
+          Klopt er iets niet, open dan de kaart en verbeter of wis ze daar. {hub.De} leest hoogstens {MAX_MAILS_PER_DAG} mails per dag; wat erbovenop komt, leest ze de volgende nacht.
         </p>
-        {afzenders.length > 0 ? (
-          <ul className="signalen">
-            {afzenders.map((regel) => (
-              <li key={regel.adres} className="signaal">
-                <div>
-                  <strong>{regel.adres.startsWith("@") ? `iedereen van ${regel.adres}` : regel.adres}</strong>
-                  <span className="hulp">
-                    {regel.staat === "toegelaten"
+      </Paneel>
+
+      <Paneel
+        titel={`Van wie ${hub.de} mail leest`}
+        id="afzenders"
+        uitleg={`Wat jullie zelf doorsturen vanaf het adres waarmee jullie aanmelden, leest ${hub.de} altijd. Van ieder ander enkel als die hier toegelaten is; al de rest wacht op jullie keuze.`}
+      >
+        <div className="flex flex-col gap-4">
+          {afzenders.length > 0 ? (
+            <Kaartlijst plat>
+              {afzenders.map((regel) => (
+                <Kaartrij
+                  plat
+                  key={regel.adres}
+                  titel={regel.adres.startsWith("@") ? `iedereen van ${regel.adres}` : regel.adres}
+                  onder={
+                    regel.staat === "toegelaten"
                       ? `toegelaten: ${hub.de} leest wat van hier komt`
                       : regel.staat === "melding"
                         ? `enkel melden: een kaart met een knop naar ${regel.site ?? (regel.adres.startsWith("@") ? regel.adres.slice(1) : domeinVan(regel.adres).slice(1))}${regel.taak_id && taaknaam.get(regel.taak_id) ? `, bij de taak “${taaknaam.get(regel.taak_id)}”` : ", bij geen taak"}`
-                        : "geblokkeerd"}
-                  </span>
-                </div>
-                <form action={wisAfzenderActie} className="knoppenrij">
-                  <input type="hidden" name="adres" value={regel.adres} />
-                  <button type="submit" className="stil klein">
-                    Weghalen
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <form action={voegAfzenderToeActie} style={{ marginTop: 14 }}>
-          <label htmlFor="adres">Een adres of een domein</label>
-          <input id="adres" name="adres" type="text" inputMode="email" autoComplete="off" spellCheck={false} maxLength={320} placeholder="juf@school.be of @school.be" required />
-          <label htmlFor="staat">Wat {hub.de} ermee doet</label>
-          <select id="staat" name="staat" defaultValue="toegelaten">
-            <option value="toegelaten">Toelaten: {hub.de} leest wat van hier komt</option>
-            <option value="melding">Enkel melden: geen lezen, wel een kaart met een knop naar hun site</option>
-            <option value="geblokkeerd">Blokkeren: wat van hier komt, gaat ongelezen weg</option>
-          </select>
-          <p className="hulp">
-            “Enkel melden” is voor wie enkel een verwittiging met een link stuurt, zoals het platform van de school: het bericht zelf lees je daar. De twee velden hieronder gelden enkel dan.
-          </p>
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="site">Site waar de knop naartoe mag (als die anders is dan het domein)</label>
-              <input id="site" name="site" type="text" autoComplete="off" spellCheck={false} maxLength={253} placeholder="gimme.eu" />
+                        : "geblokkeerd"
+                  }
+                  knoppen={
+                    <form action={wisAfzenderActie}>
+                      <input type="hidden" name="adres" value={regel.adres} />
+                      <Button type="submit" size="sm" variant="outline">
+                        Weghalen
+                      </Button>
+                    </form>
+                  }
+                />
+              ))}
+            </Kaartlijst>
+          ) : null}
+          <form action={voegAfzenderToeActie} className={`flex flex-col gap-3 ${afzenders.length > 0 ? "border-t pt-4" : ""}`}>
+            <Veld naam="Een adres of een domein" voor="adres">
+              <Input id="adres" name="adres" type="text" inputMode="email" autoComplete="off" spellCheck={false} maxLength={320} placeholder="juf@school.be of @school.be" required />
+            </Veld>
+            <Veld
+              naam={`Wat ${hub.de} ermee doet`}
+              voor="staat"
+              uitleg="“Enkel melden” is voor wie enkel een verwittiging met een link stuurt, zoals het platform van de school: het bericht zelf lees je daar. De twee velden hieronder gelden enkel dan."
+            >
+              <NativeSelect id="staat" name="staat" defaultValue="toegelaten">
+                <NativeSelectOption value="toegelaten">Toelaten: {hub.de} leest wat van hier komt</NativeSelectOption>
+                <NativeSelectOption value="melding">Enkel melden: geen lezen, wel een kaart met een knop naar hun site</NativeSelectOption>
+                <NativeSelectOption value="geblokkeerd">Blokkeren: wat van hier komt, gaat ongelezen weg</NativeSelectOption>
+              </NativeSelect>
+            </Veld>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Veld naam="Site waar de knop naartoe mag" voor="site" uitleg="Enkel als die anders is dan het domein.">
+                <Input id="site" name="site" type="text" autoComplete="off" spellCheck={false} maxLength={253} placeholder="gimme.eu" />
+              </Veld>
+              <Veld naam="Hoort bij taak" voor="taak">
+                <NativeSelect id="taak" name="taak" defaultValue="">
+                  <NativeSelectOption value="">geen: het komt bij jullie allebei</NativeSelectOption>
+                  {taken
+                    .filter((taak) => taak.actief)
+                    .map((taak) => (
+                      <NativeSelectOption key={taak.id} value={taak.id}>
+                        {taak.naam}
+                      </NativeSelectOption>
+                    ))}
+                </NativeSelect>
+              </Veld>
             </div>
-            <div>
-              <label htmlFor="taak">Hoort bij taak</label>
-              <select id="taak" name="taak" defaultValue="">
-                <option value="">geen: het komt bij jullie allebei</option>
-                {taken
-                  .filter((taak) => taak.actief)
-                  .map((taak) => (
-                    <option key={taak.id} value={taak.id}>
-                      {taak.naam}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
-          <div className="knoppenrij">
-            <button type="submit">Bewaren</button>
-          </div>
-        </form>
-      </section>
+            <Button type="submit" className="self-start">
+              Bewaren
+            </Button>
+          </form>
+        </div>
+      </Paneel>
 
       {beheerder ? (
-        <section className="kaart vandaagblok" aria-labelledby="instellen">
-          <h2 id="instellen">Instellen</h2>
-          <ol className="hulp">
-            <li>Zet bij Resend ontvangen aan en noteer het ontvangstadres (het eindigt op .resend.app, of op een eigen domein).</li>
-            <li>
-              Maak bij Resend een webhook voor “email.received” naar <strong>{adres ? `${adres}${MAILINGANG}` : `het adres van de app, gevolgd door ${MAILINGANG}`}</strong>.
-            </li>
-            <li>Plak het geheim van die webhook hieronder.</li>
-            <li>Laat de gezinsmailbox alles doorsturen naar het ontvangstadres, of stuur zelf door wat {hub.de} moet lezen.</li>
-          </ol>
-          <form action={bewaarMailgeheimActie}>
-            <input type="hidden" name="welk" value="geheim" />
-            <label htmlFor="geheim">{ingesteld ? `Een nieuw geheim van de webhook (het huidige eindigt op ${geheim.zichtbaar})` : "Het geheim van de webhook"}</label>
-            <input id="geheim" name="waarde" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="whsec_…" required />
-            <div className="knoppenrij">
-              <button type="submit">{ingesteld ? "Vervangen" : "Bewaren"}</button>
-            </div>
-          </form>
-          {geheim.aanwezig ? (
-            <form action={wisMailgeheimActie} className="knoppenrij" style={{ marginTop: "0.75rem" }}>
+        <Paneel titel="Instellen" id="instellen">
+          <div className="flex flex-col gap-4">
+            <Stappen>
+              <li>Zet bij Resend ontvangen aan en noteer het ontvangstadres (het eindigt op .resend.app, of op een eigen domein).</li>
+              <li>
+                Maak bij Resend een webhook voor “email.received” naar <strong>{adres ? `${adres}${MAILINGANG}` : `het adres van de app, gevolgd door ${MAILINGANG}`}</strong>.
+              </li>
+              <li>Plak het geheim van die webhook hieronder.</li>
+              <li>Laat de gezinsmailbox alles doorsturen naar het ontvangstadres, of stuur zelf door wat {hub.de} moet lezen.</li>
+            </Stappen>
+            <form action={bewaarMailgeheimActie} className="flex flex-col gap-2">
               <input type="hidden" name="welk" value="geheim" />
-              <button type="submit" className="stil klein gevaar">
-                Geheim wissen
-              </button>
+              <Veld naam={ingesteld ? `Een nieuw geheim van de webhook (het huidige eindigt op ${geheim.zichtbaar})` : "Het geheim van de webhook"} voor="geheim">
+                <div className="flex flex-wrap gap-2">
+                  <Input id="geheim" name="waarde" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="whsec_…" required className="min-w-40 flex-1" />
+                  <Button type="submit">{ingesteld ? "Vervangen" : "Bewaren"}</Button>
+                </div>
+              </Veld>
             </form>
-          ) : null}
+            {geheim.aanwezig ? (
+              <form action={wisMailgeheimActie}>
+                <input type="hidden" name="welk" value="geheim" />
+                <Button type="submit" size="sm" variant="destructive">
+                  Geheim wissen
+                </Button>
+              </form>
+            ) : null}
 
-          <form action={bewaarMailgeheimActie} style={{ marginTop: 18 }}>
-            <input type="hidden" name="welk" value="sleutel" />
-            <label htmlFor="resend">{sleutel.aanwezig ? `Een nieuwe sleutel van Resend (de huidige eindigt op ${sleutel.zichtbaar})` : "Een sleutel van Resend om ontvangen mail te lezen"}</label>
-            <input id="resend" name="waarde" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="re_…" required />
-            <div className="knoppenrij">
-              <button type="submit" className="stil">
-                {sleutel.aanwezig ? "Vervangen" : "Bewaren"}
-              </button>
-            </div>
-          </form>
-          <p className="hulp" style={{ margin: "0.75rem 0 0" }}>
-            {resend === "app"
-              ? `${hub.De} leest ontvangen mail met de sleutel die hier bewaard is.`
-              : resend === "omgeving"
-                ? `${hub.De} gebruikt nu de sleutel waarmee ze mail verstuurt. Mag die enkel versturen, geef hier dan een sleutel met volledige toegang in.`
-                : `Er is nog geen sleutel van Resend. Zonder kan ${hub.de} geen mail ophalen.`}{" "}
-            Beide gaan versleuteld de databank in; daarna zie je enkel de laatste vier tekens.
-          </p>
-          {sleutel.aanwezig ? (
-            <form action={wisMailgeheimActie} className="knoppenrij" style={{ marginTop: "0.75rem" }}>
+            <form action={bewaarMailgeheimActie} className="flex flex-col gap-2 border-t pt-4">
               <input type="hidden" name="welk" value="sleutel" />
-              <button type="submit" className="stil klein gevaar">
-                Sleutel wissen
-              </button>
+              <Veld naam={sleutel.aanwezig ? `Een nieuwe sleutel van Resend (de huidige eindigt op ${sleutel.zichtbaar})` : "Een sleutel van Resend om ontvangen mail te lezen"} voor="resend">
+                <div className="flex flex-wrap gap-2">
+                  <Input id="resend" name="waarde" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="re_…" required className="min-w-40 flex-1" />
+                  <Button type="submit" variant="outline">
+                    {sleutel.aanwezig ? "Vervangen" : "Bewaren"}
+                  </Button>
+                </div>
+              </Veld>
             </form>
-          ) : null}
-        </section>
+            <p className={hulp}>
+              {resend === "app"
+                ? `${hub.De} leest ontvangen mail met de sleutel die hier bewaard is.`
+                : resend === "omgeving"
+                  ? `${hub.De} gebruikt nu de sleutel waarmee ze mail verstuurt. Mag die enkel versturen, geef hier dan een sleutel met volledige toegang in.`
+                  : `Er is nog geen sleutel van Resend. Zonder kan ${hub.de} geen mail ophalen.`}{" "}
+              Beide gaan versleuteld de databank in; daarna zie je enkel de laatste vier tekens.
+            </p>
+            {sleutel.aanwezig ? (
+              <form action={wisMailgeheimActie}>
+                <input type="hidden" name="welk" value="sleutel" />
+                <Button type="submit" size="sm" variant="destructive">
+                  Sleutel wissen
+                </Button>
+              </form>
+            ) : null}
+          </div>
+        </Paneel>
       ) : null}
-    </>
+    </div>
   );
 }

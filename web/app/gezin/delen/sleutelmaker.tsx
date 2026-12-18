@@ -1,5 +1,9 @@
 "use client";
 
+import { Melding } from "@/components/jandra/melding";
+import { Veld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -27,38 +31,41 @@ export function Sleutelmaker() {
   }
 
   return (
-    <div>
-      {fout ? <div className="melding fout">{fout}</div> : null}
+    <div className="flex flex-col gap-3">
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
       {sleutel ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           <p>
             <strong>Je sleutel. Je ziet ze enkel nu.</strong> Kopieer ze meteen in de Opdracht.
           </p>
-          <p>
-            <code style={{ wordBreak: "break-all" }}>{sleutel}</code>
+          <p className="my-2">
+            <code className="rounded bg-vlak px-1.5 py-0.5 break-all">{sleutel}</code>
           </p>
-          <div className="knoppenrij">
-            <button
+          <div className="flex flex-wrap gap-2">
+            <Button
               type="button"
-              className="klein"
+              size="sm"
               onClick={async () => {
                 await navigator.clipboard.writeText(sleutel).catch(() => {});
                 setGekopieerd(true);
               }}
             >
               {gekopieerd ? "Gekopieerd" : "Kopiëren"}
-            </button>
-            <button type="button" className="stil klein" onClick={() => setSleutel(null)}>
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setSleutel(null)}>
               Ik heb ze, verberg
-            </button>
+            </Button>
           </div>
-        </div>
+        </Melding>
       ) : null}
-      <label htmlFor="sleutelnaam">Nieuwe sleutel voor</label>
-      <input id="sleutelnaam" value={naam} maxLength={60} placeholder="iPhone Sandra" onChange={(gebeurtenis) => setNaam(gebeurtenis.target.value)} />
-      <button type="button" onClick={maak} disabled={bezig} style={{ marginTop: 10 }}>
-        {bezig ? "Bezig…" : "Sleutel maken"}
-      </button>
+      <Veld naam="Nieuwe sleutel voor" voor="sleutelnaam">
+        <div className="flex flex-wrap gap-2">
+          <Input id="sleutelnaam" value={naam} maxLength={60} placeholder="iPhone Sandra" onChange={(gebeurtenis) => setNaam(gebeurtenis.target.value)} className="min-w-40 flex-1" />
+          <Button type="button" onClick={maak} disabled={bezig}>
+            {bezig ? "Bezig…" : "Sleutel maken"}
+          </Button>
+        </div>
+      </Veld>
     </div>
   );
 }

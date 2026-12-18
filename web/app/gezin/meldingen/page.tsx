@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Paginakop, Paneel, Vinkveld } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { dagTekst } from "@/lib/gezin/afspraak";
 import { MELDNAMEN, toestelstand } from "@/lib/gezin/meldingen";
 import { laatsteMeldingen, leesInstellingen, lijstToestellen, meldingenStaanAan, meldsleutelstand, publiekeSleutel } from "@/lib/gezin/meldingen-opslag";
@@ -31,116 +36,121 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
   const [aan, sleutel, stand] = await Promise.all([meldingenStaanAan(), publiekeSleutel(), meldsleutelstand()]);
   const beheerder = isHoofdbeheerder(lid.gebruiker);
 
-  return (
-    <>
-      <h1>Meldingen</h1>
-      <p className="inleiding">Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij.</p>
+  const hulp = "text-xs text-muted-foreground";
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+  return (
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop titel="Meldingen" onder="Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij." />
+
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
       {!aan ? (
-        <form action={zetMeldingenAanActie} className="melding fout">
-          <span>
+        <form action={zetMeldingenAanActie} className="flex flex-col gap-2">
+          <Melding soort="fout">
             {!stand.adres
               ? "Meldingen kunnen hier niet aan: de app heeft geen adres dat met https begint (AUTH_URL)."
               : stand.bron === "onleesbaar"
                 ? "De sleutels voor de meldingen zijn niet meer te lezen (AUTH_SECRET is gewijzigd). Maak nieuwe; daarna zet elk toestel meldingen opnieuw aan."
                 : "Meldingen staan nog niet aan op de server."}{" "}
             {stand.adres && !beheerder ? "De hoofdbeheerder zet ze één keer aan voor het hele gezin." : ""} {mailStaatAan() ? "Tot dan komt de bundel per mail." : ""}
-          </span>
-          {stand.adres && beheerder ? <button type="submit">Meldingen aanzetten voor het gezin</button> : null}
+          </Melding>
+          {stand.adres && beheerder ? (
+            <Button type="submit" className="self-start">
+              Meldingen aanzetten voor het gezin
+            </Button>
+          ) : null}
         </form>
       ) : null}
 
-      <section className="kaart vandaagblok" aria-labelledby="dit-toestel">
-        <h2 id="dit-toestel">Dit toestel</h2>
-        {aan && sleutel ? <Toestelknop sleutel={sleutel} bekend={toestellen.map((toestel) => toestel.eindpunt)} /> : <p className="hulp">Zodra meldingen aanstaan op de server, kan je ze hier aanzetten voor dit toestel.</p>}
-        <p className="hulp">Op je gsm zet je Jandra best eerst op je beginscherm: in het menu van je browser, “Toevoegen aan beginscherm” of “App installeren”. Dan opent {hub.de} als een app.</p>
-      </section>
+      <Paneel titel="Dit toestel" id="dit-toestel">
+        <div className="flex flex-col gap-3">
+          {aan && sleutel ? <Toestelknop sleutel={sleutel} bekend={toestellen.map((toestel) => toestel.eindpunt)} /> : <p className="text-sm text-muted-foreground">Zodra meldingen aanstaan op de server, kan je ze hier aanzetten voor dit toestel.</p>}
+          <p className={hulp}>Op je gsm zet je Jandra best eerst op je beginscherm: in het menu van je browser, “Toevoegen aan beginscherm” of “App installeren”. Dan opent {hub.de} als een app.</p>
+        </div>
+      </Paneel>
 
-      <section className="kaart vandaagblok" aria-labelledby="toestellen">
-        <h2 id="toestellen">Jouw toestellen</h2>
+      <Paneel titel="Jouw toestellen" id="toestellen">
         {toestellen.length === 0 ? (
-          <p className="leeg">Nog geen toestel. {instellingen.mail && mailStaatAan() ? "Tot dan krijg je de bundel per mail." : ""}</p>
+          <p className="text-sm text-muted-foreground">Nog geen toestel. {instellingen.mail && mailStaatAan() ? "Tot dan krijg je de bundel per mail." : ""}</p>
         ) : (
-          <>
-            <ul className="signalen">
+          <div className="flex flex-col gap-4">
+            <Kaartlijst plat>
               {toestellen.map((toestel) => {
                 const stand = toestelstand(toestel);
                 return (
-                  <li key={toestel.id} className={stand === "hapert" ? "signaal te-laat" : "signaal"}>
-                    <div>
-                      <strong>{toestel.naam || "Toestel"}</strong>
-                      <span className="hulp">
-                        {[
-                          STANDNAMEN[stand],
-                          toestel.laatst_gelukt ? `laatst gelukt op ${moment(toestel.laatst_gelukt)}` : "",
-                          stand === "hapert" && toestel.laatst_mislukt ? `mislukt op ${moment(toestel.laatst_mislukt)}` : "",
-                          `aangezet op ${moment(toestel.created_at)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      {stand === "hapert" && toestel.laatste_fout ? <p>{toestel.laatste_fout}</p> : null}
-                    </div>
-                    <form action={wisToestelActie} className="knoppenrij">
-                      <input type="hidden" name="id" value={toestel.id} />
-                      <button type="submit" className="stil klein">
-                        Weghalen
-                      </button>
-                    </form>
-                  </li>
+                  <Kaartrij
+                    plat
+                    key={toestel.id}
+                    titel={toestel.naam || "Toestel"}
+                    vlag={stand === "hapert" ? <Badge variant="destructive">hapert</Badge> : null}
+                    onder={[
+                      stand === "hapert" ? "" : STANDNAMEN[stand],
+                      toestel.laatst_gelukt ? `laatst gelukt op ${moment(toestel.laatst_gelukt)}` : "",
+                      stand === "hapert" && toestel.laatst_mislukt ? `mislukt op ${moment(toestel.laatst_mislukt)}` : "",
+                      `aangezet op ${moment(toestel.created_at)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    knoppen={
+                      <form action={wisToestelActie}>
+                        <input type="hidden" name="id" value={toestel.id} />
+                        <Button type="submit" size="sm" variant="outline">
+                          Weghalen
+                        </Button>
+                      </form>
+                    }
+                  >
+                    {stand === "hapert" && toestel.laatste_fout ? toestel.laatste_fout : null}
+                  </Kaartrij>
                 );
               })}
-            </ul>
-            <form action={stuurTestActie} style={{ marginTop: 14 }}>
-              <button type="submit" className="stil">
+            </Kaartlijst>
+            <form action={stuurTestActie}>
+              <Button type="submit" variant="outline">
                 Stuur een testmelding
-              </button>
+              </Button>
             </form>
-          </>
+          </div>
         )}
-      </section>
+      </Paneel>
 
-      <form action={bewaarInstellingenActie} className="kaart vandaagblok">
-        <h2>Wat je krijgt</h2>
-        <label className="keuzevak">
-          <input type="checkbox" name="ochtend" value="ja" defaultChecked={instellingen.ochtend} />
-          ’s Ochtends, rond 7 uur: wat vandaag speelt
-        </label>
-        <label className="keuzevak">
-          <input type="checkbox" name="avond" value="ja" defaultChecked={instellingen.avond} />
-          ’s Avonds, rond 19 uur: wat morgen komt
-        </label>
-        <label className="keuzevak">
-          <input type="checkbox" name="week" value="ja" defaultChecked={instellingen.week} />
-          Op zondagavond: De week staat klaar, voor jullie overleg
-        </label>
-        <label className="keuzevak" style={{ marginBottom: 14 }}>
-          <input type="checkbox" name="mail" value="ja" defaultChecked={instellingen.mail} />
-          Een mail naar {lid.gebruiker.email} als de melding op geen enkel toestel aankomt
-        </label>
-        {instellingen.mail && !mailStaatAan() ? <p className="hulp">Mail versturen staat nog niet aan op de server.</p> : null}
-        <button type="submit">Bewaren</button>
-      </form>
+      <Paneel titel="Wat je krijgt" id="watjekrijgt">
+        <form action={bewaarInstellingenActie} className="flex flex-col gap-1">
+          <Vinkveld name="ochtend" value="ja" defaultChecked={instellingen.ochtend}>
+            ’s Ochtends, rond 7 uur: wat vandaag speelt
+          </Vinkveld>
+          <Vinkveld name="avond" value="ja" defaultChecked={instellingen.avond}>
+            ’s Avonds, rond 19 uur: wat morgen komt
+          </Vinkveld>
+          <Vinkveld name="week" value="ja" defaultChecked={instellingen.week}>
+            Op zondagavond: De week staat klaar, voor jullie overleg
+          </Vinkveld>
+          <Vinkveld name="mail" value="ja" defaultChecked={instellingen.mail}>
+            <span className="[overflow-wrap:anywhere]">Een mail naar {lid.gebruiker.email} als de melding op geen enkel toestel aankomt</span>
+          </Vinkveld>
+          {instellingen.mail && !mailStaatAan() ? <p className={hulp}>Mail versturen staat nog niet aan op de server.</p> : null}
+          <Button type="submit" className="mt-2 self-start">
+            Bewaren
+          </Button>
+        </form>
+      </Paneel>
 
       {meldingen.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="verstuurd">
-          <h2 id="verstuurd">Laatst verstuurd</h2>
-          <ul className="signalen">
+        <Paneel titel="Laatst verstuurd" id="verstuurd">
+          <Kaartlijst plat>
             {meldingen.map((rij) => (
-              <li key={`${rij.created_at}-${rij.soort}`} className={rij.kanaal === "geen" ? "signaal te-laat" : "signaal"}>
-                <div>
-                  <strong>
-                    {dagTekst(rij.dag)} · {MELDNAMEN[rij.soort]}
-                  </strong>
-                  <span className="hulp">{[KANAALNAMEN[rij.kanaal], rij.aantal > 0 ? (rij.aantal === 1 ? "1 ding" : `${rij.aantal} dingen`) : "", moment(rij.created_at)].filter(Boolean).join(" · ")}</span>
-                  {rij.fout ? <p>{rij.fout}</p> : null}
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={`${rij.created_at}-${rij.soort}`}
+                titel={`${dagTekst(rij.dag)} · ${MELDNAMEN[rij.soort]}`}
+                vlag={rij.kanaal === "geen" ? <Badge variant="destructive">niet bezorgd</Badge> : null}
+                onder={[rij.kanaal === "geen" ? "" : KANAALNAMEN[rij.kanaal], rij.aantal > 0 ? (rij.aantal === 1 ? "1 ding" : `${rij.aantal} dingen`) : "", moment(rij.created_at)].filter(Boolean).join(" · ")}
+              >
+                {rij.fout || null}
+              </Kaartrij>
             ))}
-          </ul>
-        </section>
+          </Kaartlijst>
+        </Paneel>
       ) : null}
-    </>
+    </div>
   );
 }

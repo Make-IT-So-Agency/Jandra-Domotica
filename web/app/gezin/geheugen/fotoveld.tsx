@@ -11,7 +11,6 @@ import { verkleinFoto } from "@/lib/bouw/verklein";
 import { zetOp } from "@/lib/bouw/zet-op";
 import { FOTO_ZIJDE, MAX_BIJLAGEN, grootteTekst } from "@/lib/gezin/bijlagen";
 
-import { Icoon } from "../icoon";
 import { haalFotoWegActie, rondFotoAfActie, vraagFotoUploadAan } from "./acties";
 
 interface Klaar {
@@ -38,7 +37,7 @@ async function verklein(bestand: File): Promise<Blob> {
  * Zolang een foto onderweg is, laat het veld het formulier niet vertrekken:
  * anders zou de kaart er staan zonder haar foto.
  */
-export function Fotoveld({ aanbod, compact, ui, uiVeld }: { aanbod?: File[]; compact?: boolean; ui?: boolean; uiVeld?: boolean } = {}) {
+export function Fotoveld({ aanbod, icoon }: { aanbod?: File[]; icoon?: boolean } = {}) {
   const [klaar, setKlaar] = useState<Klaar[]>([]);
   const [stand, setStand] = useState<string | null>(null);
   const [fouten, setFouten] = useState<string[]>([]);
@@ -116,8 +115,8 @@ export function Fotoveld({ aanbod, compact, ui, uiVeld }: { aanbod?: File[]; com
     if (bestanden.length > 0) void laadOp(bestanden);
   };
 
-  // Hetzelfde foto-icoon, gemaakt met de bouwstenen: voor een scherm dat daarmee gebouwd is.
-  if (ui) {
+  // In het invoerveld van het gesprek: enkel een foto-icoon. Het toestel vraagt zelf: camera of bibliotheek.
+  if (icoon) {
     const vol = stand !== null || klaar.length >= MAX_BIJLAGEN;
     return (
       <div ref={anker} className="contents">
@@ -161,127 +160,38 @@ export function Fotoveld({ aanbod, compact, ui, uiVeld }: { aanbod?: File[]; com
     );
   }
 
-  // Het volledige veld, gemaakt met de bouwstenen.
-  if (uiVeld) {
-    const vol = stand !== null || klaar.length >= MAX_BIJLAGEN;
-    return (
-      <div ref={anker} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer focus-within:ring-3 focus-within:ring-ring/50", vol && "pointer-events-none opacity-50")}>
-            <Camera aria-hidden="true" />
-            Foto&apos;s erbij
-            <input type="file" accept="image/*" multiple className="sr-only" disabled={vol} onChange={kies} />
-          </label>
-          <p className="min-w-48 flex-1 text-xs text-muted-foreground">Een briefje of een affiche. De foto wordt op je toestel verkleind en volgt “enkel voor mij”.</p>
-        </div>
-        {stand ? (
-          <p className="text-xs text-muted-foreground" role="status">
-            {stand}
-          </p>
-        ) : null}
-        {fouten.map((fout) => (
-          <Melding key={fout} soort="fout">
-            {fout}
-          </Melding>
-        ))}
-        {klaar.length > 0 ? (
-          <ul className="flex flex-wrap gap-3">
-            {klaar.map((foto, index) => (
-              <li key={foto.id} className="relative flex flex-col items-center gap-1">
-                <input type="hidden" name="bijlage" value={foto.id} />
-                {/* eslint-disable-next-line @next/next/no-img-element -- een voorbeeld uit het geheugen van de browser */}
-                <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} className="size-24 rounded-lg border object-cover" />
-                <span className="text-xs text-muted-foreground">{grootteTekst(foto.grootte)}</span>
-                <button type="button" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`} className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border bg-vlak text-muted-foreground shadow-xs">
-                  <X className="size-3.5" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    );
-  }
-
-  // In het invoerveld van het gesprek: enkel een foto-icoon. Het toestel vraagt zelf: camera of bibliotheek.
-  if (compact) {
-    return (
-      <div ref={anker} className="fotoveld compact">
-        <label className="icoonknop fotoknop" title="Foto erbij: neem er een, of kies uit je bibliotheek" data-uit={stand !== null || klaar.length >= MAX_BIJLAGEN ? "" : undefined}>
-          <Icoon naam="foto" />
-          <span className="verborgen">Foto erbij</span>
-          <input type="file" accept="image/*" multiple className="verborgen" disabled={stand !== null || klaar.length >= MAX_BIJLAGEN} onChange={kies} />
-        </label>
-        {stand || fouten.length > 0 || klaar.length > 0 ? (
-          <div className="fotostand">
-            {stand ? (
-              <p className="hulp" role="status">
-                {stand}
-              </p>
-            ) : null}
-            {fouten.map((fout) => (
-              <div key={fout} className="melding fout" role="alert">
-                {fout}
-              </div>
-            ))}
-            {klaar.length > 0 ? (
-              <ul className="fotorij klein">
-                {klaar.map((foto, index) => (
-                  <li key={foto.id}>
-                    <input type="hidden" name="bijlage" value={foto.id} />
-                    {/* eslint-disable-next-line @next/next/no-img-element -- een voorbeeld uit het geheugen van de browser */}
-                    <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} />
-                    <button type="button" className="stil klein" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`}>
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
+  // Het volledige veld.
+  const vol = stand !== null || klaar.length >= MAX_BIJLAGEN;
   return (
-    <div ref={anker} className="fotoveld">
-      <label htmlFor="nieuw-foto">Foto&apos;s erbij</label>
-      <input
-        id="nieuw-foto"
-        type="file"
-        accept="image/*"
-        multiple
-        disabled={stand !== null || klaar.length >= MAX_BIJLAGEN}
-        onChange={(gebeurtenis) => {
-          const bestanden = Array.from(gebeurtenis.target.files ?? []);
-          gebeurtenis.target.value = "";
-          if (bestanden.length > 0) void laadOp(bestanden);
-        }}
-      />
-      <p className="hulp">Een briefje of een affiche. De foto wordt op je toestel verkleind en volgt “enkel voor mij”.</p>
-
+    <div ref={anker} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer focus-within:ring-3 focus-within:ring-ring/50", vol && "pointer-events-none opacity-50")}>
+          <Camera aria-hidden="true" />
+          Foto&apos;s erbij
+          <input type="file" accept="image/*" multiple className="sr-only" disabled={vol} onChange={kies} />
+        </label>
+        <p className="min-w-48 flex-1 text-xs text-muted-foreground">Een briefje of een affiche. De foto wordt op je toestel verkleind en volgt “enkel voor mij”.</p>
+      </div>
       {stand ? (
-        <p className="hulp" role="status">
+        <p className="text-xs text-muted-foreground" role="status">
           {stand}
         </p>
       ) : null}
       {fouten.map((fout) => (
-        <div key={fout} className="melding fout" role="alert">
+        <Melding key={fout} soort="fout">
           {fout}
-        </div>
+        </Melding>
       ))}
-
       {klaar.length > 0 ? (
-        <ul className="fotorij">
+        <ul className="flex flex-wrap gap-3">
           {klaar.map((foto, index) => (
-            <li key={foto.id}>
+            <li key={foto.id} className="relative flex flex-col items-center gap-1">
               <input type="hidden" name="bijlage" value={foto.id} />
               {/* eslint-disable-next-line @next/next/no-img-element -- een voorbeeld uit het geheugen van de browser */}
-              <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} />
-              <span className="hulp">{grootteTekst(foto.grootte)}</span>
-              <button type="button" className="stil klein" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`}>
-                ×
+              <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} className="size-24 rounded-lg border object-cover" />
+              <span className="text-xs text-muted-foreground">{grootteTekst(foto.grootte)}</span>
+              <button type="button" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`} className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border bg-vlak text-muted-foreground shadow-xs">
+                <X className="size-3.5" aria-hidden="true" />
               </button>
             </li>
           ))}

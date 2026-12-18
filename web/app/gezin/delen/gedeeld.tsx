@@ -1,5 +1,9 @@
 "use client";
 
+import { Melding } from "@/components/jandra/melding";
+import { Paneel, Veld, Vinkveld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
 
 import { MAX_BERICHT } from "@/lib/gezin/begrijpen";
@@ -55,21 +59,23 @@ export function Gedeeld({ tekst, zonderFotos, verwacht }: { tekst: string; zonde
   }, [verwacht]);
 
   return (
-    <form action={stuurBerichtActie} className="kaart chatveld">
-      <label htmlFor="bericht">Naar {hub.de}</label>
-      <textarea id="bericht" name="bericht" maxLength={MAX_BERICHT} value={bericht} onChange={(gebeurtenis) => setBericht(gebeurtenis.target.value)} placeholder={geladen ? "Typ of plak iets…" : "Ophalen wat je deelde…"} />
-      {zonderFotos ? <div className="melding let-op">De foto&apos;s kwamen niet mee. Open Jandra één keer vanaf je beginscherm en deel ze dan opnieuw, of voeg ze hieronder toe.</div> : null}
-      <Fotoveld aanbod={fotos} />
-      <div className="knoppenrij">
-        <label className="keuzevak">
-          <input type="checkbox" name="prive" value="ja" />
-          Enkel voor mij
-        </label>
-        <button type="submit" disabled={!geladen}>
-          Versturen
-        </button>
-      </div>
-      <p className="hulp">Je komt daarna in de chat, waar {hub.de} zegt wat hij onthield.</p>
-    </form>
+    <Paneel>
+      <form action={stuurBerichtActie} className="flex flex-col gap-3">
+        <Veld naam={`Naar ${hub.de}`} voor="bericht">
+          <Textarea id="bericht" name="bericht" maxLength={MAX_BERICHT} value={bericht} onChange={(gebeurtenis) => setBericht(gebeurtenis.target.value)} placeholder={geladen ? "Typ of plak iets…" : "Ophalen wat je deelde…"} />
+        </Veld>
+        {zonderFotos ? <Melding soort="let-op">De foto&apos;s kwamen niet mee. Open Jandra één keer vanaf je beginscherm en deel ze dan opnieuw, of voeg ze hieronder toe.</Melding> : null}
+        <Fotoveld aanbod={fotos} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Vinkveld name="prive" value="ja">
+            Enkel voor mij
+          </Vinkveld>
+          <Button type="submit" disabled={!geladen}>
+            Versturen
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Je komt daarna in het gesprek, waar {hub.de} zegt wat hij onthield.</p>
+      </form>
+    </Paneel>
   );
 }

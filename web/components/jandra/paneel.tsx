@@ -51,7 +51,7 @@ export function Veldrij({ naam, voor, children }: { naam: string; voor?: string;
 }
 
 /** Een lijstje van naam en waarde, zoals de feiten van een kaart. */
-export function Feiten({ rijen }: { rijen: [string, string][] }) {
+export function Feiten({ rijen }: { rijen: [string, ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
       {rijen.map(([naam, waarde]) => (
@@ -152,4 +152,9 @@ export function Fiche({ children, weg }: { children: ReactNode; weg?: ReactNode 
 /** Een titel boven een stuk inhoud dat geen eigen vak heeft. */
 export function Tussenkop({ children }: { children: ReactNode }) {
   return <h2 className="mt-2 font-heading text-lg leading-tight font-semibold">{children}</h2>;
+}
+
+/** Genummerde stappen, voor een uitleg die je in volgorde doorloopt. */
+export function Stappen({ children }: { children: ReactNode }) {
+  return <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground marker:font-semibold [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:break-all [&_strong]:break-all [&_strong]:text-foreground">{children}</ol>;
 }
