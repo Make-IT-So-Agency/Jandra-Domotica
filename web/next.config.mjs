@@ -12,6 +12,9 @@ const nextConfig = {
       // De twee chats van Gezin staan sinds de stroom samen op /gezin; oude bladwijzers en meldingen komen daar uit.
       { source: "/gezin/chat", destination: "/gezin", permanent: false },
       { source: "/gezin/gezinschat", destination: "/gezin", permanent: false },
+      // Vandaag en De week zijn samen de planning geworden.
+      { source: "/gezin/vandaag", destination: "/gezin/planning", permanent: false },
+      { source: "/gezin/week", destination: "/gezin/planning", permanent: false },
       ...["rapporten", "vennootschappen", "tarieven", "instellingen"].flatMap((deel) => [
         { source: `/${deel}`, destination: `/laadpalen/${deel}`, permanent: false },
         { source: `/${deel}/:rest*`, destination: `/laadpalen/${deel}/:rest*`, permanent: false },

@@ -272,3 +272,21 @@ export async function gedragenSinds(kijker: string, sinds: string): Promise<Map<
   }
   return uit;
 }
+
+/** De kaarten die sinds deze dag afgevinkt zijn, door wie ook: zo blijft wat vandaag klaar is zichtbaar voor de ander. */
+export async function gedaanSinds(dag: string): Promise<Set<string>> {
+  const { data, error } = await db()
+    .from("gezin_reacties")
+    .select("signaal:gezin_signalen!inner(kaart_id)")
+    .eq("reactie", "gedaan")
+    // Middernacht in België is 22 of 23 uur de dag ervoor in UTC: een uur te ruim is hier onschuldig.
+    .gte("created_at", `${plus(dag, -1)}T22:00:00Z`)
+    .limit(200);
+  if (error) throw new Error(`Lezen wat al gedaan is mislukt: ${error.message}`);
+  const uit = new Set<string>();
+  for (const rij of (data ?? []) as unknown as { signaal: { kaart_id: string | null } | { kaart_id: string | null }[] }[]) {
+    const kaart = (Array.isArray(rij.signaal) ? rij.signaal[0] : rij.signaal)?.kaart_id;
+    if (kaart) uit.add(kaart);
+  }
+  return uit;
+}

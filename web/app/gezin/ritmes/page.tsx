@@ -85,7 +85,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
 
   return (
     <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
-      <Paginakop titel="Ritmes" onder="Wat in jullie gezin terugkomt: elke week, elke maand, elk jaar. De avond voor een ritme valt, staat het op Vandaag bij wie het draagt." />
+      <Paginakop titel="Ritmes" onder="Wat in jullie gezin terugkomt: elke week, elke maand, elk jaar. De avond voor een ritme valt, staat het in de planning bij wie het draagt." />
       {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 
       <Paneel titel="Jullie ritmes" id="gelden">

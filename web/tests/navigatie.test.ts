@@ -296,7 +296,7 @@ describe("Gezin in het menu", () => {
   it("heeft op de gsm eigen tabs, en die staan ook in het menu", () => {
     const module = gezin({ ...HOOFD, gezinspersoon_id: "p1" })!;
     const paden = module.secties.flatMap((sectie) => sectie.paginas.map((pagina) => pagina.pad));
-    expect(module.tabs?.map((tab) => tab.naam)).toEqual(["Gesprek", "Vandaag", "Week", "Geheugen"]);
+    expect(module.tabs?.map((tab) => tab.naam)).toEqual(["Gesprek", "Planning", "Geheugen"]);
     expect(module.tabs?.every((tab) => paden.includes(tab.pad))).toBe(true);
   });
 

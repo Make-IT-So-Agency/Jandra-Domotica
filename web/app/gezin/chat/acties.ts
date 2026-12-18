@@ -64,7 +64,7 @@ export async function stuurBerichtActie(formulier: FormData): Promise<void> {
       if (!vraag) return;
       await stelVraag(persoon.id, vraag.aan.id, vraag.tekst);
       await sluitBericht(bronId);
-      await bewaarAntwoord(persoon.id, bronId, `Ik vroeg het aan ${vraag.aan.naam}. Het antwoord zie je op Vandaag; komt er na twee dagen geen, dan zeg ik het je.`, LEEG_BEWIJS);
+      await bewaarAntwoord(persoon.id, bronId, `Ik vroeg het aan ${vraag.aan.naam}. Het antwoord zie je in de planning; komt er na twee dagen geen, dan zeg ik het je.`, LEEG_BEWIJS);
       gevraagdAan = vraag.aan.naam;
     }, "De vraag doorgeven mislukt.");
     if (vraagFout) console.error("Gezin: een vraag aan de ander doorgeven mislukt:", vraagFout);

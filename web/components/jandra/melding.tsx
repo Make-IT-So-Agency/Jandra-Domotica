@@ -13,9 +13,9 @@ const SOORTEN = {
 export function Melding({ soort = "goed", actie, children }: { soort?: keyof typeof SOORTEN; actie?: ReactNode; children: ReactNode }) {
   const { klasse, Teken, tekenklasse } = SOORTEN[soort];
   return (
-    <div role={soort === "fout" ? "alert" : "status"} className={cn("flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm", klasse)}>
+    <div role={soort === "fout" ? "alert" : "status"} className={cn("flex flex-wrap items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm", klasse)}>
       <Teken className={cn("mt-0.5 size-4 shrink-0", tekenklasse)} aria-hidden="true" />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 basis-40">{children}</div>
       {actie}
     </div>
   );

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Lock, Pencil, Trash2, Users } from "lucide-react";
+import { Check, Clock, Lock, Pencil, Trash2, Users, X } from "lucide-react";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { Ballon, Ballonkop, Dagscheiding } from "@/components/jandra/ballon";
 import { Icoonknop } from "@/components/jandra/icoonknop";
 import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
 import { Melding } from "@/components/jandra/melding";
+import { Planrij, Vinkrondje } from "@/components/jandra/planrij";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { magWeigeren } from "@/lib/gezin/aanpassen";
 import { FASENAMEN, dagTekst, dragernaam, vandaag, type Persoon, type Taak } from "@/lib/gezin/afspraak";
 import { heeftSleutel } from "@/lib/gezin/ai/dienst";
@@ -32,6 +34,7 @@ import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBer
 import { Dragerknop } from "./dragerknop";
 import { Invoer } from "./invoer";
 import { Lade } from "./lade";
+import { Rijmenu } from "./planning/rijmenu";
 import { weigerToewijzingActie } from "./kaart-acties";
 import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
@@ -171,6 +174,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   );
 
   const hulp = "text-xs text-muted-foreground";
+  const rond = "grid size-9 shrink-0 place-items-center rounded-full border bg-vlak outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
   const voorstelblok = (bewijs: Bewijs, regelId: string, beslis: (formulier: FormData) => Promise<void>) => {
     const voorstel = bewijs.voorstel;
@@ -463,80 +467,86 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       >
         {aantalOpen === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Alles is afgehandeld. Wat eraan komt, staat op{" "}
+            Alles is afgehandeld. Wat eraan komt, staat in de{" "}
             <Link href={VANDAAG} className="underline underline-offset-2">
-              Vandaag
+              Planning
             </Link>
             .
           </p>
         ) : (
-          <Kaartlijst plat>
+          <ul>
             {aanMij.map(({ vraag }) => (
-              <Kaartrij
-                plat
-                key={vraag.id}
-                titel={hernoem(vraagzin(vraag, naam(vraag.van_persoon_id)), hub)}
-                knoppen={(["ja", "nee", "later"] as const).map((keuze, index) => (
+              <li key={vraag.id} className="flex items-center gap-1.5 border-b py-1.5 last:border-b-0">
+                <span className="min-w-0 flex-1 text-sm font-semibold">{hernoem(vraagzin(vraag, naam(vraag.van_persoon_id)), hub)}</span>
+                {(
+                  [
+                    ["ja", "Ja", Check],
+                    ["nee", "Nee", X],
+                    ["later", "Later", Clock],
+                  ] as const
+                ).map(([keuze, woord, Teken]) => (
                   <form action={antwoordVraagActie} key={keuze}>
                     <input type="hidden" name="naar" value="stroom" />
                     <input type="hidden" name="vraag" value={vraag.id} />
                     <input type="hidden" name="keuze" value={keuze} />
-                    <Button type="submit" size="sm" variant={index === 0 ? "default" : "outline"}>
-                      {keuze === "later" ? "Later" : keuze === "ja" ? "Ja" : "Nee"}
-                    </Button>
+                    <button type="submit" className={cn(rond, keuze === "ja" && "border-primary bg-primary text-primary-foreground hover:bg-primary/80")} aria-label={`${woord}: ${vraag.tekst}`} title={woord}>
+                      <Teken className="size-4" aria-hidden="true" />
+                    </button>
                   </form>
                 ))}
-              />
+              </li>
             ))}
             {beantwoordeVragen.map(({ vraag }) => (
-              <Kaartrij
-                plat
-                key={vraag.id}
-                titel={`${naam(vraag.aan_persoon_id)} zei ${vraag.antwoord === "ja" || vraag.antwoord === "nee" ? ANTWOORDNAMEN[vraag.antwoord] : "iets"}`}
-                onder={`op je vraag: ${hernoem(vraag.tekst, hub)}`}
-                knoppen={
-                  <form action={bergVraagOpActie}>
-                    <input type="hidden" name="naar" value="stroom" />
-                    <input type="hidden" name="vraag" value={vraag.id} />
-                    <Button type="submit" size="sm" variant="outline">
-                      Gezien
-                    </Button>
-                  </form>
-                }
-              />
+              <li key={vraag.id} className="flex items-center gap-1.5 border-b py-1.5 last:border-b-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">
+                    {naam(vraag.aan_persoon_id)} zei {vraag.antwoord === "ja" || vraag.antwoord === "nee" ? ANTWOORDNAMEN[vraag.antwoord] : "iets"}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">op je vraag: {hernoem(vraag.tekst, hub)}</span>
+                </span>
+                <form action={bergVraagOpActie}>
+                  <input type="hidden" name="naar" value="stroom" />
+                  <input type="hidden" name="vraag" value={vraag.id} />
+                  <button type="submit" className={rond} aria-label="Gezien" title="Gezien">
+                    <Check className="size-4" aria-hidden="true" />
+                  </button>
+                </form>
+              </li>
             ))}
-            {openPunten.map(({ rij, signalen }) => (
-              <Kaartrij
-                plat
-                key={rij.signaal.id}
-                titel={rij.kaart ? rij.kaart.titel : hernoem(rij.signaal.tekst, hub)}
-                href={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined}
-                onder={wanneerVan(personen, rij)}
-                links={rij.kaart ? leesLinks(rij.kaart.kenmerken) : []}
-                wie={rij.kaart ? drager(rij.kaart) : null}
-                knoppen={knoppenVoor(rij.signaal.soort)
-                  .slice(0, 2)
-                  .map((knop, index) => (
-                    <form action={reageerActie} key={knop.reactie}>
+            {openPunten.map(({ rij, signalen }) => {
+              const knoppen = knoppenVoor(rij.signaal.soort);
+              const zien = rij.signaal.soort === "gebeurtenis" || rij.signaal.soort === "afspraak" || rij.signaal.soort === "te_bekijken";
+              const titel = rij.kaart ? rij.kaart.titel : hernoem(rij.signaal.tekst, hub);
+              return (
+                <Planrij
+                  key={rij.signaal.id}
+                  titel={titel}
+                  href={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined}
+                  onder={wanneerVan(personen, rij) || undefined}
+                  vink={
+                    <form action={reageerActie} className="shrink-0">
                       <input type="hidden" name="naar" value="stroom" />
                       {signalen.map((id) => (
                         <input key={id} type="hidden" name="signaal" value={id} />
                       ))}
-                      <input type="hidden" name="reactie" value={knop.reactie} />
-                      <Button type="submit" size="sm" variant={index === 0 ? "default" : "outline"}>
-                        {knop.naam}
-                      </Button>
+                      <input type="hidden" name="reactie" value={knoppen[0].reactie} />
+                      <button type="submit" className="group/vink grid size-10 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={`${knoppen[0].naam}: ${titel}`} title={knoppen[0].naam}>
+                        <Vinkrondje soort={zien ? "zien" : "doen"} />
+                      </button>
                     </form>
-                  ))}
-              />
-            ))}
-          </Kaartlijst>
+                  }
+                  wie={rij.kaart ? <Dragerknop kaart={rij.kaart} personen={personen} naar="stroom" compact /> : null}
+                  menu={<Rijmenu titel={titel} signalen={signalen} keuzes={knoppen.slice(1)} kaart={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined} naar="stroom" />}
+                />
+              );
+            })}
+          </ul>
         )}
         {aantalOpen > 0 ? (
           <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
             Meer keuzes, en wat eraan komt:{" "}
             <Link href={VANDAAG} className="underline underline-offset-2">
-              Vandaag
+              Planning
             </Link>
             .
           </p>
