@@ -56,6 +56,11 @@ export interface Bericht {
   signaal?: string;
   /** Een melding die niets zegt over wat open staat: het cijfer op het icoon blijft dan zoals het is. */
   zonderTeller?: boolean;
+  /** Een eigen merk: meldingen met hetzelfde merk vervangen elkaar, andere blijven naast elkaar staan. */
+  merk?: string;
+  /** Knoppen op de melding zelf, met waar hun antwoord over gaat. Niet elk toestel toont ze. */
+  knoppen?: { actie: string; titel: string }[];
+  antwoord?: { soort: "vraag" | "toewijzing"; id: string };
 }
 
 const LANGSTE = 60;

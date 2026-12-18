@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { isDag, vandaag } from "@/lib/gezin/afspraak";
 import { isNummer } from "@/lib/gezin/geheugen";
@@ -10,7 +11,8 @@ import { VANDAAG, isReactie } from "@/lib/gezin/signalen";
 import { STROOM } from "@/lib/gezin/stroom";
 import { haalTerug, hefPauzeOp, reageer, zetPauze, zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
 import { MAX_VRAAG } from "@/lib/gezin/gezinschat";
-import { beantwoordVraag, bergVraagOp, stelVraag, stelVraagUit } from "@/lib/gezin/gezinschat-opslag";
+import { bergVraagOp, stelVraag, stelVraagUit } from "@/lib/gezin/gezinschat-opslag";
+import { antwoordOpVraag, meldVraag } from "@/lib/gezin/meteen-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
@@ -98,7 +100,10 @@ export async function stelVraagActie(formulier: FormData): Promise<void> {
   if (tekst.length > MAX_VRAAG) terug("fout", `Dat is te lang: hoogstens ${MAX_VRAAG} tekens.`);
   const ander = (await lijstPersonen()).find((kandidaat) => kandidaat.id === aan && kandidaat.soort === "volwassene" && kandidaat.id !== persoon.id);
   if (!ander) terug("fout", "Kies aan wie je het vraagt.");
-  const fout = await probeer(() => stelVraag(persoon.id, ander.id, tekst), "De vraag bewaren mislukt.");
+  const fout = await probeer(async () => {
+    const vraagId = await stelVraag(persoon.id, ander.id, tekst);
+    after(() => meldVraag(persoon, ander.id, vraagId, tekst));
+  }, "De vraag bewaren mislukt.");
   if (fout) terug("fout", fout);
   terug("goed", `Gevraagd aan ${ander.naam}. Het antwoord komt hier.`);
 }
@@ -111,7 +116,7 @@ export async function antwoordVraagActie(formulier: FormData): Promise<void> {
   if (keuze !== "ja" && keuze !== "nee" && keuze !== "later") terug("fout", "Die keuze bestaat niet.");
   let gelukt = false;
   const fout = await probeer(async () => {
-    gelukt = keuze === "later" ? await stelVraagUit(persoon.id, id) : await beantwoordVraag(persoon.id, id, keuze);
+    gelukt = keuze === "later" ? await stelVraagUit(persoon.id, id) : await antwoordOpVraag(persoon, id, keuze);
   }, "Antwoorden mislukt.");
   if (fout) terug("fout", fout);
   if (!gelukt) terug("fout", "Die vraag is al beantwoord, of ingetrokken.");

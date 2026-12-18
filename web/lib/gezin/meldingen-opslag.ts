@@ -10,6 +10,7 @@ import { noem } from "./assistent";
 import { leesHub } from "./assistent-opslag";
 import { isNummer } from "./geheugen";
 import { extraRegels, isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
+import { ALLES_METEEN, type Meteenkeuzes } from "./meteen";
 import { lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { vraagstand, vraagzin } from "./gezinschat";
 import { bewaarGeheim, kluisstand, leesGeheim } from "./kluis";
@@ -103,17 +104,19 @@ export async function wisToestel(persoonId: string, id: string): Promise<void> {
   if (error) throw new Error(`Het toestel wissen mislukt: ${error.message}`);
 }
 
-export interface Meldinstellingen {
+export interface Meldinstellingen extends Meteenkeuzes {
   ochtend: boolean;
   avond: boolean;
   week: boolean;
   mail: boolean;
 }
 
+const INSTELVELDEN = "ochtend, avond, week, mail, vraag, toewijzing, antwoord, assistent, bericht";
+
 export async function leesInstellingen(persoonId: string): Promise<Meldinstellingen> {
-  const { data, error } = await db().from("gezin_meldinstellingen").select("ochtend, avond, week, mail").eq("persoon_id", persoonId).maybeSingle();
+  const { data, error } = await db().from("gezin_meldinstellingen").select(INSTELVELDEN).eq("persoon_id", persoonId).maybeSingle();
   if (error) throw new Error(`De instellingen lezen mislukt: ${error.message}`);
-  return (data as Meldinstellingen | null) ?? { ochtend: true, avond: true, week: true, mail: true };
+  return (data as Meldinstellingen | null) ?? { ochtend: true, avond: true, week: true, mail: true, ...ALLES_METEEN };
 }
 
 export async function bewaarInstellingen(persoonId: string, instellingen: Meldinstellingen): Promise<void> {
@@ -145,7 +148,7 @@ export async function stuurNaarToestellen(persoonId: string, bericht: Bericht): 
       try {
         const antwoord = await webpush.sendNotification(
           { endpoint: toestel.eindpunt, keys: { p256dh: toestel.p256dh, auth: toestel.auth } },
-          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad, ...(bericht.zonderTeller ? {} : { open: bericht.aantal }), ...(bericht.signaal ? { signaal: bericht.signaal } : {}) }),
+          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad, ...(bericht.zonderTeller ? {} : { open: bericht.aantal }), ...(bericht.signaal ? { signaal: bericht.signaal } : {}), ...(bericht.merk ? { merk: bericht.merk } : {}), ...(bericht.knoppen && bericht.antwoord ? { knoppen: bericht.knoppen, antwoord: bericht.antwoord } : {}) }),
           { vapidDetails: { subject: adres, publicKey: paar.publiek, privateKey: paar.geheim }, TTL: 6 * 60 * 60, urgency: "normal", timeout: 10_000 },
         );
         status = antwoord.statusCode;

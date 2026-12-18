@@ -64,7 +64,18 @@ export async function bewaarInstellingenActie(formulier: FormData): Promise<void
   const { persoon } = await vereistGezinslid();
   let fout: string | null = null;
   try {
-    await bewaarInstellingen(persoon.id, { ochtend: formulier.get("ochtend") === "ja", avond: formulier.get("avond") === "ja", week: formulier.get("week") === "ja", mail: formulier.get("mail") === "ja" });
+    const aan = (naam: string) => formulier.get(naam) === "ja";
+    await bewaarInstellingen(persoon.id, {
+      ochtend: aan("ochtend"),
+      avond: aan("avond"),
+      week: aan("week"),
+      mail: aan("mail"),
+      vraag: aan("vraag"),
+      toewijzing: aan("toewijzing"),
+      antwoord: aan("antwoord"),
+      assistent: aan("assistent"),
+      bericht: aan("bericht"),
+    });
   } catch (gevangen) {
     fout = gevangen instanceof Error ? gevangen.message : "Bewaren mislukt.";
   }

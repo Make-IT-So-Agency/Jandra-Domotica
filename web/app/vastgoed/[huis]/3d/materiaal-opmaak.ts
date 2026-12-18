@@ -4,12 +4,8 @@
  * onderdelen.
  */
 
-/** Een kaart in het paneel naast het beeld. */
-export const paneelkaart =
-  "flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-xs";
-
-/** De titel van zo'n kaart. */
-export const paneelkop = "font-heading text-[15px] leading-tight font-semibold";
+/** De kaart en haar titel: dezelfde als elders in het paneel. */
+export { KAART as paneelkaart, KOP as paneelkop, STALENROOSTER as stalenraster } from "./drie-opmaak";
 
 /** Een tussentitel in een kaart: boven de stalen, de delen, een foto. */
 export const staalkop = "text-[13px] font-semibold text-muted-foreground";
@@ -24,10 +20,6 @@ export const veldenrij =
 /** Een kleurkiezer. */
 export const kleurkiezer =
   "block h-[34px] w-12 cursor-pointer rounded-lg border border-input bg-vlak p-0.5";
-
-/** Een raster met stalen. */
-export const stalenraster =
-  "grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] justify-items-center gap-1";
 
 /** Een kleine knop op het 3D-beeld: altijd licht, want het beeld eronder is licht. */
 const beeldknop =

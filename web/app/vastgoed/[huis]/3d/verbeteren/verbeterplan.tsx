@@ -30,7 +30,7 @@ import { kaderVan, naarHuis, naarPagina, type Kalibratie } from "@/lib/bouw/omze
 import type { Xy } from "@/lib/bouw/omzetting/types";
 import { huispad } from "@/lib/bouw/paden";
 import { Melding } from "@/components/jandra/melding";
-import { Hulp, Knoppenrij, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Hulp, Knoppenrij, Veld, Veldenrij } from "@/components/jandra/paneel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -573,7 +573,7 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
         {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
 
         {!klein ? (
-          <Paneel className={KAART}>
+          <section className={KAART}>
             <h3 className={KAARTKOP}>Verbeteren</h3>
             <Knoppenrij>
               {(
@@ -620,7 +620,7 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
                 </Button>
               </Knoppenrij>
             ) : null}
-          </Paneel>
+          </section>
         ) : null}
 
         {gekozenLuifel && gekozenLuifelVlak && !klein ? (
@@ -647,7 +647,7 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
           />
         ) : null}
 
-        <Paneel className={KAART}>
+        <section className={KAART}>
           <h3 className={KAARTKOP}>Verbeteringen op {verdieping.naam.toLowerCase()}</h3>
           {correcties.length === 0 ? (
             <Hulp>Nog niets verbeterd. Het plan toont de muren, ramen en deuren zoals de app ze las.</Hulp>
@@ -697,7 +697,7 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
               Naar 3D
             </a>
           </Knoppenrij>
-        </Paneel>
+        </section>
       </div>
     </div>
   );
@@ -796,7 +796,7 @@ function Gatkaart({
     borstwering: Math.round(gat.onder * 100) / 100,
   });
   return (
-    <Paneel className={KAART}>
+    <section className={KAART}>
       <h3 className={KAARTKOP}>
         {GATNAMEN[gat.soort]}, {meter(breedteVan(gat))} breed
       </h3>
@@ -826,7 +826,7 @@ function Gatkaart({
           Sluiten
         </Button>
       </Knoppenrij>
-    </Paneel>
+    </section>
   );
 }
 
@@ -926,7 +926,7 @@ function Luifelkaart({
     </Veld>
   );
   return (
-    <Paneel className={KAART}>
+    <section className={KAART}>
       <h3 className={KAARTKOP}>
         {eigen ? "Luifel die je zette" : "Luifel van het plan"}, {meter(luifel.diepte)} diep
       </h3>
@@ -951,6 +951,6 @@ function Luifelkaart({
           Sluiten
         </Button>
       </Knoppenrij>
-    </Paneel>
+    </section>
   );
 }

@@ -94,9 +94,11 @@ export interface Toewijzing {
   door: string;
   /** Aan wie: een persoon, of "samen". */
   aan: string;
-  staat: "open" | "geweigerd";
+  staat: "open" | "geweigerd" | "aanvaard";
   /** Wie zei dat het niet gaat. */
   geweigerd_door?: string;
+  /** Wie zei dat hij het neemt. */
+  aanvaard_door?: string;
 }
 
 export function leesToewijzing(gegevens: unknown): Toewijzing | null {
@@ -107,8 +109,9 @@ export function leesToewijzing(gegevens: unknown): Toewijzing | null {
     titel: typeof ruw.titel === "string" ? ruw.titel : "",
     door: ruw.door,
     aan: ruw.aan,
-    staat: ruw.staat === "geweigerd" ? "geweigerd" : "open",
+    staat: ruw.staat === "geweigerd" ? "geweigerd" : ruw.staat === "aanvaard" ? "aanvaard" : "open",
     ...(typeof ruw.geweigerd_door === "string" ? { geweigerd_door: ruw.geweigerd_door } : {}),
+    ...(typeof ruw.aanvaard_door === "string" ? { aanvaard_door: ruw.aanvaard_door } : {}),
   };
 }
 
@@ -117,7 +120,7 @@ export function treftAnder(draagt: string, door: string): boolean {
   return draagt === "samen" || (draagt !== "" && draagt !== door);
 }
 
-/** Of deze persoon kan zeggen dat het niet gaat: wie het kreeg, en bij "samen" de ander. */
+/** Of deze persoon kan antwoorden, met "ik neem het" of "dat gaat niet": wie het kreeg, en bij "samen" de ander. */
 export function magWeigeren(toewijzing: Toewijzing, kijker: string): boolean {
   if (toewijzing.staat !== "open") return false;
   return toewijzing.aan === "samen" ? toewijzing.door !== kijker : toewijzing.aan === kijker;

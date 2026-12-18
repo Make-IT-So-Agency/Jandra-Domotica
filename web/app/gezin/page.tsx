@@ -36,7 +36,7 @@ import { Invoer } from "./invoer";
 import { Kaartmenu } from "./kaartmenu";
 import { Lade } from "./lade";
 import { Rijmenu } from "./planning/rijmenu";
-import { weigerToewijzingActie } from "./kaart-acties";
+import { beantwoordToewijzingActie } from "./kaart-acties";
 import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
 import { Teller } from "./vandaag/teller";
@@ -307,17 +307,30 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
         {regel.toewijzing ? (
           magWeigeren(regel.toewijzing, ik) ? (
-            <form action={weigerToewijzingActie} className="flex flex-wrap gap-2">
-              <input type="hidden" name="id" value={regel.id} />
-              <Link href={`${GEHEUGEN}/kaart/${regel.toewijzing.kaart_id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <div className="flex flex-wrap gap-2">
+              {/* Elk een eigen formulier: de keuze reist als verborgen veld mee, zoals overal in het gesprek. */}
+              <form action={beantwoordToewijzingActie}>
+                <input type="hidden" name="id" value={regel.id} />
+                <input type="hidden" name="keuze" value="aanvaard" />
+                <Button type="submit" size="sm">
+                  {regel.toewijzing.aan === "samen" ? "Ok" : "Ok, ik neem het"}
+                </Button>
+              </form>
+              <form action={beantwoordToewijzingActie}>
+                <input type="hidden" name="id" value={regel.id} />
+                <input type="hidden" name="keuze" value="weiger" />
+                <Button type="submit" variant="outline" size="sm">
+                  Dat gaat niet voor mij
+                </Button>
+              </form>
+              <Link href={`${GEHEUGEN}/kaart/${regel.toewijzing.kaart_id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
                 Bekijk
               </Link>
-              <Button type="submit" variant="outline" size="sm">
-                Dat gaat niet voor mij
-              </Button>
-            </form>
+            </div>
           ) : regel.toewijzing.staat === "geweigerd" ? (
             <p className={hulp}>{naam(regel.toewijzing.geweigerd_door ?? null)} kan dit niet nemen.</p>
+          ) : regel.toewijzing.staat === "aanvaard" ? (
+            <p className={hulp}>{regel.toewijzing.aan === "samen" ? `${naam(regel.toewijzing.aanvaard_door ?? null)} is akkoord: jullie dragen dit samen.` : `${naam(regel.toewijzing.aanvaard_door ?? null)} neemt dit.`}</p>
           ) : null
         ) : null}
         {gewist ? <p className={hulp}>Wat hier onthouden was, is gewist.</p> : null}

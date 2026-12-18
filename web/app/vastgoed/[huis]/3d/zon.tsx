@@ -19,7 +19,7 @@ import {
   type Noorden,
 } from "@/lib/bouw/drie/zon";
 
-import { Hulp, Knoppenrij, Paneel, Veld, Vinkveld } from "@/components/jandra/paneel";
+import { Hulp, Knoppenrij, Veld, Vinkveld } from "@/components/jandra/paneel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -151,7 +151,7 @@ export function Zonkaart({
     : `Om ${uurtekst(minuten)} staat de zon ${Math.round(stand.hoogte)}° hoog.`;
 
   return (
-    <Paneel className={KAART}>
+    <section className={KAART}>
       <h3 className={KAARTKOP}>Zon</h3>
       <Vinkveld
         checked={aan}
@@ -207,7 +207,7 @@ export function Zonkaart({
         <Hulp>Nu staat de zon vast, schuin van linksboven. Met het vinkje zie je de schaduw op een dag en uur naar keuze.</Hulp>
       )}
       <Hulp>{NOORDUITLEG[noorden.bron]}</Hulp>
-    </Paneel>
+    </section>
   );
 }
 
