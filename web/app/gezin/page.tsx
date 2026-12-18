@@ -21,6 +21,7 @@ import { gezinslid } from "@/lib/toegang";
 import { Bijblijven } from "./bijblijven";
 import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, wisItemActie, zetItemZichtbaarActie } from "./chat/acties";
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
+import { Icoon } from "./icoon";
 import { Invoer } from "./invoer";
 import { Kaartkop } from "./kaartkop";
 import { Lade } from "./lade";
@@ -99,25 +100,25 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     <li key={rij.id}>
       <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} />
       {rij.citaat ? <q>{rij.citaat}</q> : null}
-      <div className="knoppenrij">
-        <form action={wisItemActie}>
-          <input type="hidden" name="id" value={rij.id} />
-          <button type="submit" className="stil klein">
-            Wissen
-          </button>
-        </form>
+      <div className="icoonrij">
+        <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="icoonknop" aria-label={`Klopt niet: ${rij.titel} verbeteren`} title="Klopt niet: verbeteren">
+          <Icoon naam="potlood" />
+        </Link>
         {opties.zichtbaarheid ? (
           <form action={zetItemZichtbaarActie}>
             <input type="hidden" name="id" value={rij.id} />
             <input type="hidden" name="prive" value={prive.has(rij.id) ? "nee" : "ja"} />
-            <button type="submit" className="stil klein">
-              {prive.has(rij.id) ? "Delen met het gezin" : "Enkel voor mij"}
+            <button type="submit" className="icoonknop" aria-label={prive.has(rij.id) ? `${rij.titel} delen met het gezin` : `${rij.titel} enkel voor mij houden`} title={prive.has(rij.id) ? "Delen met het gezin" : "Enkel voor mij"}>
+              <Icoon naam={prive.has(rij.id) ? "mensen" : "slot"} />
             </button>
           </form>
         ) : null}
-        <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="knop stil klein">
-          Klopt niet
-        </Link>
+        <form action={wisItemActie}>
+          <input type="hidden" name="id" value={rij.id} />
+          <button type="submit" className="icoonknop" aria-label={`${rij.titel} wissen`} title="Wissen">
+            <Icoon naam="prullenbak" />
+          </button>
+        </form>
       </div>
     </li>
   );
@@ -193,18 +194,18 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
             .join(" · ")}
         </span>
         {vanMij ? (
-          <div className="knoppenrij berichtknoppen">
+          <div className="icoonrij">
             <form action={maakPriveActie}>
               <input type="hidden" name="id" value={regel.id} />
-              <button type="submit" className="stil klein">
-                Maak privé
+              <button type="submit" className="icoonknop" aria-label="Maak dit bericht privé" title="Maak privé: haalt het weg bij de ander">
+                <Icoon naam="slot" />
               </button>
             </form>
             {!regel.bron_id ? (
               <form action={wisBerichtActie}>
                 <input type="hidden" name="id" value={regel.id} />
-                <button type="submit" className="stil klein">
-                  Wissen
+                <button type="submit" className="icoonknop" aria-label="Dit bericht wissen" title="Wissen">
+                  <Icoon naam="prullenbak" />
                 </button>
               </form>
             ) : null}
