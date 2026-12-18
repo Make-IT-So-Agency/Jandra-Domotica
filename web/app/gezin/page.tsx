@@ -137,7 +137,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
   const kleur = (id: string | null) => personen.find((persoon) => persoon.id === id)?.kleur ?? null;
   /** Het knopje met wie een kaart draagt: tik en kies iemand anders. */
-  const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" />;
+  const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} />;
   const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
 
   /** Een kaart in een ballon: dezelfde compacte rij als in de lijsten, met de rest achter drie puntjes. */
@@ -148,8 +148,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       loopt
       titel={rij.titel}
       href={`${GEHEUGEN}/kaart/${rij.id}`}
-      onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
-      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" compact />}
+      onder={[opties.extra, noem(ondertitel(rij, personen, dag), hub), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
+      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} compact />}
       menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
     />
   );

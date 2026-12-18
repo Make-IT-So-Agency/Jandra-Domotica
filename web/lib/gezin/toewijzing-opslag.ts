@@ -5,6 +5,7 @@ import { vandaag, type Persoon } from "./afspraak";
 import { leesKaartformulier, type Kaart } from "./geheugen";
 import { dingenVanKaart, verbeterKaart, zoekNieuwsteKaart } from "./geheugen-opslag";
 import { bewaarGegevens, bewaarHubregel, zoekHubregel } from "./gezinschat-opslag";
+import { metHubwerk, type Hubwerk } from "./hubwerk";
 import { meldMeteen } from "./meteen-opslag";
 import { meldtekst, type Toewijskeuze } from "./meteen";
 import { lijstPersonen, lijstTaken } from "./opslag";
@@ -14,12 +15,14 @@ import { zetSignalenKlaar } from "./signalen-opslag";
  * Schrijft een nieuwe versie van een kaart waarin enkel deze velden anders
  * zijn. Al de rest blijft zoals het was. Geeft de nieuwe kaart terug.
  */
-export async function pasKaartAan(persoon: Persoon, kaart: Kaart, wijziging: Record<string, string>, reden: string): Promise<string> {
+export async function pasKaartAan(persoon: Persoon, kaart: Kaart, wijziging: Record<string, string>, reden: string, hubwerk?: Hubwerk): Promise<string> {
   const [personen, taken, dingen] = await Promise.all([lijstPersonen(), lijstTaken(), dingenVanKaart(persoon.id, kaart.id)]);
   const velden = { ...veldenVan(kaart, dingen.map((ding) => ding.naam), personen), ...wijziging };
   const gelezen = leesKaartformulier((naam) => velden[naam] ?? "", personen, taken);
   if (typeof gelezen === "string") throw new Error(gelezen);
-  const id = await verbeterKaart(persoon.id, kaart.id, { zin: reden, gegevens: gelezen.gegevens, dingen: gelezen.dingen });
+  // Geeft iemand de kaart aan de assistent, dan reist mee wat hij ermee moet doen.
+  const gegevens = hubwerk ? { ...gelezen.gegevens, kenmerken: metHubwerk(gelezen.gegevens.kenmerken ?? kaart.kenmerken, hubwerk) } : gelezen.gegevens;
+  const id = await verbeterKaart(persoon.id, kaart.id, { zin: reden, gegevens, dingen: gelezen.dingen });
   await zetSignalenKlaar();
   return id;
 }

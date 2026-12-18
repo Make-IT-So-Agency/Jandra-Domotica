@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 
 import { isAanpasveld, redenVoor, treftAnder, veldenVan, verschil, type Aanpasveld } from "@/lib/gezin/aanpassen";
-import type { Persoon } from "@/lib/gezin/afspraak";
+import { dagTekst, type Persoon } from "@/lib/gezin/afspraak";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { HERINNER_UUR, hubwaarde, hubwaardeVan, hubwerkTekst, kanHubDragen, leesHubwaarde, type Hubwerk, type Hubwerksoort } from "@/lib/gezin/hubwerk";
 import { leesBewijs } from "@/lib/gezin/begrijpen";
 import { GEHEUGEN, isNummer, type Kaart } from "@/lib/gezin/geheugen";
 import { bronVan, dingenVanKaart, vorigeVersies, zoekKaart, zoekNieuwsteKaart } from "@/lib/gezin/geheugen-opslag";
@@ -17,7 +19,7 @@ import { lijstPersonen } from "@/lib/gezin/opslag";
 import { beantwoordToewijzing, pasKaartAan } from "@/lib/gezin/toewijzing-opslag";
 import { VANDAAG } from "@/lib/gezin/signalen";
 import { STROOM } from "@/lib/gezin/stroom";
-import { verwerkBron } from "@/lib/gezin/verwerken";
+import { laatHubOpzoeken, verwerkBron } from "@/lib/gezin/verwerken";
 import { db } from "@/lib/supabase";
 import { vereistGezinslid } from "@/lib/toegang";
 
@@ -43,9 +45,11 @@ const zin = (fout: unknown, anders: string) => (fout instanceof Error ? fout.mes
  */
 async function zetDrager(persoon: Persoon, kaart: Kaart, draagt: string): Promise<{ id: string; melding: string }> {
   const personen = await lijstPersonen();
+  const aanHub = leesHubwaarde(draagt);
+  if (aanHub) return zetOpHub(persoon, kaart, aanHub, personen);
   const naam = draagt === "samen" ? "jullie samen" : (personen.find((kandidaat) => kandidaat.id === draagt)?.naam ?? "");
   if (draagt && !naam) throw new Error("Kies wie het draagt uit de lijst.");
-  const huidig = kaart.draagt_soort === "samen" ? "samen" : kaart.draagt_soort === "persoon" ? (kaart.draagt_persoon_id ?? "") : "";
+  const huidig = kaart.draagt_soort === "samen" ? "samen" : kaart.draagt_soort === "hub" ? "hub" : kaart.draagt_soort === "persoon" ? (kaart.draagt_persoon_id ?? "") : "";
   if (huidig === draagt) return { id: kaart.id, melding: "Dat stond al zo." };
   if (draagt && draagt !== persoon.id) {
     // Wat enkel voor jou is, kan niemand anders dragen: die zou het niet eens zien.
@@ -76,6 +80,35 @@ async function zetDrager(persoon: Persoon, kaart: Kaart, draagt: string): Promis
     }
   }
   return { id, melding: draagt ? `Dit staat nu op ${naam}.` : "Niemand draagt dit nog." };
+}
+
+/**
+ * Een kaart aan de assistent geven, met wat hij ermee moet doen: iemand
+ * herinneren, het opvolgen of het uitzoeken. Hij neemt enkel aan wat hij
+ * zelf kan afwerken; opzoeken begint meteen.
+ */
+async function zetOpHub(persoon: Persoon, kaart: Kaart, keuze: { werk: Hubwerksoort; voor: string }, personen: Persoon[]): Promise<{ id: string; melding: string }> {
+  if (hubwaardeVan(kaart) === hubwaarde(keuze.werk, keuze.voor)) return { id: kaart.id, melding: "Dat stond al zo." };
+  if (!personen.some((kandidaat) => kandidaat.id === keuze.voor && kandidaat.soort === "volwassene")) throw new Error("Kies voor wie het is uit de lijst.");
+  const bron = await bronVan(persoon.id, kaart);
+  const prive = bron?.zichtbaar === "eigenaar" ? { eigenaar: bron.van_persoon_id } : null;
+  const reden = kanHubDragen(kaart, keuze.werk, keuze.werk === "herinneren" ? keuze.voor : persoon.id, prive);
+  if (reden) throw new Error(reden);
+
+  // Opvolgen en uitzoeken zijn voor wie het vraagt; enkel bij herinneren kies je iemand anders.
+  const voor = keuze.werk === "herinneren" ? keuze.voor : persoon.id;
+  const hubwerk: Hubwerk = { werk: keuze.werk, voor, door: persoon.id, staat: "open" };
+  const wat = hubwerkTekst(hubwerk, personen);
+  const hub = await leesHub();
+  const id = await pasKaartAan(persoon, kaart, { draagt: "hub" }, `${persoon.naam} gaf dit aan ${hub.de}: die ${wat}.`, hubwerk);
+  if (!prive) {
+    await bewaarHubregel({ soort: "antwoord", tekst: `${persoon.naam} gaf “${kaart.titel}” aan ${hub.de}: die ${wat}.`, gegevens: {}, bronId: null }).catch((fout) =>
+      console.error("Gezin: in het gesprek zetten wat de assistent draagt mislukt:", zin(fout, "onbekende fout")),
+    );
+  }
+  if (keuze.werk === "opzoeken") after(() => laatHubOpzoeken(id));
+  const wanneer = keuze.werk === "herinneren" && kaart.wanneer ? `, op ${dagTekst(kaart.wanneer)}${kaart.tijdstip ? ` om ${kaart.tijdstip.slice(0, 5)}` : ` om ${HERINNER_UUR.replace(":00", "")} uur`}` : "";
+  return { id, melding: `${hub.De} ${wat}${wanneer}.` };
 }
 
 export async function zetDragerActie(formulier: FormData): Promise<void> {

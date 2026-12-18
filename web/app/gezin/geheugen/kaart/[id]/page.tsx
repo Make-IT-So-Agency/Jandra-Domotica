@@ -40,6 +40,9 @@ import { pasVeldAanActie, verbeterInTaalActie, zetTerugActie } from "../../../ka
 import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
+
+import { Dragerknop } from "../../../dragerknop";
+import { hubwerkTekst, leesHubwerk } from "@/lib/gezin/hubwerk";
 import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
@@ -86,11 +89,12 @@ export default async function Kaartpagina({
   const velden = veldenVoor(kaart.soort);
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
   const nu = veldenVan(kaart, dingen.map((ding) => ding.naam), personen);
+  const hubwerk = kaart.draagt_soort === "hub" ? leesHubwerk(kaart.kenmerken) : null;
   const feiten: [string, string][] = [
     ["Wat", KAARTSOORTNAMEN[kaart.soort]],
     ["Wanneer", wanneerTekst(kaart)],
     ["Taak", taak?.naam ?? ""],
-    ["Draagt", draagtTekst(kaart, personen)],
+    ["Draagt", hubwerk ? `${hub.De}: ${hubwerkTekst(hubwerk, personen)}${hubwerk.staat === "klaar" ? " (afgewerkt)" : ""}` : draagtTekst(kaart, personen)],
     ["Rijdt", personen.find((persoon) => persoon.id === extra.rijdt)?.naam ?? ""],
     ["Mee", extra.mee.join(", ")],
     ["Vervalt op", kaart.vervalt_op ? dagVoluit(kaart.vervalt_op) : ""],
@@ -173,7 +177,12 @@ export default async function Kaartpagina({
           >
             <div className="divide-y">
               {velden.includes("draagt") ? (
-                <Veldrij naam="Wie draagt het">{keuzeknoppen("draagt", [...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "samen", naam: "Samen" }, { waarde: "", naam: "Niemand" }], nu.draagt)}</Veldrij>
+                <Veldrij naam="Wie draagt het">{keuzeknoppen("draagt", [...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "samen", naam: "Samen" }, { waarde: "", naam: "Niemand" }], nu.draagt)}
+                  <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                    <Dragerknop kaart={kaart} personen={personen} naar="kaart" hubnaam={hub.De} />
+                    <span>Of geef het aan {hub.de}: herinneren, opvolgen of uitzoeken.</span>
+                  </div>
+                </Veldrij>
               ) : null}
               {velden.includes("wanneer") ? (
                 <form action={pasVeldAanActie}>

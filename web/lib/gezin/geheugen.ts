@@ -55,7 +55,7 @@ export interface Kaart {
   titel: string;
   tekst: string;
   taak_id: string | null;
-  draagt_soort: "persoon" | "samen" | null;
+  draagt_soort: "persoon" | "samen" | "hub" | null;
   draagt_persoon_id: string | null;
   wanneer: string | null;
   tijdstip: string | null;
@@ -166,9 +166,13 @@ export function wanneerTekst(kaart: Pick<Kaart, "wanneer" | "tijdstip" | "herhal
   return delen.join(" ");
 }
 
+/** Hoe de assistent heet waar hij als drager genoemd wordt. Wie zijn eigen naam kent, vervangt dit bij het tonen. */
+export const HUBDRAGER = "De hub";
+
 /** Wie een kaart draagt, in één woord; leeg als niemand aangeduid is. */
 export function draagtTekst(kaart: Pick<Kaart, "draagt_soort" | "draagt_persoon_id">, personen: Persoon[]): string {
   if (kaart.draagt_soort === "samen") return "Samen";
+  if (kaart.draagt_soort === "hub") return HUBDRAGER;
   if (kaart.draagt_soort === "persoon") return personen.find((persoon) => persoon.id === kaart.draagt_persoon_id)?.naam ?? "";
   return "";
 }
@@ -252,6 +256,9 @@ export function metVooraf(nieuw: Record<string, unknown>, oud: unknown): Record<
   if (typeof melding === "string" && !("melding" in uit)) uit.melding = melding;
   const onderwerpen = typeof oud === "object" && oud !== null ? (oud as { onderwerpen?: unknown }).onderwerpen : undefined;
   if (Array.isArray(onderwerpen) && !("onderwerpen" in uit)) uit.onderwerpen = onderwerpen.filter((deel) => typeof deel === "string").slice(0, MAX_LINKS);
+  // Wat de assistent met de kaart doet, blijft staan. Wie de kaart schrijft, haalt het weg als hij ze niet meer draagt.
+  const hub = typeof oud === "object" && oud !== null ? (oud as { hub?: unknown }).hub : undefined;
+  if (hub && typeof hub === "object" && !("hub" in uit)) uit.hub = hub;
   return uit;
 }
 
@@ -297,7 +304,7 @@ export interface Kaartgegevens {
   titel: string;
   tekst: string;
   taak_id: string | null;
-  draagt_soort: "persoon" | "samen" | null;
+  draagt_soort: "persoon" | "samen" | "hub" | null;
   draagt_persoon_id: string | null;
   wanneer: string | null;
   tijdstip: string | null;
@@ -352,6 +359,9 @@ export function leesKaartformulier(
   let draagtPersoon: string | null = null;
   if (draagt === "samen") {
     draagtSoort = "samen";
+  } else if (draagt === "hub") {
+    // Enkel om te behouden wat al zo stond: wat de assistent ermee doet, reist mee in de kenmerken.
+    draagtSoort = "hub";
   } else if (draagt) {
     const persoon = personen.find((kandidaat) => kandidaat.id === draagt && kandidaat.soort === "volwassene");
     if (!persoon) return "Kies wie het draagt uit de lijst.";

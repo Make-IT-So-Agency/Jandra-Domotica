@@ -186,7 +186,7 @@ export type Kanaal = "toestel" | "mail" | "geen";
  * Bezorgt een bericht: eerst op de toestellen, en als er geen enkel bereikt
  * werd per mail, als die persoon dat wil en mail aanstaat.
  */
-async function bezorg(persoon: Persoon, bericht: Bericht, magMail: boolean): Promise<{ kanaal: Kanaal; fout: string | null }> {
+export async function bezorg(persoon: Persoon, bericht: Bericht, magMail: boolean): Promise<{ kanaal: Kanaal; fout: string | null }> {
   const opToestel = await stuurNaarToestellen(persoon.id, bericht);
   if (opToestel > 0) return { kanaal: "toestel", fout: null };
   if (!magMail) return { kanaal: "geen", fout: "Geen toestel bereikt, en mail staat voor jou uit." };

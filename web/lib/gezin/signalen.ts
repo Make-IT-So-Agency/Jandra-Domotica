@@ -120,6 +120,8 @@ export function volgendeKeer(start: string, herhaling: Herhaling, vanaf: string)
 export function voorWie(rij: Signaalkaart, dag: string, dragers: Drager[], personen: Persoon[]): string[] {
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene").map((persoon) => persoon.id);
   const { kaart } = rij;
+  // Wat de assistent draagt, komt bij niemand op de lijst: hij meldt zich zelf als het zover is.
+  if (kaart.draagt_soort === "hub") return [];
   if (rij.prive) return rij.eigenaar && volwassenen.includes(rij.eigenaar) ? [rij.eigenaar] : [];
   if (kaart.draagt_soort === "samen") return volwassenen;
   if (kaart.draagt_soort === "persoon" && kaart.draagt_persoon_id && volwassenen.includes(kaart.draagt_persoon_id)) return [kaart.draagt_persoon_id];
