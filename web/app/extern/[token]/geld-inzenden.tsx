@@ -3,6 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { controleerUpload } from "@/lib/bouw/bestanden";
 import { euroBedrag } from "@/lib/bouw/geld";
 import { controleerGeldvelden, type Geldvelden } from "@/lib/bouw/linkregels";
@@ -80,32 +84,36 @@ export function GeldInzenden({ token, soorten, vandaag }: { token: string; soort
   }
 
   return (
-    <div className="kaart">
+    <div className="flex flex-col gap-3">
       {soorten.length > 1 ? (
-        <fieldset className="keuzerij" disabled={bezig}>
-          <legend>Wat stuur je in?</legend>
+        <fieldset className="m-0 flex min-w-0 flex-col p-0" disabled={bezig}>
+          <legend className="p-0 text-sm font-semibold">Wat stuur je in?</legend>
           {soorten.map((mogelijk) => (
-            <label key={mogelijk} className="keuzevak">
-              <input type="radio" name="geld-soort" checked={soort === mogelijk} onChange={() => kies(mogelijk)} />
+            <label key={mogelijk} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="radio"
+                name="geld-soort"
+                className="size-4.5 shrink-0 accent-(--accent)"
+                checked={soort === mogelijk}
+                onChange={() => kies(mogelijk)}
+              />
               {mogelijk === "offerte" ? "Een offerte" : "Een factuur"}
             </label>
           ))}
         </fieldset>
       ) : null}
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="geld-bestand">PDF</label>
-          <input
+      <Veldenrij kolommen={3}>
+        <Veld naam="PDF" voor="geld-bestand">
+          <Input
             id="geld-bestand"
             type="file"
             accept="application/pdf,.pdf"
             disabled={bezig}
             onChange={(g) => setBestand(g.currentTarget.files?.[0] ?? null)}
           />
-        </div>
-        <div>
-          <label htmlFor="geld-bedrag">Bedrag, inclusief btw (€)</label>
-          <input
+        </Veld>
+        <Veld naam="Bedrag, inclusief btw (€)" voor="geld-bedrag">
+          <Input
             id="geld-bedrag"
             inputMode="decimal"
             value={velden.bedrag}
@@ -113,28 +121,24 @@ export function GeldInzenden({ token, soorten, vandaag }: { token: string; soort
             placeholder="12.100,00"
             onChange={zet("bedrag")}
           />
-        </div>
+        </Veld>
         {soort === "factuur" ? (
-          <div>
-            <label htmlFor="geld-nummer">Factuurnummer</label>
-            <input id="geld-nummer" value={velden.nummer} maxLength={60} disabled={bezig} onChange={zet("nummer")} />
-          </div>
+          <Veld naam="Factuurnummer" voor="geld-nummer">
+            <Input id="geld-nummer" value={velden.nummer} maxLength={60} disabled={bezig} onChange={zet("nummer")} />
+          </Veld>
         ) : null}
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="geld-datum">{soort === "factuur" ? "Factuurdatum" : "Datum van de offerte"}</label>
-          <input id="geld-datum" type="date" value={velden.datum} disabled={bezig} onChange={zet("datum")} />
-        </div>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam={soort === "factuur" ? "Factuurdatum" : "Datum van de offerte"} voor="geld-datum">
+          <Input id="geld-datum" type="date" value={velden.datum} disabled={bezig} onChange={zet("datum")} />
+        </Veld>
         {soort === "factuur" ? (
-          <div>
-            <label htmlFor="geld-vervaldag">Vervaldag</label>
-            <input id="geld-vervaldag" type="date" value={velden.vervaldag} disabled={bezig} onChange={zet("vervaldag")} />
-          </div>
+          <Veld naam="Vervaldag" voor="geld-vervaldag">
+            <Input id="geld-vervaldag" type="date" value={velden.vervaldag} disabled={bezig} onChange={zet("vervaldag")} />
+          </Veld>
         ) : null}
-        <div>
-          <label htmlFor="geld-opmerking">{soort === "factuur" ? "Waarvoor" : "Omschrijving"}</label>
-          <input
+        <Veld naam={soort === "factuur" ? "Waarvoor" : "Omschrijving"} voor="geld-opmerking">
+          <Input
             id="geld-opmerking"
             value={opmerking}
             maxLength={1000}
@@ -142,15 +146,15 @@ export function GeldInzenden({ token, soorten, vandaag }: { token: string; soort
             placeholder={soort === "factuur" ? "Voorschot 2" : "Ruwbouw volgens lastenboek"}
             onChange={(g) => setOpmerking(g.currentTarget.value)}
           />
-        </div>
-      </div>
-      <div className="knoppenrij" style={{ marginTop: 12 }}>
-        <button type="button" disabled={bezig || !bestand} onClick={() => void stuur()}>
+        </Veld>
+      </Veldenrij>
+      <Knoppenrij>
+        <Button type="button" disabled={bezig || !bestand} onClick={() => void stuur()}>
           {stand ?? "Insturen"}
-        </button>
-      </div>
-      {klaar ? <div className="melding goed">{klaar}</div> : null}
-      {fout ? <div className="melding fout">{fout}</div> : null}
+        </Button>
+      </Knoppenrij>
+      {klaar ? <Melding soort="goed">{klaar}</Melding> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
     </div>
   );
 }

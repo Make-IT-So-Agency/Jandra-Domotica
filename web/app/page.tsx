@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { Pagina, Paginakop } from "@/components/jandra/paneel";
 import { Startmodules } from "@/components/startmodules";
 import { lijstHuizen } from "@/lib/bouw/huizen";
 import { menuVoor } from "@/lib/navigatie";
@@ -24,11 +25,10 @@ export default async function Startpagina() {
   if (menu.length === 1) redirect(menu[0].start);
 
   return (
-    <>
-      <h1>Start</h1>
-      <p className="inleiding">Kies een module. Je kan altijd wisselen met de balk links, of onderaan op de gsm.</p>
+    <Pagina breed>
+      <Paginakop titel="Start" onder="Kies een module. Je kan altijd wisselen met de balk links, of onderaan op de gsm." />
 
       <Startmodules menu={menu} />
-    </>
+    </Pagina>
   );
 }

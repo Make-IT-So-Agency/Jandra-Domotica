@@ -3,6 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij, Veld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { controleerUpload } from "@/lib/bouw/bestanden";
 import { zetOp } from "@/lib/bouw/zet-op";
 
@@ -49,37 +53,37 @@ export function Inzenden({ token }: { token: string }) {
   }
 
   return (
-    <div className="kaart">
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="inzending-bestand">PDF</label>
-          <input
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
+        <Veld naam="PDF" voor="inzending-bestand">
+          <Input
             id="inzending-bestand"
             type="file"
             accept="application/pdf,.pdf"
             disabled={stand !== null}
             onChange={(g) => setBestand(g.currentTarget.files?.[0] ?? null)}
           />
-        </div>
-        <div style={{ gridColumn: "span 2" }}>
-          <label htmlFor="inzending-opmerking">Opmerking</label>
-          <input
-            id="inzending-opmerking"
-            value={opmerking}
-            maxLength={1000}
-            disabled={stand !== null}
-            placeholder="Wat is er gewijzigd?"
-            onChange={(g) => setOpmerking(g.currentTarget.value)}
-          />
+        </Veld>
+        <div className="min-w-0 sm:col-span-2">
+          <Veld naam="Opmerking" voor="inzending-opmerking">
+            <Input
+              id="inzending-opmerking"
+              value={opmerking}
+              maxLength={1000}
+              disabled={stand !== null}
+              placeholder="Wat is er gewijzigd?"
+              onChange={(g) => setOpmerking(g.currentTarget.value)}
+            />
+          </Veld>
         </div>
       </div>
-      <div className="knoppenrij" style={{ marginTop: 12 }}>
-        <button type="button" disabled={stand !== null || !bestand} onClick={() => void stuur()}>
+      <Knoppenrij>
+        <Button type="button" disabled={stand !== null || !bestand} onClick={() => void stuur()}>
           {stand ?? "Insturen"}
-        </button>
-      </div>
-      {klaar ? <div className="melding goed">{klaar}</div> : null}
-      {fout ? <div className="melding fout">{fout}</div> : null}
+        </Button>
+      </Knoppenrij>
+      {klaar ? <Melding soort="goed">{klaar}</Melding> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
     </div>
   );
 }

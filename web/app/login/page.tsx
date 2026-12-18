@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { auth, signIn } from "@/auth";
+import { Melding } from "@/components/jandra/melding";
+import { Button } from "@/components/ui/button";
 
 import { WisPlancache } from "./wis-plancache";
 
@@ -15,19 +17,22 @@ export default async function Inloggen({
   const { volgende, error } = await searchParams;
 
   return (
-    <div className="inlogscherm">
+    // Buiten het menu: zelf de klasse ui, en gecentreerd op het scherm.
+    <div className="ui flex min-h-[80vh] items-center justify-center p-6">
       <WisPlancache />
-      <div className="inlogkaart">
-        <h1>Jandra</h1>
-        <p className="inleiding" style={{ marginBottom: 24 }}>
-          Meld je aan met het Google-account dat toegang heeft gekregen.
-        </p>
+      <div className="flex w-full max-w-[380px] flex-col gap-6 rounded-xl border bg-card p-8 text-center shadow-xs">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-heading text-3xl leading-tight font-bold tracking-tight">Jandra</h1>
+          <p className="text-sm text-muted-foreground">Meld je aan met het Google-account dat toegang heeft gekregen.</p>
+        </div>
 
         {error ? (
-          <div className="melding fout">
-            {error === "AccessDenied"
-              ? "Dit account heeft geen toegang. Voeg het adres toe aan TOEGELATEN_EMAILS."
-              : "Aanmelden is niet gelukt. Probeer het opnieuw."}
+          <div className="text-left">
+            <Melding soort="fout">
+              {error === "AccessDenied"
+                ? "Dit account heeft geen toegang. Voeg het adres toe aan TOEGELATEN_EMAILS."
+                : "Aanmelden is niet gelukt. Probeer het opnieuw."}
+            </Melding>
           </div>
         ) : null}
 
@@ -37,9 +42,9 @@ export default async function Inloggen({
             await signIn("google", { redirectTo: volgende || "/" });
           }}
         >
-          <button type="submit" style={{ width: "100%" }}>
+          <Button type="submit" className="w-full">
             Aanmelden met Google
-          </button>
+          </Button>
         </form>
       </div>
     </div>

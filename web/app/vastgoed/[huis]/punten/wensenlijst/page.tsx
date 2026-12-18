@@ -107,9 +107,7 @@ export default async function Wensenlijstpagina({
             </Tabel>
           </Paneel>
 
-          <div className="oud min-w-0">
-            <Wenstabel lijst={lijst} metVerdieping />
-          </div>
+          <Wenstabel lijst={lijst} metVerdieping />
         </>
       )}
     </Pagina>

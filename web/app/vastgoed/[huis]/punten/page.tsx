@@ -145,9 +145,7 @@ export default async function Puntenpagina({
           <Leeg>Nog geen punten.</Leeg>
         </Paneel>
       ) : (
-        <div className="oud min-w-0">
-          <Wenstabel lijst={lijst} />
-        </div>
+        <Wenstabel lijst={lijst} />
       )}
     </div>
   );
