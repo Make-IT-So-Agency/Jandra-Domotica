@@ -25,10 +25,24 @@ export const LABELS = "pointer-events-none absolute top-0 left-0";
 /** Het label van een punt dat je in 3D aantikt. */
 export const PUNTLABEL = "rounded-full bg-[rgb(17_24_39/0.86)] px-[8px] py-[2px] text-[13px] font-semibold whitespace-nowrap text-[#ffffff]";
 
-/** Een kaart in het paneel. */
-export const KAART = "flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4 shadow-xs";
+/**
+ * Een kaart in het paneel naast het beeld. Alle kaarten daar gebruiken deze
+ * ene opmaak: Bekijken, Beelden, Lagen, Materialen, Inrichten, Zon, en de
+ * kaarten van het verbeterplan.
+ */
+export const KAART = "flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4 text-sm shadow-xs";
 /** De titel van een kaart in het paneel. */
 export const KOP = "font-heading text-[15px] leading-[1.3] font-semibold";
+/** Een rooster van stalen. */
+export const STALENROOSTER = "grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] justify-items-center gap-1";
+/** Een staal: een knop met het materiaal en zijn naam eronder. De kleuren van rand en tekst komen erbij, naargelang het in het paneel of op het beeld staat. */
+export const STAAL = "grid min-h-[44px] w-[68px] content-start justify-items-center gap-1 rounded-[10px] border-2 border-transparent bg-transparent px-0.5 py-1 text-[11px] leading-[1.2] font-normal";
+/** Een staal in het paneel: het volgt het thema. */
+export const STAAL_IN_PANEEL = "text-inherit hover:border-border aria-pressed:border-primary aria-pressed:hover:border-primary";
+/** Het vierkantje met het materiaal. */
+export const STAALBEELD = "block size-[44px] rounded-[8px] border border-[rgb(17_24_39/0.2)] bg-repeat";
+/** De naam onder een staal: breekt af als hij niet past. */
+export const STAALNAAM = "max-w-full break-words hyphens-auto";
 /** Een lijstje met bolletjes in een kaart. */
 export const LIJST = "list-disc space-y-1 pl-[18px] text-sm";
 /** Een link in lopende tekst. */

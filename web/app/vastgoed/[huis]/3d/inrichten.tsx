@@ -30,7 +30,7 @@ import {
   type Stuk,
 } from "@/lib/bouw/inrichting";
 import type { Xy } from "@/lib/bouw/omzetting/types";
-import { Hulp, Knoppenrij, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Hulp, Knoppenrij, Veld, Veldenrij } from "@/components/jandra/paneel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -791,7 +791,7 @@ export function Inrichtkaart({
   const panelen = velden.reduce((som, v) => som + v.panelen, 0);
   const kwp = velden.reduce((som, v) => som + v.kwp, 0);
   return (
-    <Paneel className={KAART}>
+    <section className={KAART}>
       <h3 className={KAARTKOP}>
         Inrichten {aantal > 0 ? <span className={BIJTEKST}>· {aantal} {aantal === 1 ? "stuk" : "stukken"}</span> : null}
       </h3>
@@ -883,6 +883,6 @@ export function Inrichtkaart({
           </Button>
         </Knoppenrij>
       ) : null}
-    </Paneel>
+    </section>
   );
 }

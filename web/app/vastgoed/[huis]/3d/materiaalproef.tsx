@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils";
 
 import { bewaarDelenActie, bewaarMateriaalActie } from "./acties";
 import { kleefmarge, snijVlak, Voorbeeld } from "./deeltekening";
+import { STAAL, STAALBEELD, STAALNAAM, STAAL_IN_PANEEL } from "./drie-opmaak";
 import { bereikknop, kleurkiezer, onderlijn, paneelkaart, paneelkop, staalkop, stalenraster, strookknop, veldenrij, zweefvak } from "./materiaal-opmaak";
 import { Materiaalimport, type Importbeeld } from "./materiaalimport";
 import { richtStraal, useTik, zichtbareRaak, type Kern } from "./kern";
@@ -876,17 +877,17 @@ export function Staalknop({ naam, materiaal, actief, kies, opStrook = false }: {
     <button
       type="button"
       className={cn(
-        "grid min-h-[44px] w-[68px] content-start justify-items-center gap-1 rounded-[10px] border-2 border-transparent bg-transparent px-0.5 py-1 text-[11px] leading-[1.2] font-normal",
+        STAAL,
         opStrook
           ? "shrink-0 text-[#111827] hover:border-[rgb(17_24_39/0.18)] aria-pressed:border-[#1d4ed8] aria-pressed:hover:border-[#1d4ed8]"
-          : "text-inherit hover:border-border aria-pressed:border-primary aria-pressed:hover:border-primary",
+          : STAAL_IN_PANEEL,
       )}
       aria-pressed={actief}
       title={naam}
       onClick={kies}
     >
-      <Staalbeeld materiaal={materiaal} className="block size-[44px] rounded-[8px] border border-[rgb(17_24_39/0.2)] bg-repeat" />
-      <span className="max-w-full break-words hyphens-auto">{naam}</span>
+      <Staalbeeld materiaal={materiaal} className={STAALBEELD} />
+      <span className={STAALNAAM}>{naam}</span>
     </button>
   );
 }
