@@ -37,15 +37,19 @@ self.addEventListener("push", (event) => {
   const pad = typeof bericht.pad === "string" && bericht.pad.startsWith("/") && !bericht.pad.startsWith("//") ? bericht.pad : "/gezin";
   const signaal = typeof bericht.signaal === "string" && /^[0-9a-f-]{36}$/i.test(bericht.signaal) ? bericht.signaal : null;
   const open = Number.isInteger(bericht.open) && bericht.open >= 0 ? bericht.open : null;
+  const merk = typeof bericht.merk === "string" && /^[a-z0-9-]{1,60}$/.test(bericht.merk) ? "jandra-" + bericht.merk : "jandra-gezin";
+  // Knoppen die de server meestuurt: ja of nee op een vraag, nemen of weigeren van iets dat op jou gezet is.
+  const antwoord = bericht.antwoord && (bericht.antwoord.soort === "vraag" || bericht.antwoord.soort === "toewijzing") && /^[0-9a-f-]{36}$/i.test(String(bericht.antwoord.id)) ? { soort: bericht.antwoord.soort, id: String(bericht.antwoord.id) } : null;
+  const knoppen = antwoord && Array.isArray(bericht.knoppen) ? bericht.knoppen.filter((knop) => knop && /^[a-z]{1,12}$/.test(String(knop.actie)) && typeof knop.titel === "string").slice(0, 2).map((knop) => ({ action: "antwoord-" + knop.actie, title: knop.titel.slice(0, 30) })) : [];
   event.waitUntil(Promise.all([
     self.registration.showNotification(String(bericht.titel || "Jandra"), {
       body: String(bericht.tekst || ""),
       icon: "/pictogram/192",
       badge: "/pictogram/96",
-      tag: "jandra-gezin",
-      data: { pad, signaal, open },
+      tag: merk,
+      data: { pad, signaal, open, antwoord },
       // Gaat het over één ding, dan kan je op de melding zelf antwoorden. Niet elk toestel toont knoppen.
-      actions: signaal ? [{ action: "gedaan", title: "Gedaan" }, { action: "later", title: "Later" }] : [],
+      actions: signaal ? [{ action: "gedaan", title: "Gedaan" }, { action: "later", title: "Later" }] : knoppen,
     }),
     // Het cijfer op het icoon: hoeveel er open staat.
     open !== null && self.navigator.setAppBadge ? (open > 0 ? self.navigator.setAppBadge(open) : self.navigator.clearAppBadge()).catch(() => {}) : null,
@@ -77,12 +81,19 @@ self.addEventListener("notificationclick", (event) => {
     }).catch(openen));
     return;
   }
-  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vensters) => {
-    for (const venster of vensters) {
-      if ("focus" in venster) { venster.navigate(pad).catch(() => {}); return venster.focus(); }
-    }
-    return self.clients.openWindow(pad);
-  }));
+  if (event.action && event.action.startsWith("antwoord-") && gegevens.antwoord) {
+    // Ook hier: lukt het niet, dan opent het gesprek, waar dezelfde knoppen staan.
+    event.waitUntil(fetch("/api/gezin/antwoord", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ soort: gegevens.antwoord.soort, id: gegevens.antwoord.id, keuze: event.action.slice(9) }),
+    }).then((antwoord) => {
+      if (!antwoord.ok || antwoord.redirected) return openen();
+    }).catch(openen));
+    return;
+  }
+  event.waitUntil(openen());
 });
 `;
 

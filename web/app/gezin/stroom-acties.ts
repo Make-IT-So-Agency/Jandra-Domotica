@@ -11,7 +11,8 @@ import { leesBijlageIds } from "@/lib/gezin/bijlagen";
 import { bewaarBericht } from "@/lib/gezin/gesprek-opslag";
 import { STROOM_STIL_SECONDEN, aangesproken, leesVraagAan } from "@/lib/gezin/gezinschat";
 import { bekijkPriveMaken, haalUitGezinschat, stelVraag, stuurInGezinschat } from "@/lib/gezin/gezinschat-opslag";
-import { stuurNaarToestellen } from "@/lib/gezin/meldingen-opslag";
+import { meldtekst } from "@/lib/gezin/meteen";
+import { meldMeteen, meldVraag } from "@/lib/gezin/meteen-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { STROOM, bestemming } from "@/lib/gezin/stroom";
 import { verwerkBron, verwerkGezinschat } from "@/lib/gezin/verwerken";
@@ -51,19 +52,23 @@ export async function stuurInStroomActie(formulier: FormData): Promise<{ fout?: 
     const [hub, personen] = await Promise.all([leesHub(), lijstPersonen()]);
     // "Vraag Sandra of ze…" komt ook als vraag bij de ander, met ja en nee erbij.
     const vraag = leesVraagAan(tekst, personen, persoon.id, hub.roep);
-    if (vraag) await stelVraag(persoon.id, vraag.aan.id, vraag.tekst).catch((fout) => console.error("Gezin: een vraag aan de ander doorgeven mislukt:", fout instanceof Error ? fout.message : fout));
+    const vraagId = vraag
+      ? await stelVraag(persoon.id, vraag.aan.id, vraag.tekst).catch((fout) => {
+          console.error("Gezin: een vraag aan de ander doorgeven mislukt:", fout instanceof Error ? fout.message : fout);
+          return null;
+        })
+      : null;
     // Wie met een apenstaartje genoemd wordt, krijgt meteen een melding: daar vraagt de schrijver zelf om.
     const anderen = personen.filter((ander) => ander.soort === "volwassene" && ander.id !== persoon.id && ander.gebruiker_id);
     const namen = genoemd(tekst, anderen.map((ander) => ander.naam));
-    if (namen.length > 0) {
-      after(async () => {
-        for (const ander of anderen.filter((kandidaat) => namen.includes(kandidaat.naam))) {
-          await stuurNaarToestellen(ander.id, { titel: `${persoon.naam} noemt je in het gesprek`, tekst: tekst.slice(0, 140), aantal: 0, pad: STROOM, zonderTeller: true }).catch((fout) =>
-            console.error("Gezin: een melding voor wie genoemd is mislukt:", fout instanceof Error ? fout.message : fout),
-          );
-        }
-      });
-    }
+    // Per persoon hoogstens één melding voor dit bericht: de vraag met ja en nee, anders dat je genoemd bent, anders dat er iets nieuws staat.
+    after(async () => {
+      for (const ander of anderen) {
+        if (vraag && vraagId && ander.id === vraag.aan.id) await meldVraag(persoon, ander.id, vraagId, vraag.tekst);
+        else if (namen.includes(ander.naam)) await meldMeteen(ander.id, "genoemd", meldtekst.genoemd(persoon.naam, tekst));
+        else await meldMeteen(ander.id, "bericht", meldtekst.bericht(persoon.naam, tekst));
+      }
+    });
     if (aangesproken(tekst, hub.roep)) {
       after(() => verwerkGezinschat(true));
     } else {

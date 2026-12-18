@@ -33,6 +33,7 @@ import { vindBotsingen } from "./botsing";
 import { MAX_LINKS, leesLinks, type Ding, type Kaart, type Kaartlink } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
+import { meldHubAanSchrijver, meldHubInGesprek } from "./meteen-opslag";
 import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
 import { alsRegel, bewaarHubregel, eerderBegonnen, geefTerug, lijstGezinschat, sluitAf, type Chatregel } from "./gezinschat-opslag";
 import {
@@ -307,6 +308,8 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
       });
     }
     await bewaarAntwoord(kijker, bron.id, tekst, bewijs);
+    // Enkel de schrijver hoort hiervan, en enkel als het gesprek intussen dicht is.
+    await meldHubAanSchrijver((await leesHub()).De, kijker, { antwoord: tekst, botsingen: bewijs.botsingen, voorstel: Boolean(bewijs.voorstel) });
     return "verwerkt";
   } catch (fout) {
     await meldMislukt(bron, fout);
@@ -471,7 +474,11 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     }
 
     if (antwoord || bewijs.kaarten.length > 0 || bewijs.vergeten.length > 0 || bewijs.voorstel) {
-      await bewaarHubregel({ soort: "antwoord", tekst: antwoord, gegevens: bewijs, bronId });
+      const regelId = await bewaarHubregel({ soort: "antwoord", tekst: antwoord, gegevens: bewijs, bronId });
+      await sluitAf(ids, bronId);
+      const schrijvers = regels.map((regel) => regel.persoon_id).filter((id): id is string => Boolean(id));
+      await meldHubInGesprek(hub.De, schrijvers, { antwoord, botsingen: bewijs.botsingen, voorstel: Boolean(bewijs.voorstel), id: regelId });
+      return "verwerkt";
     }
     await sluitAf(ids, bronId);
     return "verwerkt";

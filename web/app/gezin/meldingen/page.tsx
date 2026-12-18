@@ -40,7 +40,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
 
   return (
     <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
-      <Paginakop titel="Meldingen" onder="Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt de week erbij." />
+      <Paginakop titel="Meldingen" onder="Een bundel ’s ochtends en ’s avonds, op zondagavond de week, en meteen een seintje als er in het gesprek iets voor jou gebeurt. Jij kiest wat je krijgt." />
 
       {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
       {!aan ? (
@@ -115,6 +115,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
 
       <Paneel titel="Wat je krijgt" id="watjekrijgt">
         <form action={bewaarInstellingenActie} className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">De bundel</p>
           <Vinkveld name="ochtend" value="ja" defaultChecked={instellingen.ochtend}>
             ’s Ochtends, rond 7 uur: wat vandaag speelt
           </Vinkveld>
@@ -128,6 +129,23 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
             <span className="[overflow-wrap:anywhere]">Een mail naar {lid.gebruiker.email} als de melding op geen enkel toestel aankomt</span>
           </Vinkveld>
           {instellingen.mail && !mailStaatAan() ? <p className={hulp}>Mail versturen staat nog niet aan op de server.</p> : null}
+          <p className="mt-3 text-sm font-semibold">Meteen, als er iets in het gesprek gebeurt</p>
+          <Vinkveld name="vraag" value="ja" defaultChecked={instellingen.vraag}>
+            Een vraag aan jou, met ja en nee op de melding
+          </Vinkveld>
+          <Vinkveld name="toewijzing" value="ja" defaultChecked={instellingen.toewijzing}>
+            Iemand zet iets op jou, met “Ok, ik neem het” en “Dat gaat niet”
+          </Vinkveld>
+          <Vinkveld name="antwoord" value="ja" defaultChecked={instellingen.antwoord}>
+            De ander antwoordt op je vraag, of neemt of weigert wat je op hem zette
+          </Vinkveld>
+          <Vinkveld name="assistent" value="ja" defaultChecked={instellingen.assistent}>
+            {hub.De} ziet iets dat botst, stelt een wijziging van de afspraak voor, of antwoordt terwijl je het gesprek al sloot
+          </Vinkveld>
+          <Vinkveld name="bericht" value="ja" defaultChecked={instellingen.bericht}>
+            Een nieuw bericht van de ander: één melding, daarna stil tot je kwam kijken
+          </Vinkveld>
+          <p className={hulp}>Wie je met een apenstaartje noemt, bereikt je altijd. Al de rest zwijgt tussen 22 en 7 uur en zit dan in de bundel van de ochtend. Wat {hub.de} enkel onthoudt, geeft geen melding.</p>
           <Button type="submit" className="mt-2 self-start">
             Bewaren
           </Button>

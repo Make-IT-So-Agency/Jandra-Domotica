@@ -64,9 +64,10 @@ export async function wisEigenBericht(persoonId: string, id: string): Promise<bo
   return (data ?? []).length > 0;
 }
 
-export async function bewaarHubregel(regel: { soort: "antwoord" | "begin"; tekst: string; gegevens: unknown; bronId: string | null }): Promise<void> {
-  const { error } = await db().from("gezin_gezinschat").insert({ rol: "hub", soort: regel.soort, tekst: regel.tekst.slice(0, 8000), gegevens: regel.gegevens, bron_id: regel.bronId });
+export async function bewaarHubregel(regel: { soort: "antwoord" | "begin"; tekst: string; gegevens: unknown; bronId: string | null }): Promise<string> {
+  const { data, error } = await db().from("gezin_gezinschat").insert({ rol: "hub", soort: regel.soort, tekst: regel.tekst.slice(0, 8000), gegevens: regel.gegevens, bron_id: regel.bronId }).select("id").single();
   if (error) throw new Error(`Het antwoord bewaren mislukt: ${error.message}`);
+  return data.id as string;
 }
 
 export async function zoekHubregel(id: string): Promise<Chatregel | null> {
@@ -177,8 +178,9 @@ export async function zetOchtendbericht(dag: string, tekst: string): Promise<boo
 }
 
 /** Onthoudt dat deze persoon het gesprek tot nu las. */
+/** Wie komt kijken, mag bij een volgend bericht opnieuw een melding krijgen: dat veld gaat hier leeg. */
 export async function markeerGelezen(persoonId: string): Promise<void> {
-  const { error } = await db().from("gezin_gezinschat_gelezen").upsert({ persoon_id: persoonId, tot: new Date().toISOString() }, { onConflict: "persoon_id" });
+  const { error } = await db().from("gezin_gezinschat_gelezen").upsert({ persoon_id: persoonId, tot: new Date().toISOString(), bericht_gemeld_op: null }, { onConflict: "persoon_id" });
   if (error) console.error("Gezin: bijhouden tot waar je las mislukt:", error.message);
 }
 
@@ -220,9 +222,40 @@ export async function zetGemeld(persoonId: string, vragen: string[]): Promise<vo
 
 const VRAAGVELDEN = "id, van_persoon_id, aan_persoon_id, tekst, antwoord, beantwoord_op, later_tot, gezien_op, gemeld_op, created_at";
 
-export async function stelVraag(van: string, aan: string, tekst: string): Promise<void> {
-  const { error } = await db().from("gezin_vragen").insert({ van_persoon_id: van, aan_persoon_id: aan, tekst });
+export async function stelVraag(van: string, aan: string, tekst: string): Promise<string> {
+  const { data, error } = await db().from("gezin_vragen").insert({ van_persoon_id: van, aan_persoon_id: aan, tekst }).select("id").single();
   if (error) throw new Error(`De vraag bewaren mislukt: ${error.message}`);
+  return data.id as string;
+}
+
+export async function zoekVraag(id: string): Promise<Vraag | null> {
+  if (!isNummer(id)) return null;
+  const { data, error } = await db().from("gezin_vragen").select(VRAAGVELDEN).eq("id", id).maybeSingle();
+  if (error) throw new Error(`De vraag lezen mislukt: ${error.message}`);
+  return (data as Vraag | null) ?? null;
+}
+
+/** Tot waar iemand het gesprek las, en of er sindsdien al een melding "nieuw bericht" vertrok. */
+export async function leesstand(persoonId: string): Promise<{ tot: string | null; alGemeld: boolean }> {
+  const { data, error } = await db().from("gezin_gezinschat_gelezen").select("tot, bericht_gemeld_op").eq("persoon_id", persoonId).maybeSingle();
+  if (error) throw new Error(`De gezinschat lezen mislukt: ${error.message}`);
+  return { tot: (data?.tot as string | undefined) ?? null, alGemeld: Boolean(data?.bericht_gemeld_op) };
+}
+
+/**
+ * Neemt de ene melding "nieuw bericht" die iemand krijgt tot hij komt kijken.
+ * Geeft false terug als een ander bericht ze net voor was: de databank laat
+ * er maar één door.
+ */
+export async function neemBerichtmelding(persoonId: string): Promise<boolean> {
+  const nu = new Date().toISOString();
+  const bestaand = await db().from("gezin_gezinschat_gelezen").update({ bericht_gemeld_op: nu }).eq("persoon_id", persoonId).is("bericht_gemeld_op", null).select("persoon_id");
+  if (bestaand.error) throw new Error(`De gezinschat bijwerken mislukt: ${bestaand.error.message}`);
+  if ((bestaand.data ?? []).length > 0) return true;
+  // Wie het gesprek nog nooit opende, heeft nog geen rij.
+  const nieuw = await db().from("gezin_gezinschat_gelezen").insert({ persoon_id: persoonId, tot: "1970-01-01T00:00:00Z", bericht_gemeld_op: nu });
+  if (nieuw.error && nieuw.error.code !== "23505") throw new Error(`De gezinschat bijwerken mislukt: ${nieuw.error.message}`);
+  return !nieuw.error;
 }
 
 /** De vragen die nog spelen voor deze persoon: gekregen en niet beantwoord, of gesteld en nog niet opgeborgen. */
