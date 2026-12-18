@@ -113,7 +113,7 @@ export default async function Puntenpagina({
       />
 
       {grondplan ? (
-        <div className="oud min-w-0">
+        <div className="min-w-0">
           <PuntenLader
             huisId={huis.id}
             gegevens={{

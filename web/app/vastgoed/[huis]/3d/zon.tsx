@@ -19,6 +19,12 @@ import {
   type Noorden,
 } from "@/lib/bouw/drie/zon";
 
+import { Hulp, Knoppenrij, Paneel, Veld, Vinkveld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+import { KAART, KAARTKOP } from "./inrichten-opmaak";
 import type { Kern } from "./kern";
 
 /**
@@ -145,68 +151,63 @@ export function Zonkaart({
     : `Om ${uurtekst(minuten)} staat de zon ${Math.round(stand.hoogte)}° hoog.`;
 
   return (
-    <section className="kaart">
-      <h3>Zon</h3>
-      <label className="keuzevak">
-        <input
-          type="checkbox"
-          checked={aan}
-          onChange={(g) => {
-            setAan(g.currentTarget.checked);
-            setAfspelen(false);
-          }}
-        />
+    <Paneel className={KAART}>
+      <h3 className={KAARTKOP}>Zon</h3>
+      <Vinkveld
+        checked={aan}
+        onChange={(g) => {
+          setAan(g.currentTarget.checked);
+          setAfspelen(false);
+        }}
+      >
         Zon op datum en uur
-      </label>
+      </Vinkveld>
       {aan ? (
         <>
-          <div className="veldenrij" style={{ marginTop: 8, marginBottom: 6 }}>
-            <div>
-              <label htmlFor="zon-datum">Datum</label>
-              <input id="zon-datum" type="date" value={datum} onChange={(g) => kiesDatum(g.currentTarget.value)} />
-            </div>
-          </div>
-          <div className="knoppenrij">
-            <button type="button" className="stil" onClick={() => kiesDatum(`${jaar}-03-21`)}>
+          <Veld naam="Datum" voor="zon-datum">
+            <Input id="zon-datum" type="date" value={datum} onChange={(g) => kiesDatum(g.currentTarget.value)} />
+          </Veld>
+          <Knoppenrij>
+            <Button type="button" variant="outline" size="sm" onClick={() => kiesDatum(`${jaar}-03-21`)}>
               21 maart
-            </button>
-            <button type="button" className="stil" onClick={() => kiesDatum(`${jaar}-06-21`)}>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => kiesDatum(`${jaar}-06-21`)}>
               21 juni
-            </button>
-            <button type="button" className="stil" onClick={() => kiesDatum(`${jaar}-12-21`)}>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => kiesDatum(`${jaar}-12-21`)}>
               21 december
-            </button>
-            <button type="button" className="stil" onClick={nu}>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={nu}>
               Nu
-            </button>
-          </div>
-          <label htmlFor="zon-uur" style={{ marginTop: 10 }}>
-            Uur: {uurtekst(minuten)}
-          </label>
-          <input
-            id="zon-uur"
-            type="range"
-            min={van}
-            max={tot}
-            step={10}
-            value={Math.min(tot, Math.max(van, Math.round(minuten / 10) * 10))}
-            onChange={(g) => {
-              setAfspelen(false);
-              setMinuten(Number(g.currentTarget.value));
-            }}
-          />
-          <div className="knoppenrij">
-            <button type="button" className="stil" aria-pressed={afspelen} disabled={!dag} onClick={speel}>
+            </Button>
+          </Knoppenrij>
+          <Veld naam={`Uur: ${uurtekst(minuten)}`} voor="zon-uur">
+            <input
+              id="zon-uur"
+              type="range"
+              className="w-full accent-(--accent)"
+              min={van}
+              max={tot}
+              step={10}
+              value={Math.min(tot, Math.max(van, Math.round(minuten / 10) * 10))}
+              onChange={(g) => {
+                setAfspelen(false);
+                setMinuten(Number(g.currentTarget.value));
+              }}
+            />
+          </Veld>
+          <Knoppenrij>
+            <Button type="button" variant="outline" aria-pressed={afspelen} disabled={!dag} onClick={speel}>
               {afspelen ? "Stoppen" : "Afspelen"}
-            </button>
-          </div>
-          <p className="hulp">{zin}</p>
+            </Button>
+          </Knoppenrij>
+          <Hulp>{zin}</Hulp>
         </>
       ) : (
-        <p className="hulp">Nu staat de zon vast, schuin van linksboven. Met het vinkje zie je de schaduw op een dag en uur naar keuze.</p>
+        <Hulp>Nu staat de zon vast, schuin van linksboven. Met het vinkje zie je de schaduw op een dag en uur naar keuze.</Hulp>
       )}
-      <p className="hulp">{NOORDUITLEG[noorden.bron]}</p>
-    </section>
+      <Hulp>{NOORDUITLEG[noorden.bron]}</Hulp>
+    </Paneel>
   );
 }
 
@@ -248,13 +249,19 @@ export function Noordpijl({ kern, klaar, noorden, tonen }: { kern: RefObject<Ker
   if (!tonen) return null;
   const uitleg = NOORDUITLEG[noorden.bron];
   return (
-    <div className={`drie-noorden${noorden.bron === "bewaard" || noorden.bron === "omgeving" || noorden.bron === "noordpijl" ? "" : " aangenomen"}`} title={uitleg} role="img" aria-label={`Noordpijl. ${uitleg}`}>
-      <div ref={pijl} className="pijl">
-        <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
-          <circle cx="28" cy="28" r="17" />
-          <path className="noord" d="M28 13 L33 28 L23 28 Z" />
-          <path className="zuid" d="M28 43 L33 28 L23 28 Z" />
-          <text x="28" y="5.5">
+    <div
+      // Een noorden dat de app aanneemt (boven op het plan): vager.
+      className={cn("absolute bottom-1.5 left-1.5 size-14", noorden.bron === "bewaard" || noorden.bron === "omgeving" || noorden.bron === "noordpijl" ? "" : "opacity-55")}
+      title={uitleg}
+      role="img"
+      aria-label={`Noordpijl. ${uitleg}`}
+    >
+      <div ref={pijl} className="size-14">
+        <svg className="block overflow-visible" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
+          <circle className="fill-[rgb(255_255_255/0.9)] stroke-[rgb(17_24_39/0.25)]" cx="28" cy="28" r="17" />
+          <path className="fill-[#dc2626]" d="M28 13 L33 28 L23 28 Z" />
+          <path className="fill-[#9ca3af]" d="M28 43 L33 28 L23 28 Z" />
+          <text className="fill-[#111827] text-[11px] font-bold [dominant-baseline:middle] [text-anchor:middle]" x="28" y="5.5">
             N
           </text>
         </svg>

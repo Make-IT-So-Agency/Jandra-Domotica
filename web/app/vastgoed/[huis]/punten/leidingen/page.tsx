@@ -104,7 +104,7 @@ export default async function Leidingenpagina({
       />
 
       {grondplan ? (
-        <div className="oud min-w-0">
+        <div className="min-w-0">
           <LeidingenLader
             huisId={huis.id}
             gegevens={{

@@ -187,21 +187,18 @@ export default async function Planningspagina({
           </form>
         </Paneel>
       ) : (
-        // De tijdlijn tekent zelf en houdt haar eigen opmaak.
-        <div className="oud">
-          <Tijdlijn
-            items={planning}
-            partijnamen={partijnamen}
-            deadlines={deadlines.map(({ keuze, deadline }) => ({
-              id: keuze.id,
-              titel: keuze.titel,
-              datum: deadline.datum,
-              href: huispad(huis.id, `/keuzes/${keuze.id}`),
-            }))}
-            vandaag={nu}
-            planningpad={huispad(huis.id, "/planning")}
-          />
-        </div>
+        <Tijdlijn
+          items={planning}
+          partijnamen={partijnamen}
+          deadlines={deadlines.map(({ keuze, deadline }) => ({
+            id: keuze.id,
+            titel: keuze.titel,
+            datum: deadline.datum,
+            href: huispad(huis.id, `/keuzes/${keuze.id}`),
+          }))}
+          vandaag={nu}
+          planningpad={huispad(huis.id, "/planning")}
+        />
       )}
 
       {gekozen ? (

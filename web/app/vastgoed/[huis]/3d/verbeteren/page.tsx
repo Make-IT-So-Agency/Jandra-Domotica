@@ -103,7 +103,7 @@ export default async function Verbeterpagina({
           en bevestig: dan komen de muren mee.
         </Melding>
       ) : (
-        <div className="oud min-w-0">
+        <div className="min-w-0">
           <VerbeterLader
             huisId={huis.id}
             gegevens={{

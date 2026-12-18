@@ -4,6 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import * as THREE from "three";
 
 import { Staalbeeld } from "@/components/bouw/staal";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Uitklap, Veld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   deelnaam,
   deelVanSleutel,
@@ -47,9 +52,11 @@ import { kleefLeiding } from "@/lib/bouw/leidingen";
 import { binnenRuimte, zwaartepunt } from "@/lib/bouw/omzetting/geometrie";
 import type { Xy } from "@/lib/bouw/omzetting/types";
 import { huispad } from "@/lib/bouw/paden";
+import { cn } from "@/lib/utils";
 
 import { bewaarDelenActie, bewaarMateriaalActie } from "./acties";
 import { kleefmarge, snijVlak, Voorbeeld } from "./deeltekening";
+import { bereikknop, kleurkiezer, onderlijn, paneelkaart, paneelkop, staalkop, stalenraster, strookknop, veldenrij, zweefvak } from "./materiaal-opmaak";
 import { Materiaalimport, type Importbeeld } from "./materiaalimport";
 import { richtStraal, useTik, zichtbareRaak, type Kern } from "./kern";
 import type { Opgebouwd, Sleutel } from "./scene";
@@ -863,16 +870,28 @@ export function useMateriaalproef(
   };
 }
 
-export function Staalknop({ naam, materiaal, actief, kies }: { naam: string; materiaal: Materiaal; actief: boolean; kies: () => void }) {
+/** Een staal om aan te tikken. `opStrook`: op de strook over het beeld, die altijd licht is. */
+export function Staalknop({ naam, materiaal, actief, kies, opStrook = false }: { naam: string; materiaal: Materiaal; actief: boolean; kies: () => void; opStrook?: boolean }) {
   return (
-    <button type="button" className="staal" aria-pressed={actief} title={naam} onClick={kies}>
-      <Staalbeeld materiaal={materiaal} className="staal-beeld" />
-      <span className="staal-naam">{naam}</span>
+    <button
+      type="button"
+      className={cn(
+        "grid min-h-[44px] w-[68px] content-start justify-items-center gap-1 rounded-[10px] border-2 border-transparent bg-transparent px-0.5 py-1 text-[11px] leading-[1.2] font-normal",
+        opStrook
+          ? "shrink-0 text-[#111827] hover:border-[rgb(17_24_39/0.18)] aria-pressed:border-[#1d4ed8] aria-pressed:hover:border-[#1d4ed8]"
+          : "text-inherit hover:border-border aria-pressed:border-primary aria-pressed:hover:border-primary",
+      )}
+      aria-pressed={actief}
+      title={naam}
+      onClick={kies}
+    >
+      <Staalbeeld materiaal={materiaal} className="block size-[44px] rounded-[8px] border border-[rgb(17_24_39/0.2)] bg-repeat" />
+      <span className="max-w-full break-words hyphens-auto">{naam}</span>
     </button>
   );
 }
 
-function Stalen({ proef: p, welke }: { proef: Materiaalproef; welke: "opties" | "stalen" | "alle" }) {
+function Stalen({ proef: p, welke, opStrook }: { proef: Materiaalproef; welke: "opties" | "stalen" | "alle"; opStrook?: boolean }) {
   const { getoond } = p;
   const getoonde = p.stalen.filter((staal) => welke === "alle" || (welke === "opties") === (staal.optieId !== null));
   return (
@@ -888,6 +907,7 @@ function Stalen({ proef: p, welke }: { proef: Materiaalproef; welke: "opties" | 
               : (getoond.bron === "proef" || getoond.bron === "deel") && staal.optieId === null && zelfdeMateriaal(staal.materiaal, getoond.materiaal)
           }
           kies={() => p.probeer(staal.naam, staal.materiaal, staal.optieId)}
+          opStrook={opStrook}
         />
       ))}
     </>
@@ -901,16 +921,16 @@ function Tekenknoppen({ proef: p }: { proef: Materiaalproef }) {
   const t = p.tekening;
   if (!t) return null;
   return (
-    <div className="drie-bereik">
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
       {t.soort !== "muur" ? (
-        <button type="button" className="drie-knop klein" disabled={t.punten < 3} onClick={p.sluitTekening}>
+        <button type="button" className={bereikknop} disabled={t.punten < 3} onClick={p.sluitTekening}>
           Klaar
         </button>
       ) : null}
-      <button type="button" className="drie-knop klein" disabled={t.punten === 0} onClick={p.puntWeg}>
+      <button type="button" className={bereikknop} disabled={t.punten === 0} onClick={p.puntWeg}>
         {t.soort === "muur" ? "Opnieuw" : "Laatste punt weg"}
       </button>
-      <button type="button" className="drie-knop klein" onClick={p.stopTekenen}>
+      <button type="button" className={bereikknop} onClick={p.stopTekenen}>
         Stoppen
       </button>
     </div>
@@ -920,43 +940,52 @@ function Tekenknoppen({ proef: p }: { proef: Materiaalproef }) {
 /** De stalen onderaan het beeld, tijdens het aantikken: ook in het volledig scherm, zonder paneel. */
 export function Staalstrook({ proef: p, metKeuzes, boven }: { proef: Materiaalproef; metKeuzes: boolean; boven: boolean }) {
   return (
-    <div className={`drie-stalen${boven ? " boven-knoppen" : ""}`} role="group" aria-label={`Stalen voor ${p.naam.toLowerCase()}`}>
-      <div className="drie-stalen-kop">
+    <div
+      className={cn(
+        zweefvak,
+        "absolute left-[10px] max-w-[720px] px-[10px] pt-2 pb-1",
+        // In het wandelen staan er knoppen onderaan: dan komt de strook erboven.
+        boven ? "right-[10px] bottom-[122px]" : "right-[124px] bottom-[10px] max-[640px]:right-[10px]",
+      )}
+      role="group"
+      aria-label={`Stalen voor ${p.naam.toLowerCase()}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] text-[14px]">
         <span>
           <strong>{p.naam}</strong>
-          {p.tikfout ? null : <span className="hulp"> · {p.getoond.naam ?? "standaard"}</span>}
+          {p.tikfout ? null : <span className="text-[13px] font-normal text-[#4b5563]"> · {p.getoond.naam ?? "standaard"}</span>}
         </span>
         {p.gewijzigd > 0 && !p.tekening ? (
-          <button type="button" className="drie-knop klein" disabled={p.delenBezig} onClick={() => void p.bewaarDelen()}>
+          <button type="button" className={strookknop} disabled={p.delenBezig} onClick={() => void p.bewaarDelen()}>
             Delen bewaren
           </button>
         ) : kanBewaren(p, metKeuzes) ? (
-          <button type="button" className="drie-knop klein" disabled={p.bezig || !(p.getoond.naam ?? "").trim()} onClick={() => void p.bewaar()}>
+          <button type="button" className={strookknop} disabled={p.bezig || !(p.getoond.naam ?? "").trim()} onClick={() => void p.bewaar()}>
             Bewaren als optie
           </button>
         ) : null}
       </div>
       {p.bereik.length > 0 ? (
-        <div className="drie-bereik" role="group" aria-label="Wat het materiaal krijgt">
+        <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Wat het materiaal krijgt">
           {p.bereik.map((b) => (
-            <button key={b.sleutel} type="button" className="drie-knop klein" aria-pressed={b.actief} onClick={b.kies}>
+            <button key={b.sleutel} type="button" className={bereikknop} aria-pressed={b.actief} onClick={b.kies}>
               {b.naam}
             </button>
           ))}
         </div>
       ) : null}
-      {p.tikfout ? <p className="drie-stalen-fout">{p.tikfout}</p> : null}
-      {p.bewaard ? <p className="drie-stalen-goed">{p.bewaard}</p> : null}
+      {p.tikfout ? <p className="mt-1 text-[13px] text-[#b91c1c]">{p.tikfout}</p> : null}
+      {p.bewaard ? <p className="mt-1 text-[13px] text-[#047857]">{p.bewaard}</p> : null}
       {p.tekening ? (
         <>
-          <p className="drie-stalen-goed">{p.tekening.uitleg}</p>
+          <p className="mt-1 text-[13px] text-[#047857]">{p.tekening.uitleg}</p>
           <Tekenknoppen proef={p} />
         </>
       ) : (
-        <div className="drie-stalen-rij">
-          <Stalen proef={p} welke="opties" />
-          {p.stalen.some((s) => s.optieId !== null) ? <span className="drie-stalen-scheiding" aria-hidden="true" /> : null}
-          <Stalen proef={p} welke="stalen" />
+        <div className="mt-1 flex gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+          <Stalen proef={p} welke="opties" opStrook />
+          {p.stalen.some((s) => s.optieId !== null) ? <span className="mx-1.5 my-1 flex-[0_0_1px] bg-[rgb(17_24_39/0.18)]" aria-hidden="true" /> : null}
+          <Stalen proef={p} welke="stalen" opStrook />
         </div>
       )}
     </div>
@@ -975,9 +1004,8 @@ function Maatveld({ id, label, waarde, min, max, zet }: { id: string; label: str
     if (Number.isFinite(getal) && getal >= min - 1e-9 && getal <= max + 1e-9 && Math.abs(getal - waarde) > 0.001) zet(Math.round(getal * 100) / 100);
   };
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <input
+    <Veld naam={label} voor={id}>
+      <Input
         id={id}
         inputMode="decimal"
         value={tekst ?? komma(waarde)}
@@ -987,7 +1015,7 @@ function Maatveld({ id, label, waarde, min, max, zet }: { id: string; label: str
           if (g.key === "Enter") bevestig();
         }}
       />
-    </div>
+    </Veld>
   );
 }
 
@@ -1004,12 +1032,13 @@ function Deelvelden({ proef: p }: { proef: Materiaalproef }) {
   const opVlak = (q: Xy) => (vlak ? (q[0] - vlak.a[0]) * r[0] + (q[1] - vlak.a[1]) * r[1] : 0);
   const punt = (u: number): Xy => (vlak ? [Math.round((vlak.a[0] + r[0] * u) * 1000) / 1000, Math.round((vlak.a[1] + r[1] * u) * 1000) / 1000] : [0, 0]);
   return (
-    <div className="deelvelden">
-      <label htmlFor="deel-naam">Naam van het deel</label>
-      <input id="deel-naam" value={deel.naam} maxLength={80} onChange={(g) => p.hernoem(g.currentTarget.value)} />
+    <div className={onderlijn}>
+      <Veld naam="Naam van het deel" voor="deel-naam">
+        <Input id="deel-naam" value={deel.naam} maxLength={80} onChange={(g) => p.hernoem(g.currentTarget.value)} />
+      </Veld>
       {vorm.soort === "muur" || vorm.soort === "wanden" ? (
         <>
-          <div className="veldenrij" style={{ marginTop: 8 }}>
+          <div className={veldenrij}>
             {vorm.soort === "muur" && vlak ? (
               <>
                 <Maatveld
@@ -1040,37 +1069,38 @@ function Deelvelden({ proef: p }: { proef: Materiaalproef }) {
               zet={(boven) => p.wijzigVorm({ ...vorm, boven })}
             />
           </div>
-          <div className="plekken" style={{ marginTop: 6 }}>
+          <div className="flex flex-wrap gap-1.5">
             {[1.2, 2.1].map((hoogte) => (
-              <button key={hoogte} type="button" className="stil" onClick={() => p.wijzigVorm({ ...vorm, onder: 0, boven: hoogte })}>
+              <Button key={hoogte} type="button" variant="outline" size="sm" onClick={() => p.wijzigVorm({ ...vorm, onder: 0, boven: hoogte })}>
                 Tot {komma(hoogte)} m
-              </button>
+              </Button>
             ))}
             {hoog ? (
-              <button
+              <Button
                 type="button"
-                className="stil"
+                variant="outline"
+                size="sm"
                 onClick={() => p.wijzigVorm({ ...vorm, onder: 0, boven: vorm.soort === "muur" && vorm.zijde === "gevel" ? hoog.verdieping : hoog.muur })}
               >
                 Volle hoogte
-              </button>
+              </Button>
             ) : null}
           </div>
-          <p className="hulp">
+          <Hulp>
             Boven de vloer van de verdieping. Een gevel mag hoger: dan loopt het deel door op de verdieping erboven, tot in de punt onder het
             dak.
-          </p>
+          </Hulp>
         </>
       ) : null}
-      <p className="hulp">
+      <Hulp>
         {grootte !== null ? `${komma(grootte)} m²${vorm.soort === "muur" ? ", met de ramen en deuren" : ""}. ` : ""}
         Het materiaal hoort bij het deel, niet bij een keuze.
-      </p>
-      <div className="knoppenrij">
-        <button type="button" className="stil" onClick={p.verwijder}>
+      </Hulp>
+      <Knoppenrij>
+        <Button type="button" variant="outline" size="sm" onClick={p.verwijder}>
           Deel weg
-        </button>
-      </div>
+        </Button>
+      </Knoppenrij>
     </div>
   );
 }
@@ -1110,74 +1140,75 @@ export function Materiaalkaart({
   const meerdereVerdiepingen = new Set(alleDelen.map((d) => d.verdieping)).size > 1;
 
   return (
-    <section className="kaart">
-      <h3>Materialen</h3>
-      <div className="plekken" role="group" aria-label="Onderdeel">
+    <section className={paneelkaart}>
+      <h3 className={paneelkop}>Materialen</h3>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Onderdeel">
         {SLOTS.map((slot) => (
-          <button
+          <Button
             key={slot}
             type="button"
-            className={plek.slot === slot && plek.deelId === undefined ? "" : "stil"}
+            variant={plek.slot === slot && plek.deelId === undefined ? "default" : "outline"}
+            size="sm"
             aria-pressed={plek.slot === slot && plek.deelId === undefined}
             onClick={() => p.kiesPlek(slot === "vloer" ? { slot, ruimteId: plek.ruimteId } : { slot })}
           >
             {SLOTNAMEN[slot]}
-          </button>
+          </Button>
         ))}
       </div>
       {plek.slot === "vloer" && plek.deelId === undefined ? (
         vloerruimtes.length === 0 ? (
-          <p className="hulp">Nog geen ruimtes met een vloer.</p>
+          <Hulp>Nog geen ruimtes met een vloer.</Hulp>
         ) : (
-          <div style={{ marginTop: 8 }}>
-            <label htmlFor="materiaal-ruimte">Ruimte</label>
-            <select id="materiaal-ruimte" value={plek.ruimteId ?? ""} onChange={(g) => p.kiesPlek({ slot: "vloer", ruimteId: Number(g.currentTarget.value) })}>
+          <Veld naam="Ruimte" voor="materiaal-ruimte">
+            <NativeSelect id="materiaal-ruimte" value={plek.ruimteId ?? ""} onChange={(g) => p.kiesPlek({ slot: "vloer", ruimteId: Number(g.currentTarget.value) })}>
               {vloerruimtes.map((r) => (
-                <option key={r.id} value={r.id}>
+                <NativeSelectOption key={r.id} value={r.id}>
                   {r.naam}
                   {meerdere ? ` (${r.verdieping})` : ""}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
         )
       ) : null}
 
-      <p className="staalkop">Delen</p>
+      <p className={cn(staalkop, "mt-1")}>Delen</p>
       {alleDelen.length === 0 ? (
-        <p className="hulp">
+        <Hulp>
           Een ander materiaal op een deel van een muur, vloer of plat dak: tik het aan in het beeld, en kies onderaan Dit muurvlak, de muren
           van de ruimte, of Deel tekenen.
-        </p>
+        </Hulp>
       ) : (
-        <div className="plekken" role="group" aria-label="Delen" style={{ marginTop: 6 }}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Delen">
           {alleDelen.map(({ verdieping, deel }) => (
-            <button
+            <Button
               key={deel.id}
               type="button"
-              className={plek.deelId === deel.id ? "" : "stil"}
+              variant={plek.deelId === deel.id ? "default" : "outline"}
+              size="sm"
               aria-pressed={plek.deelId === deel.id}
               onClick={() => p.kiesPlek({ slot: slotVanDeel(deel.vorm), deelId: deel.id })}
             >
               {deel.naam}
-              {meerdereVerdiepingen ? <span className="hulp"> · {verdieping.toLowerCase()}</span> : null}
-            </button>
+              {meerdereVerdiepingen ? <span className="text-xs font-normal opacity-75"> · {verdieping.toLowerCase()}</span> : null}
+            </Button>
           ))}
         </div>
       )}
       <Deelvelden proef={p} />
       {p.gewijzigd > 0 ? (
-        <div className="knoppenrij" style={{ marginTop: 8 }}>
-          <button type="button" disabled={p.delenBezig} onClick={() => void p.bewaarDelen()}>
+        <Knoppenrij>
+          <Button type="button" disabled={p.delenBezig} onClick={() => void p.bewaarDelen()}>
             Delen bewaren
-          </button>
-          <button type="button" className="stil" disabled={p.delenBezig} onClick={p.herbegin}>
+          </Button>
+          <Button type="button" variant="outline" disabled={p.delenBezig} onClick={p.herbegin}>
             Herbeginnen
-          </button>
-        </div>
+          </Button>
+        </Knoppenrij>
       ) : null}
 
-      <p className="hulp" style={{ marginTop: 10 }}>
+      <Hulp className="mt-1">
         {plek.deelId !== undefined
           ? `Het materiaal van ${p.naam}: kies een staal of een eigen kleur, en bewaar met Delen bewaren.`
           : !metKeuzes
@@ -1185,29 +1216,27 @@ export function Materiaalkaart({
             : keuze
               ? `Volgt de keuze ${keuze.titel}${samenMet.length > 0 ? `, samen met ${samenMet.join(", ").toLowerCase()}` : ""}. Uitproberen bewaart niets.`
               : `Nog geen keuze voor ${p.naam.toLowerCase()}: bewaren maakt de keuze ${nieuweTitel}. Uitproberen bewaart niets.`}
-      </p>
+      </Hulp>
       {p.stalen.some((s) => s.optieId !== null) ? (
         <>
-          <p className="staalkop">Opties van {keuze?.titel}</p>
-          <div className="stalen">
+          <p className={cn(staalkop, "mt-1")}>Opties van {keuze?.titel}</p>
+          <div className={stalenraster}>
             <Stalen proef={p} welke="opties" />
           </div>
         </>
       ) : null}
-      <p className="staalkop">Stalen</p>
-      <div className="stalen">
+      <p className={cn(staalkop, "mt-1")}>Stalen</p>
+      <div className={stalenraster}>
         <Stalen proef={p} welke="stalen" />
       </div>
-      <div className="veldenrij" style={{ marginTop: 8 }}>
-        <div>
-          <label htmlFor="materiaal-kleur">Eigen kleur</label>
-          <div className="kleurveld">
-            <input id="materiaal-kleur" type="color" value={m.kleur} onChange={(g) => p.eigen({ kleur: g.currentTarget.value.toLowerCase() })} />
+      <div className={veldenrij}>
+        <Veld naam="Eigen kleur" voor="materiaal-kleur">
+          <div className="flex items-center gap-2">
+            <input id="materiaal-kleur" type="color" className={kleurkiezer} value={m.kleur} onChange={(g) => p.eigen({ kleur: g.currentTarget.value.toLowerCase() })} />
           </div>
-        </div>
-        <div>
-          <label htmlFor="materiaal-patroon">Patroon</label>
-          <select
+        </Veld>
+        <Veld naam="Patroon" voor="materiaal-patroon">
+          <NativeSelect
             id="materiaal-patroon"
             value={m.patroon ?? ""}
             onChange={(g) => {
@@ -1215,31 +1244,30 @@ export function Materiaalkaart({
               p.eigen({ patroon: isPatroon(waarde) ? waarde : null });
             }}
           >
-            <option value="">Egaal</option>
+            <NativeSelectOption value="">Egaal</NativeSelectOption>
             {PATRONEN.map((patroon) => (
-              <option key={patroon} value={patroon}>
+              <NativeSelectOption key={patroon} value={patroon}>
                 {PATROONNAMEN[patroon]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Veld>
         {m.patroon && MET_VOEG.includes(m.patroon) ? (
-          <div>
-            <label htmlFor="materiaal-voeg">Voeg</label>
-            <div className="kleurveld">
+          <Veld naam="Voeg" voor="materiaal-voeg">
+            <div className="flex items-center gap-2">
               <input
                 id="materiaal-voeg"
                 type="color"
+                className={kleurkiezer}
                 value={m.voegkleur ?? STANDAARDVOEG}
                 onChange={(g) => p.eigen({ voegkleur: g.currentTarget.value.toLowerCase() })}
               />
             </div>
-          </div>
+          </Veld>
         ) : null}
       </div>
       {metKeuzes && (plek.slot !== "vloer" || importruimte !== null) ? (
-        <details className="palet importpalet">
-          <summary className="palet-kop">Van een site of foto</summary>
+        <Uitklap titel="Van een site of foto">
           <Materiaalimport
             huisId={huisId}
             slot={plek.slot}
@@ -1248,37 +1276,41 @@ export function Materiaalkaart({
             klaar={(uit) => p.probeer(uit.naam, uit.materiaal, uit.optieId)}
             beelden={beelden}
           />
-        </details>
+        </Uitklap>
       ) : null}
-      {p.bewaard ? <p className="melding goed">{p.bewaard} Kiezen doe je bij de keuze.</p> : null}
+      {p.bewaard ? <Melding soort="goed">{p.bewaard} Kiezen doe je bij de keuze.</Melding> : null}
       {kanBewaren(p, metKeuzes) ? (
-        <div className="materiaal-bewaren">
-          <label htmlFor="materiaal-naam">Naam van de optie</label>
-          <input id="materiaal-naam" value={getoond.naam ?? ""} maxLength={80} onChange={(g) => p.zetNaam(g.currentTarget.value)} />
-          <div className="knoppenrij">
-            <button type="button" disabled={p.bezig || !(getoond.naam ?? "").trim()} onClick={() => void p.bewaar()}>
+        <div className={onderlijn}>
+          <Veld naam="Naam van de optie" voor="materiaal-naam">
+            <Input id="materiaal-naam" value={getoond.naam ?? ""} maxLength={80} onChange={(g) => p.zetNaam(g.currentTarget.value)} />
+          </Veld>
+          <Knoppenrij>
+            <Button type="button" disabled={p.bezig || !(getoond.naam ?? "").trim()} onClick={() => void p.bewaar()}>
               Bewaren als optie
-            </button>
-          </div>
-          <p className="hulp">
+            </Button>
+          </Knoppenrij>
+          <Hulp>
             {keuze ? `Bij de keuze ${keuze.titel}` : `In een nieuwe keuze ${nieuweTitel}`}, nog zonder prijs. Kiezen doe je bij de keuze.
-          </p>
+          </Hulp>
         </div>
       ) : null}
-      <div className="knoppenrij" style={{ marginTop: 10 }}>
-        <button type="button" className={aan ? "" : "stil"} aria-pressed={aan} onClick={wissel}>
+      <Knoppenrij className="mt-1">
+        <Button type="button" variant={aan ? "default" : "outline"} aria-pressed={aan} onClick={wissel}>
           {aan ? "Klaar met aantikken" : "Aantikken in het beeld"}
-        </button>
+        </Button>
         {p.kanTerug ? (
-          <button type="button" className="stil" onClick={p.terug}>
+          // Een lange naam van een optie mag over twee regels lopen: het paneel is smal.
+          <Button type="button" variant="outline" className="h-auto min-h-10 py-1.5 whitespace-normal" onClick={p.terug}>
             {plek.deelId !== undefined ? "Terug naar het bewaarde materiaal" : `Terug naar ${standaard}`}
-          </button>
+          </Button>
         ) : null}
-      </div>
+      </Knoppenrij>
       {metKeuzes && keuze && plek.deelId === undefined ? (
-        <p className="hulp" style={{ marginTop: 8 }}>
-          <a href={huispad(huisId, `/keuzes/${keuze.keuzeId}`)}>Naar de keuze {keuze.titel}</a>
-        </p>
+        <Hulp>
+          <a href={huispad(huisId, `/keuzes/${keuze.keuzeId}`)} className="font-medium text-primary underline underline-offset-2">
+            Naar de keuze {keuze.titel}
+          </a>
+        </Hulp>
       ) : null}
     </section>
   );

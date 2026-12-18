@@ -30,11 +30,17 @@ import {
   type Stuk,
 } from "@/lib/bouw/inrichting";
 import type { Xy } from "@/lib/bouw/omzetting/types";
+import { Hulp, Knoppenrij, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 import { bewaarStukkenActie } from "./acties";
 import { richtStraal, TIKAFSTAND, useTik, zichtbareRaak, type Kern } from "./kern";
 import type { Opgebouwd } from "./scene";
 import { Stukindeling } from "./indeling";
+import { BIJTEKST, KAART, KAARTKOP, PALET, PALETKOP, STAAL, STAALBEELD, STAALNAAM, STALENROOSTER } from "./inrichten-opmaak";
 import { Materiaalimport, type Importbeeld } from "./materiaalimport";
 import { Staalknop } from "./materiaalproef";
 import { bouwStukken, type Stukkenscene } from "./stukken-scene";
@@ -262,7 +268,7 @@ export function useInrichten(
     kader.position.y = stuk.hoogte / 2;
     kader.renderOrder = 10;
     const element = document.createElement("div");
-    element.className = "drie-puntlabel";
+    element.className = "rounded-full bg-[rgb(17_24_39/0.86)] px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap text-white";
     element.textContent = `${soortStuk(stuk.soort)?.naam ?? stuk.soort}${stuk.label ? ` · ${stuk.label}` : ""}`;
     const label = new CSS2DObject(element);
     label.position.set(0, stuk.hoogte, 0);
@@ -490,9 +496,8 @@ export function useInrichten(
 function Maatveld({ id, label, meter, min, max, zet }: { id: string; label: string; meter: number; min: number; max: number; zet: (meter: number) => void }) {
   const [tekst, setTekst] = useState<string | null>(null);
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <input
+    <Veld naam={label} voor={id}>
+      <Input
         id={id}
         inputMode="decimal"
         value={tekst ?? String(Math.round(meter * 100))}
@@ -506,7 +511,7 @@ function Maatveld({ id, label, meter, min, max, zet }: { id: string; label: stri
           if (g.key === "Enter") g.currentTarget.blur();
         }}
       />
-    </div>
+    </Veld>
   );
 }
 
@@ -518,35 +523,32 @@ function Veldkeuze({ inrichting, stuk }: { inrichting: Inrichting; stuk: Geplaat
   const zet = (wijziging: Partial<typeof veld>) => inrichting.wijzig(veldmaat({ ...veld, ...wijziging }));
   const aantallen = Array.from({ length: MAX_RIJEN }, (_, i) => i + 1);
   return (
-    <div className="veldenrij" style={{ marginTop: 8 }}>
-      <div>
-        <label htmlFor="veld-rijen">Rijen</label>
-        <select id="veld-rijen" value={veld.rijen} onChange={(g) => zet({ rijen: Number(g.currentTarget.value) })}>
+    <Veldenrij>
+      <Veld naam="Rijen" voor="veld-rijen">
+        <NativeSelect id="veld-rijen" value={veld.rijen} onChange={(g) => zet({ rijen: Number(g.currentTarget.value) })}>
           {aantallen.map((n) => (
-            <option key={n} value={n}>
+            <NativeSelectOption key={n} value={n}>
               {n}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="veld-kolommen">Kolommen</label>
-        <select id="veld-kolommen" value={veld.kolommen} onChange={(g) => zet({ kolommen: Number(g.currentTarget.value) })}>
+        </NativeSelect>
+      </Veld>
+      <Veld naam="Kolommen" voor="veld-kolommen">
+        <NativeSelect id="veld-kolommen" value={veld.kolommen} onChange={(g) => zet({ kolommen: Number(g.currentTarget.value) })}>
           {aantallen.map((n) => (
-            <option key={n} value={n}>
+            <NativeSelectOption key={n} value={n}>
               {n}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="veld-stand">Panelen</label>
-        <select id="veld-stand" value={veld.staand ? "staand" : "liggend"} onChange={(g) => zet({ staand: g.currentTarget.value === "staand" })}>
-          <option value="staand">Staand</option>
-          <option value="liggend">Liggend</option>
-        </select>
-      </div>
-    </div>
+        </NativeSelect>
+      </Veld>
+      <Veld naam="Panelen" voor="veld-stand">
+        <NativeSelect id="veld-stand" value={veld.staand ? "staand" : "liggend"} onChange={(g) => zet({ staand: g.currentTarget.value === "staand" })}>
+          <NativeSelectOption value="staand">Staand</NativeSelectOption>
+          <NativeSelectOption value="liggend">Liggend</NativeSelectOption>
+        </NativeSelect>
+      </Veld>
+    </Veldenrij>
   );
 }
 
@@ -594,36 +596,36 @@ function Stukmateriaal({
     huidig !== null &&
     (s.optieId !== null ? huidig.optieId === s.optieId : huidig.optieId === null && huidig.kleur === s.materiaal.kleur && huidig.patroon === s.materiaal.patroon);
   return (
-    <details className="palet stukmateriaal">
-      <summary className="palet-kop">
+    <details className={PALET}>
+      <summary className={PALETKOP}>
         {blad ? "Werkblad en nis" : "Materiaal"}: {huidig ? huidig.naam : "standaard"}
       </summary>
-      <div className="stalen">
-        <button type="button" className="staal" aria-pressed={huidig === null} title={blad ? "Het gewone werkblad" : "De kleur van de groep"} onClick={() => zet(null)}>
-          <span className="staal-beeld" style={{ backgroundColor: standaardkleur }} aria-hidden="true" />
-          <span className="staal-naam">Standaard</span>
+      <div className={STALENROOSTER}>
+        <button type="button" className={STAAL} aria-pressed={huidig === null} title={blad ? "Het gewone werkblad" : "De kleur van de groep"} onClick={() => zet(null)}>
+          <span className={STAALBEELD} style={{ backgroundColor: standaardkleur }} aria-hidden="true" />
+          <span className={STAALNAAM}>Standaard</span>
         </button>
         {[...bibliotheek, ...stalen].map((s) => (
           <Staalknop key={s.sleutel} naam={s.naam} materiaal={s.materiaal} actief={actief(s)} kies={() => kies(s.naam, s.materiaal, s.optieId)} />
         ))}
       </div>
-      <label htmlFor={blad ? "stuk-bladkleur" : "stuk-kleur"} style={{ marginTop: 8 }}>
-        Eigen kleur
-      </label>
-      <div className="kleurveld">
-        <input
-          id={blad ? "stuk-bladkleur" : "stuk-kleur"}
-          type="color"
-          value={huidig?.kleur ?? standaardkleur}
-          onChange={(g) => {
-            const kleur = g.currentTarget.value.toLowerCase();
-            kies(eigenNaam({ kleur, patroon: null }), { kleur, foto: null, patroon: null, voegkleur: null }, null);
-          }}
-        />
-      </div>
+      <Veld naam="Eigen kleur" voor={blad ? "stuk-bladkleur" : "stuk-kleur"}>
+        <div className="flex items-center gap-2">
+          <input
+            id={blad ? "stuk-bladkleur" : "stuk-kleur"}
+            type="color"
+            className="h-[34px] w-12 rounded-md border bg-background p-0.5"
+            value={huidig?.kleur ?? standaardkleur}
+            onChange={(g) => {
+              const kleur = g.currentTarget.value.toLowerCase();
+              kies(eigenNaam({ kleur, patroon: null }), { kleur, foto: null, patroon: null, voegkleur: null }, null);
+            }}
+          />
+        </div>
+      </Veld>
       {metKeuzes ? (
-        <details className="palet importpalet">
-          <summary className="palet-kop">Van een site of foto</summary>
+        <details className={PALET}>
+          <summary className={PALETKOP}>Van een site of foto</summary>
           <Materiaalimport
             huisId={huisId}
             slot="meubel"
@@ -634,11 +636,11 @@ function Stukmateriaal({
           />
         </details>
       ) : null}
-      <p className="hulp">
+      <Hulp>
         {blad
           ? "Een foto van het werkblad, of een stuk van een render, komt in de keuze Maatwerk en meubels. Bewaar met Meubels bewaren."
           : "Een foto van de schrijnwerker of de leverancier komt in de keuze Maatwerk en meubels. Bewaar met Meubels bewaren."}
-      </p>
+      </Hulp>
     </details>
   );
 }
@@ -665,15 +667,15 @@ function Stukkaart({
   const dak = soort?.plaats === "dak";
   const veld = dak ? vermogen(veldVan(stuk.breedte, stuk.diepte)) : null;
   const draaiknop = (graden: number, tekst: string, uitleg: string) => (
-    <button type="button" className="stil" title={uitleg} onClick={() => inrichting.draai(graden)}>
+    <Button type="button" variant="outline" size="sm" className="px-2" title={uitleg} onClick={() => inrichting.draai(graden)}>
       {tekst}
-    </button>
+    </Button>
   );
   return (
-    <div className="verplaatsen">
-      <p>
+    <div className="flex min-w-0 flex-col gap-3 border-t pt-3">
+      <p className="text-sm">
         <strong>{soort?.naam ?? stuk.soort}</strong>{" "}
-        <span className="hulp">
+        <span className={BIJTEKST}>
           ·{" "}
           {veld
             ? `${veld.panelen} panelen, ± ${kwptekst(veld.kwp)} kWp${stuk.kanteling > 0.5 ? `, helling ${Math.round(stuk.kanteling)}°` : ", plat"}`
@@ -682,10 +684,11 @@ function Stukkaart({
       </p>
       {/* Een veld op een schuin dak volgt de helling: dat draai je niet. */}
       {stuk.kanteling <= 0.5 ? (
-        <div className="draaiknoppen" role="group" aria-label="Draaien">
+        <div className="grid grid-cols-[auto_auto_minmax(56px,1fr)_auto_auto] items-center gap-1.5" role="group" aria-label="Draaien">
           {draaiknop(-90, "⟲ 90°", "Een kwartslag tegen de klok in")}
           {draaiknop(-15, "⟲ 15°", "15° tegen de klok in (Shift+R)")}
-          <input
+          <Input
+            className="h-8 px-1 text-center"
             aria-label="Hoek in graden, met de klok mee"
             inputMode="decimal"
             value={hoektekst ?? String(stuk.hoek).replace(".", ",")}
@@ -706,7 +709,7 @@ function Stukkaart({
       {dak ? (
         <Veldkeuze inrichting={inrichting} stuk={stuk} />
       ) : (
-        <div className="veldenrij" style={{ marginTop: 8 }}>
+        <Veldenrij>
           <Maatveld key={`b${stuk.id}`} id="stuk-breedte" label="Breedte (cm)" meter={stuk.breedte} min={0.05} max={MAX_MAAT} zet={(breedte) => inrichting.wijzig({ breedte })} />
           <Maatveld key={`d${stuk.id}`} id="stuk-diepte" label="Diepte (cm)" meter={stuk.diepte} min={0.05} max={MAX_MAAT} zet={(diepte) => inrichting.wijzig({ diepte })} />
           <Maatveld key={`h${stuk.id}`} id="stuk-hoogte" label="Hoogte (cm)" meter={stuk.hoogte} min={0.02} max={MAX_MAAT} zet={(hoogte) => inrichting.wijzig({ hoogte })} />
@@ -719,44 +722,43 @@ function Stukkaart({
             max={10}
             zet={(z) => inrichting.wijzig({ z })}
           />
-        </div>
+        </Veldenrij>
       )}
-      <label htmlFor="stuk-label" style={{ marginTop: 8 }}>
-        Label
-      </label>
-      <input
-        key={`l${stuk.id}`}
-        id="stuk-label"
-        maxLength={80}
-        placeholder={dak ? "bv. Zuidkant" : "bv. Kast in de berging"}
-        value={labeltekst ?? stuk.label ?? ""}
-        onChange={(g) => setLabeltekst(g.currentTarget.value)}
-        onBlur={(g) => {
-          setLabeltekst(null);
-          inrichting.wijzig({ label: schoonLabel(g.currentTarget.value) });
-        }}
-        onKeyDown={(g) => {
-          if (g.key === "Enter") g.currentTarget.blur();
-        }}
-      />
+      <Veld naam="Label" voor="stuk-label">
+        <Input
+          key={`l${stuk.id}`}
+          id="stuk-label"
+          maxLength={80}
+          placeholder={dak ? "bv. Zuidkant" : "bv. Kast in de berging"}
+          value={labeltekst ?? stuk.label ?? ""}
+          onChange={(g) => setLabeltekst(g.currentTarget.value)}
+          onBlur={(g) => {
+            setLabeltekst(null);
+            inrichting.wijzig({ label: schoonLabel(g.currentTarget.value) });
+          }}
+          onKeyDown={(g) => {
+            if (g.key === "Enter") g.currentTarget.blur();
+          }}
+        />
+      </Veld>
       <Stukindeling stuk={stuk} wijzig={(indeling) => inrichting.wijzig({ indeling })} />
       {!dak ? <Stukmateriaal inrichting={inrichting} stuk={stuk} materialen={materialen} huisId={huisId} metKeuzes={metKeuzes} beelden={beelden} /> : null}
       {soort?.vorm === "keuken" || (soort?.vorm === "kast" && stuk.indeling?.nis) ? (
         <Stukmateriaal inrichting={inrichting} stuk={stuk} materialen={materialen} huisId={huisId} metKeuzes={metKeuzes} beelden={beelden} welk="blad" />
       ) : null}
-      <div className="knoppenrij">
+      <Knoppenrij>
         {!dak ? (
-          <button type="button" className="stil" onClick={inrichting.tegenDeMuur}>
+          <Button type="button" variant="outline" onClick={inrichting.tegenDeMuur}>
             Tegen de muur
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="stil" onClick={inrichting.verwijder}>
+        <Button type="button" variant="outline" onClick={inrichting.verwijder}>
           Weg
-        </button>
-        <button type="button" className="stil" onClick={() => inrichting.kies(null)}>
+        </Button>
+        <Button type="button" variant="outline" onClick={() => inrichting.kies(null)}>
           Klaar
-        </button>
-      </div>
+        </Button>
+      </Knoppenrij>
     </div>
   );
 }
@@ -789,37 +791,38 @@ export function Inrichtkaart({
   const panelen = velden.reduce((som, v) => som + v.panelen, 0);
   const kwp = velden.reduce((som, v) => som + v.kwp, 0);
   return (
-    <section className="kaart">
-      <h3>
-        Inrichten {aantal > 0 ? <span className="hulp">· {aantal} {aantal === 1 ? "stuk" : "stukken"}</span> : null}
+    <Paneel className={KAART}>
+      <h3 className={KAARTKOP}>
+        Inrichten {aantal > 0 ? <span className={BIJTEKST}>· {aantal} {aantal === 1 ? "stuk" : "stukken"}</span> : null}
       </h3>
       {panelen > 0 ? (
-        <p className="hulp">
+        <Hulp>
           Op het dak: {panelen} panelen, ± {kwptekst(kwp)} kWp (430 Wp per paneel).
-        </p>
+        </Hulp>
       ) : null}
       {!aan ? (
         <>
-          <p className="hulp">
+          <Hulp>
             Meubels en toestellen in het huis: een bed, de keuken, een warmtepomp, en zonnepanelen op het dak. Ze staan elk op hun
             laag, en de meubels houden je tegen bij het rondwandelen.
-          </p>
-          <div className="knoppenrij">
-            <button type="button" className="stil" onClick={wissel}>
+          </Hulp>
+          <Knoppenrij>
+            <Button type="button" variant="outline" onClick={wissel}>
               Inrichten
-            </button>
-          </div>
+            </Button>
+          </Knoppenrij>
         </>
       ) : (
         <>
-          <label htmlFor="inrichten-op">Op</label>
-          <select id="inrichten-op" value={inrichting.verdieping?.id ?? ""} onChange={(g) => inrichting.kiesVerdieping(Number(g.currentTarget.value))}>
-            {verdiepingen.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.naam}
-              </option>
-            ))}
-          </select>
+          <Veld naam="Op" voor="inrichten-op">
+            <NativeSelect id="inrichten-op" value={inrichting.verdieping?.id ?? ""} onChange={(g) => inrichting.kiesVerdieping(Number(g.currentTarget.value))}>
+              {verdiepingen.map((v) => (
+                <NativeSelectOption key={v.id} value={v.id}>
+                  {v.naam}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Veld>
           {inrichting.gekozen ? (
             <Stukkaart
               key={inrichting.gekozen.id}
@@ -831,49 +834,55 @@ export function Inrichtkaart({
               beelden={beelden}
             />
           ) : null}
-          <p className="hulp" style={{ marginTop: 10 }}>
+          <Hulp>
             {inrichting.nieuw
               ? opDak(inrichting.nieuw)
                 ? "Tik op het dak, waar het midden van het veld moet komen. Het veld volgt de helling."
                 : `Tik waar het midden van ${soortStuk(inrichting.nieuw)?.naam.toLowerCase() ?? "het stuk"} moet komen.`
               : "Kies een stuk en tik op de vloer, of zonnepanelen op het dak."}
-          </p>
-          {GROEPEN.map((groep) => (
-            <details key={groep} className="palet">
-              <summary className="palet-kop">{GROEPNAMEN[groep]}</summary>
-              <div className="palet-knoppen">
-                {STUKSOORTEN.filter((s) => s.groep === groep).map((s) => (
-                  <button
-                    key={s.soort}
-                    type="button"
-                    className={`stil palet-knop${inrichting.nieuw === s.soort ? " gekozen" : ""}`}
-                    title={`${s.naam}, ${maattekst({ breedte: s.maat[0], diepte: s.maat[1], hoogte: s.maat[2] })}`}
-                    onClick={() => inrichting.kiesNieuw(inrichting.nieuw === s.soort ? null : s.soort)}
-                  >
-                    <span className="stukstaal" style={{ background: GROEPKLEUREN[groep] }} />
-                    {s.naam}
-                  </button>
-                ))}
-              </div>
-            </details>
-          ))}
-          <div className="knoppenrij">
-            <button type="button" className="stil" onClick={wissel}>
-              Klaar met inrichten
-            </button>
+          </Hulp>
+          {/* Het palet met meubels en toestellen, per groep open te klappen. */}
+          <div className="flex flex-col gap-1.5">
+            {GROEPEN.map((groep) => (
+              <details key={groep} className="min-w-0 open:mb-1 open:space-y-1">
+                <summary className={PALETKOP}>{GROEPNAMEN[groep]}</summary>
+                <div className="grid grid-cols-2 gap-1">
+                  {STUKSOORTEN.filter((s) => s.groep === groep).map((s) => (
+                    <button
+                      key={s.soort}
+                      type="button"
+                      className={cn(
+                        "flex min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left text-xs leading-tight font-normal",
+                        inrichting.nieuw === s.soort ? "border-primary bg-secondary" : "bg-vlak hover:border-muted-foreground",
+                      )}
+                      title={`${s.naam}, ${maattekst({ breedte: s.maat[0], diepte: s.maat[1], hoogte: s.maat[2] })}`}
+                      onClick={() => inrichting.kiesNieuw(inrichting.nieuw === s.soort ? null : s.soort)}
+                    >
+                      <span className="inline-block size-3 flex-none rounded-[3px] border border-[rgb(0_0_0/0.2)]" style={{ background: GROEPKLEUREN[groep] }} />
+                      {s.naam}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            ))}
           </div>
+          <Knoppenrij>
+            <Button type="button" variant="outline" onClick={wissel}>
+              Klaar met inrichten
+            </Button>
+          </Knoppenrij>
         </>
       )}
       {inrichting.veranderd.length > 0 ? (
-        <div className="knoppenrij">
-          <button type="button" disabled={inrichting.bezig} onClick={() => void inrichting.bewaar()}>
+        <Knoppenrij>
+          <Button type="button" disabled={inrichting.bezig} onClick={() => void inrichting.bewaar()}>
             Meubels bewaren
-          </button>
-          <button type="button" className="stil" disabled={inrichting.bezig} onClick={inrichting.herbegin}>
+          </Button>
+          <Button type="button" variant="outline" disabled={inrichting.bezig} onClick={inrichting.herbegin}>
             Herbeginnen
-          </button>
-        </div>
+          </Button>
+        </Knoppenrij>
       ) : null}
-    </section>
+    </Paneel>
   );
 }

@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Veld, Vinkveld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Punt } from "@/lib/bouw/beeld";
 import { getal } from "@/lib/bouw/invoer";
 import type { Bevestigkalibratie } from "@/lib/bouw/omzetting/bevestigen";
@@ -30,11 +35,23 @@ import { lijnUitOpLijnen, lijnUitOpNamen, muurlijnen, type Lijnstuk } from "@/li
 import { huispad } from "@/lib/bouw/paden";
 import { pdfFout } from "@/lib/bouw/pdf";
 import { RUIMTENAMEN, SOORTEN_RUIMTE, isSoortRuimte } from "@/lib/bouw/types";
+import { cn } from "@/lib/utils";
 
 import { leesReferentie } from "../../omzetting-lezen";
+import { LAAG, PLANHOOGTE, PLANVAK, PLAN_LEEG, ruimteklasse } from "../../plan-opmaak";
 import { usePlanblad } from "../planblad";
 import { Planvlak } from "../planvlak";
 import { bevestigOmzettingActie } from "./acties";
+
+/** Een vak in de zijbalk, met zijn titel. */
+const VAK = "min-w-0 space-y-2 rounded-xl border border-border bg-card p-4 text-sm shadow-xs";
+const VAKTITEL = "font-heading text-base font-semibold";
+/** Velden naast elkaar zodra de zijbalk onder het plan staat en dus breed is. */
+const VELDEN = "grid grid-cols-1 items-start gap-3 sm:max-[1240px]:grid-cols-2";
+const GOED = "text-primary";
+const NAKIJKEN = "text-let-op";
+/** Een woordje uitleg achter een regel. */
+const BIJ = "text-xs font-normal text-muted-foreground";
 
 export interface Omzetgegevens {
   huisId: number;
@@ -432,17 +449,17 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
 
   if (klein) {
     return (
-      <div className="melding let-op">
+      <Melding soort="let-op">
         Omzetten en nakijken gaat op een laptop of tablet: op een gsm zijn de ruimtes te klein om aan te tikken.
         De bevestigde ruimtes bekijk je wel op de gsm, bij Ruimtes.
-      </div>
+      </Melding>
     );
   }
-  if (bladfout) return <div className="melding fout">{bladfout}</div>;
+  if (bladfout) return <Melding soort="fout">{bladfout}</Melding>;
   if (!blad || !gelezen || !voorstel) {
     return (
-      <div className="viewer">
-        <div className="viewer-leeg">{blad ? "Het plan lezen…" : "Plan laden…"}</div>
+      <div className={cn(PLANVAK, PLANHOOGTE)}>
+        <div className={PLAN_LEEG}>{blad ? "Het plan lezen…" : "Plan laden…"}</div>
       </div>
     );
   }
@@ -455,11 +472,11 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
 
   const laag = (zoom: number) => (
     <>
-      {voorstel.muren.length > 0 ? <path className="laag-muur" d={pad(voorstel.muren)} /> : null}
+      {voorstel.muren.length > 0 ? <path className={LAAG.muur} d={pad(voorstel.muren)} /> : null}
       {voorstel.trappen.flatMap((trap, i) =>
         trap.delen.map((deel, j) => {
           const [a, b, c, d] = deel.hoeken;
-          if (deel.soort === "bordes") return <path key={`${i}-${j}`} d={pad([deel.hoeken])} className="laag-trap" />;
+          if (deel.soort === "bordes") return <path key={`${i}-${j}`} d={pad([deel.hoeken])} className={LAAG.trap} />;
           // Een vlucht met een pijl naar boven: van het midden van de onderste rand naar dat van de bovenste.
           const onder: Xy = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           const boven: Xy = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2];
@@ -468,10 +485,10 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
           const punt = 8 / zoom;
           return (
             <g key={`${i}-${j}`}>
-              <path d={pad([deel.hoeken])} className="laag-trap" />
+              <path d={pad([deel.hoeken])} className={LAAG.trap} />
               <path
                 d={`M${onder[0]},${onder[1]}L${boven[0]},${boven[1]}M${boven[0] - r[0] * punt - r[1] * punt * 0.6},${boven[1] - r[1] * punt + r[0] * punt * 0.6}L${boven[0]},${boven[1]}L${boven[0] - r[0] * punt + r[1] * punt * 0.6},${boven[1] - r[1] * punt - r[0] * punt * 0.6}`}
-                className="laag-traplijn"
+                className={LAAG.traplijn}
               />
             </g>
           );
@@ -482,15 +499,15 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
           key={r.sleutel}
           d={pad(r.ringen)}
           fillRule="evenodd"
-          className={`laag-ruimte ${r.mee ? r.status : "uit"}${r.sleutel === gekozen ? " gekozen" : ""}`}
+          className={ruimteklasse(r.mee ? r.status : "uit", r.sleutel === gekozen)}
         />
       ))}
       {modus.soort === "toevoegen"
-        ? kandidaten.map((k) => <path key={k.sleutel} d={pad([k.ring])} className="laag-kandidaat" />)
+        ? kandidaten.map((k) => <path key={k.sleutel} d={pad([k.ring])} className={LAAG.kandidaat} />)
         : null}
       {referentie && referentielijnen && kalibratie && verschuiving && toonReferentie ? (
         <path
-          className="laag-referentie"
+          className={LAAG.referentie}
           d={referentielijnen
             .map(([a, b]) => {
               const [ax, ay] = naarPagina(a, kalibratie);
@@ -502,8 +519,8 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
       ) : null}
       {voorstel.luifels.map((luifel, i) => (
         <g key={`luifel-${i}`}>
-          <path d={pad([luifel.lijn])} className="laag-luifel" />
-          <path d={`M${luifel.lijn.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}`} className="laag-luifellijn" />
+          <path d={pad([luifel.lijn])} className={LAAG.luifel} />
+          <path d={`M${luifel.lijn.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}`} className={LAAG.luifellijn} />
         </g>
       ))}
       {voorstel.openingen.map((o: Opening, i) => (
@@ -512,7 +529,7 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
           cx={o.x}
           cy={o.y}
           r={4 / zoom}
-          className={o.soort === "deur" ? "laag-deur" : o.soort === "borstwering" ? "laag-borstwering" : "laag-raam"}
+          className={o.soort === "deur" ? LAAG.deur : o.soort === "borstwering" ? LAAG.borstwering : LAAG.raam}
         />
       ))}
       {ruimtes.map((r) => {
@@ -524,7 +541,7 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
         const [x, y] = middenVan(r.ringen);
         const grootte = 12 / zoom;
         return (
-          <text key={r.sleutel} x={x} y={y} fontSize={grootte} strokeWidth={3 / zoom} className="laag-naam">
+          <text key={r.sleutel} x={x} y={y} fontSize={grootte} strokeWidth={3 / zoom} className={LAAG.naam}>
             <tspan x={x}>{r.naam || "?"}</tspan>
             <tspan x={x} dy={grootte * 1.2} fontWeight={400}>
               {m2(r.oppervlakte)}
@@ -535,15 +552,15 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
       {(modus.soort === "splitsen" || modus.soort === "schaal") && modus.punten.length > 0 ? (
         <>
           {modus.punten.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r={5 / zoom} className="laag-punt" />
+            <circle key={i} cx={x} cy={y} r={5 / zoom} className={LAAG.punt} />
           ))}
           {modus.punten.length === 2 ? (
-            <line x1={modus.punten[0][0]} y1={modus.punten[0][1]} x2={modus.punten[1][0]} y2={modus.punten[1][1]} className="laag-lijn" />
+            <line x1={modus.punten[0][0]} y1={modus.punten[0][1]} x2={modus.punten[1][0]} y2={modus.punten[1][1]} className={LAAG.lijn} />
           ) : null}
         </>
       ) : null}
       {modus.soort === "punt" && modus.eerste ? (
-        <circle cx={modus.eerste[0]} cy={modus.eerste[1]} r={5 / zoom} className="laag-punt" />
+        <circle cx={modus.eerste[0]} cy={modus.eerste[1]} r={5 / zoom} className={LAAG.punt} />
       ) : null}
     </>
   );
@@ -557,8 +574,8 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
   };
 
   return (
-    <div className="omzetten">
-      <div>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_360px] items-start gap-4 max-[1240px]:grid-cols-1">
+      <div className="min-w-0">
         <Planvlak
           blad={blad}
           laag={laag}
@@ -579,32 +596,33 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
         />
       </div>
 
-      <div className="omzetten-zijbalk">
-        {melding ? <div className={`melding ${melding.soort}`}>{melding.tekst}</div> : null}
+      <div className="grid max-h-[calc(100dvh-200px)] min-w-0 gap-3 overflow-y-auto pr-[2px] max-[1240px]:max-h-none max-[1240px]:overflow-visible">
+        {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
         {voorstel.meldingen.length > 0 ? (
-          <div className="melding let-op">
-            {voorstel.meldingen.map((tekst) => (
-              <p key={tekst}>{tekst}</p>
-            ))}
-          </div>
+          <Melding soort="let-op">
+            <div className="flex flex-col gap-1">
+              {voorstel.meldingen.map((tekst) => (
+                <p key={tekst}>{tekst}</p>
+              ))}
+            </div>
+          </Melding>
         ) : null}
 
-        <section className="kaart">
-          <h3>Schaal</h3>
-          {s ? <p className={s.zeker ? "status-goed" : "status-nakijken"}>{s.zeker ? "✔ " : "⚠ "}{bewijs(s)}</p> : null}
+        <section className={VAK}>
+          <h3 className={VAKTITEL}>Schaal</h3>
+          {s ? <p className={s.zeker ? GOED : NAKIJKEN}>{s.zeker ? "✔ " : "⚠ "}{bewijs(s)}</p> : null}
           {modus.soort === "schaal" ? (
             <>
-              <p className="hulp">{uitleg.schaal}</p>
+              <Hulp>{uitleg.schaal}</Hulp>
               {modus.punten.length === 2 ? (
-                <div className="veldenrij">
-                  <div>
-                    <label htmlFor="afstand">Echte lengte (m)</label>
-                    <input id="afstand" inputMode="decimal" value={afstand} onChange={(g) => setAfstand(g.currentTarget.value)} />
-                  </div>
+                <div className={VELDEN}>
+                  <Veld naam="Echte lengte (m)" voor="afstand">
+                    <Input id="afstand" inputMode="decimal" value={afstand} onChange={(g) => setAfstand(g.currentTarget.value)} />
+                  </Veld>
                 </div>
               ) : null}
-              <div className="knoppenrij">
-                <button
+              <Knoppenrij>
+                <Button
                   type="button"
                   disabled={modus.punten.length < 2}
                   onClick={() => {
@@ -620,30 +638,30 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
                   }}
                 >
                   Schaal toepassen
-                </button>
-                <button type="button" className="stil" onClick={() => setModus({ soort: "kiezen" })}>
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setModus({ soort: "kiezen" })}>
                   Annuleren
-                </button>
-              </div>
+                </Button>
+              </Knoppenrij>
             </>
           ) : (
-            <button type="button" className="stil" onClick={() => setModus({ soort: "schaal", punten: [] })}>
+            <Button type="button" variant="outline" onClick={() => setModus({ soort: "schaal", punten: [] })}>
               Schaal zelf aanduiden
-            </button>
+            </Button>
           )}
         </section>
 
         {voorstel.trappen.length > 0 ? (
-          <section className="kaart">
-            <h3>{voorstel.trappen.length === 1 ? "Trap" : "Trappen"}</h3>
+          <section className={VAK}>
+            <h3 className={VAKTITEL}>{voorstel.trappen.length === 1 ? "Trap" : "Trappen"}</h3>
             {voorstel.trappen.map((trap, i) => {
               const treden = trap.delen.reduce((som, deel) => som + deel.treden, 0);
               const vorm = trap.delen.length === 1 ? "recht" : trapdraai(trap) === 180 ? "draait halfweg 180°, met een bordes" : "draait een kwartslag, met een bordes";
               return (
-                <p key={i} className={trap.richting === "pijl" ? "status-goed" : "status-nakijken"}>
+                <p key={i} className={trap.richting === "pijl" ? GOED : NAKIJKEN}>
                   {trap.richting === "pijl" ? "✔ " : "⚠ "}
                   {`Gevonden: ${vorm}, ${treden} treden. `}
-                  <span className="hulp">
+                  <span className={BIJ}>
                     {trap.richting === "pijl" ? "Naar boven volgens de pijl op het plan." : "Geen pijl op het plan: de richting kies je in 3D."}
                   </span>
                 </p>
@@ -653,9 +671,9 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
         ) : null}
 
         {voorstel.openingen.length > 0 || voorstel.luifels.length > 0 ? (
-          <section className="kaart">
-            <h3>Ramen, deuren en luifels</h3>
-            <p className="hulp">
+          <section className={VAK}>
+            <h3 className={VAKTITEL}>Ramen, deuren en luifels</h3>
+            <Hulp>
               {[
                 [voorstel.openingen.filter((o) => o.soort === "raam").length, "raammaat", "raammaten"],
                 [voorstel.openingen.filter((o) => o.soort === "borstwering").length, "borstwering", "borstweringen"],
@@ -665,33 +683,33 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
                 .map(([aantal, een, meer]) => `${aantal} ${aantal === 1 ? een : meer}`)
                 .join(", ") || "Geen ramen of deuren gelezen"}
               . Het 3D-model legt ze in de openingen van de muren.
-            </p>
+            </Hulp>
             {voorstel.luifels.map((luifel, i) => (
-              <p key={i} className="status-goed">
-                ✔ Luifel, {String(luifel.diepte).replace(".", ",")} m diep <span className="hulp">({luifel.tekst})</span>
+              <p key={i} className={GOED}>
+                ✔ Luifel, {String(luifel.diepte).replace(".", ",")} m diep <span className={BIJ}>({luifel.tekst})</span>
               </p>
             ))}
           </section>
         ) : null}
 
         {referentie ? (
-          <section className="kaart">
-            <h3>Uitlijnen</h3>
-            <p className="hulp">
+          <section className={VAK}>
+            <h3 className={VAKTITEL}>Uitlijnen</h3>
+            <Hulp>
               Op {referentie.soort === "versie" ? "de vorige versie" : referentie.verdieping.toLowerCase()} ({referentie.planTitel},{" "}
               {referentie.label}). Die ligt er in het blauw over: de muren moeten samenvallen.
-            </p>
+            </Hulp>
             {uitlijnen.bezig || wachtOpUitlijning ? (
-              <p className="hulp">Uitlijnen…</p>
+              <Hulp>Uitlijnen…</Hulp>
             ) : verschuiving ? (
               <>
-                <p className={uitlijnen.zekerheid !== null && uitlijnen.zekerheid >= ZEKER_UITGELIJND ? "status-goed" : "status-nakijken"}>
+                <p className={uitlijnen.zekerheid !== null && uitlijnen.zekerheid >= ZEKER_UITGELIJND ? GOED : NAKIJKEN}>
                   {uitlijnen.zekerheid === null
                     ? "Zoals bevestigd."
                     : uitlijnen.zekerheid >= ZEKER_UITGELIJND
                       ? "✔ De muren vallen samen."
                       : "⚠ Niet zeker: kijk na of de blauwe muren op het plan vallen."}{" "}
-                  <span className="hulp">
+                  <span className={BIJ}>
                     De tekening staat op dit blad {plaatsOpBlad(verschuiving, referentie.kalibratie)}
                     {verschuiving.kwartslagen
                       ? `, en ${verschuiving.kwartslagen === 1 ? "een kwartslag" : `${verschuiving.kwartslagen} kwartslagen`} gedraaid`
@@ -700,85 +718,93 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
                   </span>
                 </p>
                 {uitlijnen.alternatieven.length > 0 ? (
-                  <div className="knoppenrij">
-                    <span className="hulp">Ook mogelijk:</span>
+                  <Knoppenrij>
+                    <span className={BIJ}>Ook mogelijk:</span>
                     {uitlijnen.alternatieven.map((a) => (
-                      <button
+                      <Button
                         key={`${a.dx},${a.dy}`}
                         type="button"
-                        className="stil"
+                        variant="outline"
+                        size="sm"
                         onClick={() => setVerschuiving({ ...verschuiving, dx: a.dx, dy: a.dy })}
                       >
                         {plaatsOpBlad(a, referentie.kalibratie, true)}
-                      </button>
+                      </Button>
                     ))}
-                  </div>
+                  </Knoppenrij>
                 ) : null}
-                <div className="schuifknoppen" role="group" aria-label="De blauwe tekening verschuiven">
-                  <button type="button" className="stil" onClick={() => schuif(0, -stap)} aria-label="Omhoog">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="De blauwe tekening verschuiven">
+                  <Button type="button" variant="outline" size="icon" onClick={() => schuif(0, -stap)} aria-label="Omhoog">
                     ↑
-                  </button>
-                  <button type="button" className="stil" onClick={() => schuif(-stap, 0)} aria-label="Naar links">
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" onClick={() => schuif(-stap, 0)} aria-label="Naar links">
                     ←
-                  </button>
-                  <button type="button" className="stil" onClick={() => schuif(stap, 0)} aria-label="Naar rechts">
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" onClick={() => schuif(stap, 0)} aria-label="Naar rechts">
                     →
-                  </button>
-                  <button type="button" className="stil" onClick={() => schuif(0, stap)} aria-label="Omlaag">
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" onClick={() => schuif(0, stap)} aria-label="Omlaag">
                     ↓
-                  </button>
-                  <select value={stap} onChange={(g) => setStap(Number(g.currentTarget.value))} aria-label="Stap">
-                    <option value={0.01}>1 cm</option>
-                    <option value={0.1}>10 cm</option>
-                  </select>
+                  </Button>
+                  <NativeSelect value={stap} onChange={(g) => setStap(Number(g.currentTarget.value))} aria-label="Stap">
+                    <NativeSelectOption value={0.01}>1 cm</NativeSelectOption>
+                    <NativeSelectOption value={0.1}>10 cm</NativeSelectOption>
+                  </NativeSelect>
                 </div>
-                <div className="knoppenrij">
-                  <label className="keuzevak">
-                    <input type="checkbox" checked={toonReferentie} onChange={(g) => setToonReferentie(g.currentTarget.checked)} />
+                <Knoppenrij>
+                  <Vinkveld checked={toonReferentie} onChange={(g) => setToonReferentie(g.currentTarget.checked)}>
                     Toon de blauwe tekening
-                  </label>
-                </div>
-                <div className="knoppenrij">
-                  <button type="button" className="stil" onClick={() => setModus({ soort: "punt", eerste: null })}>
+                  </Vinkveld>
+                </Knoppenrij>
+                <Knoppenrij>
+                  <Button type="button" variant="outline" onClick={() => setModus({ soort: "punt", eerste: null })}>
                     Eén punt aanduiden
-                  </button>
-                  <button type="button" className="stil" onClick={() => lijnUit(((verschuiving.kwartslagen ?? 0) + 1) % 4)}>
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => lijnUit(((verschuiving.kwartslagen ?? 0) + 1) % 4)}>
                     Kwartslag draaien
-                  </button>
-                  <button type="button" className="stil" onClick={() => lijnUit(verschuiving.kwartslagen)}>
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => lijnUit(verschuiving.kwartslagen)}>
                     Opnieuw uitlijnen
-                  </button>
-                </div>
+                  </Button>
+                </Knoppenrij>
               </>
             ) : null}
           </section>
         ) : null}
 
-        <section className="kaart">
-          <h3>
-            Ruimtes <span className="hulp">· {mee.length} mee, samen {m2(totaal)}</span>
+        <section className={VAK}>
+          <h3 className={VAKTITEL}>
+            Ruimtes <span className={BIJ}>· {mee.length} mee, samen {m2(totaal)}</span>
           </h3>
-          <ul className="ruimtelijst">
+          <ul className="grid gap-1">
             {ruimtes.map((r) => {
               const koppeling = verschil?.koppelingen.find((k) => k.sleutel === r.sleutel);
               return (
-                <li key={r.sleutel} id={`ruimte-${r.sleutel}`} className={r.sleutel === gekozen ? "gekozen" : undefined}>
+                <li key={r.sleutel} id={`ruimte-${r.sleutel}`} className="flex items-center gap-2">
                   <input
                     type="checkbox"
+                    className="size-4.5 shrink-0 accent-(--accent)"
                     checked={r.mee}
                     onChange={(g) => wijzig(r.sleutel, { mee: g.currentTarget.checked })}
                     aria-label={`${r.naam || "Ruimte zonder naam"} meenemen`}
                   />
-                  <button type="button" className="rij" onClick={() => setGekozen(r.sleutel)}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex min-h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left text-sm font-normal text-foreground outline-none hover:bg-vlak focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+                      r.sleutel === gekozen && "border-primary bg-secondary hover:bg-secondary",
+                    )}
+                    onClick={() => setGekozen(r.sleutel)}
+                  >
                     <span>
-                      <span className={r.status === "goed" ? "status-goed" : "status-nakijken"}>{r.status === "goed" ? "✔" : "⚠"}</span>{" "}
+                      <span className={r.status === "goed" ? GOED : NAKIJKEN}>{r.status === "goed" ? "✔" : "⚠"}</span>{" "}
                       {r.naam || <em>zonder naam</em>}
                       {koppeling?.ruimteId && koppeling.oudeOppervlakte !== null && Math.abs(koppeling.oudeOppervlakte - r.oppervlakte) >= 0.05 ? (
-                        <span className="hulp"> · was {m2(koppeling.oudeOppervlakte)}</span>
+                        <span className={BIJ}> · was {m2(koppeling.oudeOppervlakte)}</span>
                       ) : null}
-                      {!koppeling?.ruimteId && bestaand.length > 0 && r.mee ? <span className="hulp"> · nieuw</span> : null}
+                      {!koppeling?.ruimteId && bestaand.length > 0 && r.mee ? <span className={BIJ}> · nieuw</span> : null}
                     </span>
-                    <span className="hulp">{m2(r.oppervlakte)}</span>
+                    <span className={cn(BIJ, "shrink-0")}>{m2(r.oppervlakte)}</span>
                   </button>
                 </li>
               );
@@ -786,23 +812,26 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
           </ul>
 
           {gekozenRuimte ? (
-            <div className="ruimtedetail">
-              <div className="veldenrij">
-                <div>
-                  <label htmlFor="ruimte-naam">Naam</label>
-                  <input id="ruimte-naam" value={gekozenRuimte.naam} maxLength={60} onChange={(g) => hernoem(gekozenRuimte.sleutel, g.currentTarget.value)} />
-                  {gekozenRuimte.naamPlan && gekozenRuimte.naamPlan !== gekozenRuimte.naam ? (
-                    <p className="hulp">
-                      Op het plan: {gekozenRuimte.naamPlan}.{" "}
-                      <button type="button" className="link" onClick={() => hernoem(gekozenRuimte.sleutel, gekozenRuimte.naamPlan)}>
-                        Neem over
-                      </button>
-                    </p>
-                  ) : null}
-                </div>
-                <div>
-                  <label htmlFor="ruimte-soort">Soort</label>
-                  <select
+            <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
+              <div className={VELDEN}>
+                <Veld
+                  naam="Naam"
+                  voor="ruimte-naam"
+                  uitleg={
+                    gekozenRuimte.naamPlan && gekozenRuimte.naamPlan !== gekozenRuimte.naam ? (
+                      <>
+                        Op het plan: {gekozenRuimte.naamPlan}.{" "}
+                        <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => hernoem(gekozenRuimte.sleutel, gekozenRuimte.naamPlan)}>
+                          Neem over
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <Input id="ruimte-naam" value={gekozenRuimte.naam} maxLength={60} onChange={(g) => hernoem(gekozenRuimte.sleutel, g.currentTarget.value)} />
+                </Veld>
+                <Veld naam="Soort" voor="ruimte-soort">
+                  <NativeSelect
                     id="ruimte-soort"
                     value={gekozenRuimte.soort}
                     onChange={(g) => {
@@ -811,17 +840,16 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
                     }}
                   >
                     {SOORTEN_RUIMTE.map((soort) => (
-                      <option key={soort} value={soort}>
+                      <NativeSelectOption key={soort} value={soort}>
                         {RUIMTENAMEN[soort]}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
-                </div>
+                  </NativeSelect>
+                </Veld>
               </div>
-              <div className="veldenrij">
-                <div>
-                  <label htmlFor="ruimte-plafond">Plafondhoogte (m)</label>
-                  <input
+              <div className={VELDEN}>
+                <Veld naam="Plafondhoogte (m)" voor="ruimte-plafond">
+                  <Input
                     id="ruimte-plafond"
                     inputMode="decimal"
                     placeholder={komma(voorstel.verdieping.plafondhoogte ?? verdieping.plafondhoogte_m) || "zoals de verdieping"}
@@ -835,68 +863,67 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
                       wijzig(gekozenRuimte.sleutel, { plafondhoogte: waarde.waarde });
                     }}
                   />
-                </div>
+                </Veld>
               </div>
-              <p className="hulp">
+              <Hulp>
                 {gekozenRuimte.oppervlaktePlan !== null ? `Op het plan ${m2(gekozenRuimte.oppervlaktePlan)}; ` : ""}
                 berekend {m2(gekozenRuimte.oppervlakte)}.{" "}
                 {gekozenRuimte.redenen.length > 0 ? `Na te kijken: ${gekozenRuimte.redenen.join(", ")}.` : ""}
-              </p>
-              <div className="knoppenrij">
-                <button type="button" className="stil" onClick={() => setModus({ soort: "splitsen", sleutel: gekozenRuimte.sleutel, punten: [] })}>
+              </Hulp>
+              <Knoppenrij>
+                <Button type="button" variant="outline" onClick={() => setModus({ soort: "splitsen", sleutel: gekozenRuimte.sleutel, punten: [] })}>
                   Splitsen
-                </button>
-                <button type="button" className="stil" onClick={() => setGekozen(null)}>
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setGekozen(null)}>
                   Sluiten
-                </button>
-              </div>
+                </Button>
+              </Knoppenrij>
             </div>
           ) : null}
 
-          <div className="knoppenrij" style={{ marginTop: 10 }}>
+          <Knoppenrij className="mt-2.5">
             {modus.soort === "toevoegen" ? (
-              <button type="button" className="stil" onClick={() => setModus({ soort: "kiezen" })}>
+              <Button type="button" variant="outline" onClick={() => setModus({ soort: "kiezen" })}>
                 Klaar met toevoegen
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
-                className="stil"
+                variant="outline"
                 disabled={kandidaten.length === 0}
                 onClick={() => setModus({ soort: "toevoegen" })}
                 title={kandidaten.length === 0 ? "Er zijn geen witte vlakken meer om toe te voegen." : undefined}
               >
                 Ruimte toevoegen ({kandidaten.length})
-              </button>
+              </Button>
             )}
             {tikt && modus.soort !== "toevoegen" && modus.soort !== "schaal" ? (
-              <button type="button" className="stil" onClick={() => setModus({ soort: "kiezen" })}>
+              <Button type="button" variant="outline" onClick={() => setModus({ soort: "kiezen" })}>
                 Annuleren
-              </button>
+              </Button>
             ) : null}
-          </div>
+          </Knoppenrij>
         </section>
 
-        <section className="kaart">
-          <h3>Verdieping</h3>
-          <p className="hulp">
+        <section className={VAK}>
+          <h3 className={VAKTITEL}>Verdieping</h3>
+          <Hulp>
             Volgens het plan: vloerpeil {voorstel.verdieping.vloerpeil === null ? "onbekend" : `${komma(voorstel.verdieping.vloerpeil)} m`},
             plafondhoogte {voorstel.verdieping.plafondhoogte === null ? "onbekend" : `${komma(voorstel.verdieping.plafondhoogte)} m`}.
             Nu bij {verdieping.naam}: {verdieping.vloerpeil_m === null ? "geen peil" : `${komma(verdieping.vloerpeil_m)} m`},{" "}
             {verdieping.plafondhoogte_m === null ? "geen plafondhoogte" : `${komma(verdieping.plafondhoogte_m)} m`}.
-          </p>
+          </Hulp>
           {voorstel.verdieping.vloerpeil !== null || voorstel.verdieping.plafondhoogte !== null ? (
-            <label className="keuzevak">
-              <input type="checkbox" checked={verdiepingBijwerken} onChange={(g) => setVerdiepingBijwerken(g.currentTarget.checked)} />
+            <Vinkveld checked={verdiepingBijwerken} onChange={(g) => setVerdiepingBijwerken(g.currentTarget.checked)}>
               {verdieping.naam} bijwerken met de waarden van het plan
-            </label>
+            </Vinkveld>
           ) : null}
         </section>
 
         {bestaand.length > 0 && verschil ? (
-          <section className="kaart">
-            <h3>Wijzigingen</h3>
-            <ul className="wijzigingen">
+          <section className={VAK}>
+            <h3 className={VAKTITEL}>Wijzigingen</h3>
+            <ul className="list-disc pl-[18px] text-sm">
               {mee.map((r) => {
                 const k = verschil.koppelingen.find((koppeling) => koppeling.sleutel === r.sleutel);
                 if (!k?.ruimteId) return <li key={r.sleutel}>Nieuw: {r.naam || "zonder naam"} ({m2(r.oppervlakte)})</li>;
@@ -920,11 +947,11 @@ export default function Nakijken({ gegevens }: { gegevens: Omzetgegevens }) {
           </section>
         ) : null}
 
-        <div className="knoppenrij">
-          <button type="button" onClick={() => void bevestig()} disabled={bezig || !s || wachtOpUitlijning || mee.length === 0}>
+        <Knoppenrij>
+          <Button type="button" onClick={() => void bevestig()} disabled={bezig || !s || wachtOpUitlijning || mee.length === 0}>
             {bezig ? "Even geduld…" : gegevens.bevestigd ? "Opnieuw bevestigen" : `${mee.length} ruimtes bevestigen`}
-          </button>
-        </div>
+          </Button>
+        </Knoppenrij>
       </div>
     </div>
   );

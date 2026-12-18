@@ -4,6 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Lagenkeuze, useLagen } from "@/components/bouw/lagen";
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij, Paneel, Veld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import type { Punt as Schermpunt } from "@/lib/bouw/beeld";
 import { isAan, puntlagen } from "@/lib/bouw/drie/lagen";
 import { getal } from "@/lib/bouw/invoer";
@@ -29,6 +34,23 @@ import {
 import { usePlanblad } from "../plannen/[id]/planblad";
 import { Planvlak } from "../plannen/[id]/planvlak";
 import { verwijderPuntActie, voegPuntToeActie, wijzigPuntActie } from "./acties";
+import {
+  laadtekst,
+  laadvak,
+  opsomming,
+  palet,
+  paletcode,
+  paletknop,
+  paletknoppen,
+  paletkop,
+  planraster,
+  planvak,
+  ruimtelaag,
+  velden,
+  zijbalk,
+  zijkaart,
+  zijkop,
+} from "./punten-opmaak";
 
 export interface Puntengegevens {
   verdieping: { id: number; naam: string; plafondhoogte_m: number | null };
@@ -38,6 +60,10 @@ export interface Puntengegevens {
 }
 
 type Modus = "kijken" | "plaatsen" | "verplaatsen";
+
+/** De code in een punt op het plan, en het aantal ernaast. Het blad is altijd wit, dus vaste kleuren. */
+const symbooltekst = "fill-white [font-family:system-ui,sans-serif] font-bold [text-anchor:middle]";
+const aantaltekst = "fill-[#111827] [font-family:system-ui,sans-serif] font-bold [text-anchor:start]";
 
 function pad(ringen: Xy[][], k: Kalibratie): string {
   return ringen
@@ -169,17 +195,17 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
 
   if (klein) {
     return (
-      <div className="melding let-op">
+      <Melding soort="let-op">
         Punten zetten gaat op een laptop of tablet. Hieronder staat de lijst per ruimte; de wensenlijst kan je
         ook hier openen.
-      </div>
+      </Melding>
     );
   }
-  if (fout) return <div className="melding fout">{fout}</div>;
+  if (fout) return <Melding soort="fout">{fout}</Melding>;
   if (!blad) {
     return (
-      <div className="viewer">
-        <div className="viewer-leeg">Plan laden…</div>
+      <div className={laadvak}>
+        <div className={laadtekst}>Plan laden…</div>
       </div>
     );
   }
@@ -187,7 +213,7 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
   const laag = (zoom: number) => (
     <>
       {ruimtes.map((ruimte) => (
-        <path key={ruimte.id} d={pad(ruimte.veelhoek, k)} fillRule="evenodd" className="laag-ruimte licht" />
+        <path key={ruimte.id} d={pad(ruimte.veelhoek, k)} fillRule="evenodd" className={ruimtelaag} />
       ))}
       {zichtbaar.map((punt) => {
         const [x, y] = naarPagina([punt.x_m, punt.y_m], k);
@@ -195,13 +221,21 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
         const kleur = CATEGORIEKLEUREN[gekend?.categorie ?? "andere"];
         const r = 9 / zoom;
         return (
-          <g key={punt.id} className={punt.id === gekozen ? "laag-puntsymbool gekozen" : "laag-puntsymbool"}>
-            <circle cx={x} cy={y} r={r} fill={kleur} stroke="#ffffff" strokeWidth={1.5 / zoom} />
-            <text x={x} y={y} dy={r * 0.36} fontSize={(gekend?.code.length ?? 1) > 2 ? 6 / zoom : 8 / zoom}>
+          <g key={punt.id}>
+            <circle
+              cx={x}
+              cy={y}
+              r={r}
+              fill={kleur}
+              stroke="#ffffff"
+              strokeWidth={1.5 / zoom}
+              className={punt.id === gekozen ? "stroke-[#1d4ed8] [stroke-width:3px] [vector-effect:non-scaling-stroke]" : undefined}
+            />
+            <text x={x} y={y} dy={r * 0.36} fontSize={(gekend?.code.length ?? 1) > 2 ? 6 / zoom : 8 / zoom} className={symbooltekst}>
               {gekend?.code ?? "?"}
             </text>
             {punt.aantal > 1 ? (
-              <text x={x + r} y={y - r} fontSize={7 / zoom} className="laag-puntaantal">
+              <text x={x + r} y={y - r} fontSize={7 / zoom} className={aantaltekst}>
                 {punt.aantal}×
               </text>
             ) : null}
@@ -219,8 +253,8 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
         : "Tik op een punt om het te wijzigen.";
 
   return (
-    <div className="omzetten">
-      <div>
+    <div className={planraster}>
+      <div className={planvak}>
         <Planvlak
           blad={blad}
           laag={laag}
@@ -232,8 +266,8 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
         />
       </div>
 
-      <div className="omzetten-zijbalk">
-        {melding ? <div className={`melding ${melding.soort}`}>{melding.tekst}</div> : null}
+      <div className={zijbalk}>
+        {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
 
         {gekozenPunt ? (
           <Puntformulier
@@ -249,19 +283,19 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
           />
         ) : null}
 
-        <section className="kaart">
-          <h3>Punt zetten</h3>
+        <Paneel className={zijkaart}>
+          <h3 className={zijkop}>Punt zetten</h3>
           {CATEGORIEEN.map((categorie) => (
-            <div key={categorie} className="palet">
-              <div className="palet-kop" style={{ color: CATEGORIEKLEUREN[categorie] }}>
+            <div key={categorie} className={palet}>
+              <div className={paletkop} style={{ color: CATEGORIEKLEUREN[categorie] }}>
                 {CATEGORIENAMEN[categorie]}
               </div>
-              <div className="palet-knoppen">
+              <div className={paletknoppen}>
                 {CATALOGUS.filter((s) => s.categorie === categorie).map((s) => (
                   <button
                     key={s.soort}
                     type="button"
-                    className={`stil palet-knop${modus === "plaatsen" && soort === s.soort ? " gekozen" : ""}`}
+                    className={paletknop(modus === "plaatsen" && soort === s.soort)}
                     onClick={() => {
                       setSoort(s.soort);
                       setModus("plaatsen");
@@ -269,7 +303,7 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
                     }}
                     title={s.naam}
                   >
-                    <span className="palet-code" style={{ background: CATEGORIEKLEUREN[categorie] }}>
+                    <span className={paletcode} style={{ background: CATEGORIEKLEUREN[categorie] }}>
                       {s.code}
                     </span>
                     {s.naam}
@@ -279,24 +313,24 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
             </div>
           ))}
           {modus !== "kijken" ? (
-            <button type="button" className="stil" onClick={() => setModus("kijken")}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setModus("kijken")}>
               Klaar met zetten
-            </button>
+            </Button>
           ) : null}
-        </section>
+        </Paneel>
 
         {lagengroep.lagen.length > 1 ? (
-          <section className="kaart">
-            <h3>Lagen</h3>
+          <Paneel className={zijkaart}>
+            <h3 className={zijkop}>Lagen</h3>
             <Lagenkeuze groepen={[lagengroep]} stand={lagen} zet={zetLagen} />
-          </section>
+          </Paneel>
         ) : null}
 
-        <section className="kaart">
-          <h3>
-            Per ruimte <span className="hulp">· {punten.reduce((som, p) => som + p.aantal, 0)} punten</span>
+        <Paneel className={zijkaart}>
+          <h3 className={zijkop}>
+            Per ruimte <span className="text-xs font-normal text-muted-foreground">· {punten.reduce((som, p) => som + p.aantal, 0)} punten</span>
           </h3>
-          <ul className="wijzigingen">
+          <ul className={opsomming}>
             {ruimtes
               .filter((r) => perRuimte.has(r.id))
               .map((r) => (
@@ -306,12 +340,12 @@ export default function Puntenplan({ huisId, gegevens }: { huisId: number; gegev
               ))}
             {perRuimte.has(null) ? <li>Buiten of zonder ruimte: {perRuimte.get(null)}</li> : null}
           </ul>
-          <div className="knoppenrij" style={{ marginTop: 10 }}>
-            <button type="button" className="stil" onClick={() => router.push(huispad(huisId, "/punten/wensenlijst"))}>
+          <Knoppenrij className="mt-2.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => router.push(huispad(huisId, "/punten/wensenlijst"))}>
               Naar de wensenlijst
-            </button>
-          </div>
-        </section>
+            </Button>
+          </Knoppenrij>
+        </Paneel>
       </div>
     </div>
   );
@@ -353,17 +387,16 @@ function Puntformulier({
   }
 
   return (
-    <section className="kaart">
-      <h3>
-        <span className="palet-code" style={{ background: CATEGORIEKLEUREN[gekend?.categorie ?? "andere"] }}>
+    <Paneel className={zijkaart}>
+      <h3 className={zijkop}>
+        <span className={paletcode} style={{ background: CATEGORIEKLEUREN[gekend?.categorie ?? "andere"] }}>
           {gekend?.code ?? "?"}
         </span>{" "}
         {gekend?.naam ?? punt.soort}
       </h3>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="punt-soort">Soort</label>
-          <select
+      <div className={velden}>
+        <Veld naam="Soort" voor="punt-soort">
+          <NativeSelect
             id="punt-soort"
             value={soort}
             onChange={(g) => {
@@ -374,69 +407,64 @@ function Puntformulier({
             }}
           >
             {CATEGORIEEN.map((categorie) => (
-              <optgroup key={categorie} label={CATEGORIENAMEN[categorie]}>
+              <NativeSelectOptGroup key={categorie} label={CATEGORIENAMEN[categorie]}>
                 {CATALOGUS.filter((s) => s.categorie === categorie).map((s) => (
-                  <option key={s.soort} value={s.soort}>
+                  <NativeSelectOption key={s.soort} value={s.soort}>
                     {s.code} · {s.naam}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </optgroup>
+              </NativeSelectOptGroup>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Veld>
       </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="punt-hoogte">Hoogte (m)</label>
-          <input
+      <div className={velden}>
+        <Veld naam="Hoogte (m)" voor="punt-hoogte">
+          <Input
             id="punt-hoogte"
             inputMode="decimal"
             value={hoogte}
             placeholder={hoogteTekst(null, plafondhoogte)}
             onChange={(g) => setHoogte(g.currentTarget.value)}
           />
-        </div>
-        <div>
-          <label htmlFor="punt-aantal">Aantal</label>
-          <input id="punt-aantal" inputMode="numeric" value={aantal} onChange={(g) => setAantal(g.currentTarget.value)} />
-        </div>
+        </Veld>
+        <Veld naam="Aantal" voor="punt-aantal">
+          <Input id="punt-aantal" inputMode="numeric" value={aantal} onChange={(g) => setAantal(g.currentTarget.value)} />
+        </Veld>
       </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="punt-label">Label</label>
-          <input id="punt-label" value={label} maxLength={40} placeholder="bv. boven het bed" onChange={(g) => setLabel(g.currentTarget.value)} />
-        </div>
-        <div>
-          <label htmlFor="punt-status">Stand</label>
-          <select id="punt-status" value={status} onChange={(g) => setStatus(g.currentTarget.value as StatusPunt)}>
+      <div className={velden}>
+        <Veld naam="Label" voor="punt-label">
+          <Input id="punt-label" value={label} maxLength={40} placeholder="bv. boven het bed" onChange={(g) => setLabel(g.currentTarget.value)} />
+        </Veld>
+        <Veld naam="Stand" voor="punt-status">
+          <NativeSelect id="punt-status" value={status} onChange={(g) => setStatus(g.currentTarget.value as StatusPunt)}>
             {STATUSSEN_PUNT.map((s) => (
-              <option key={s} value={s}>
+              <NativeSelectOption key={s} value={s}>
                 {STATUSNAMEN[s]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Veld>
       </div>
-      <div className="veldenrij">
-        <div style={{ gridColumn: "1 / -1" }}>
-          <label htmlFor="punt-opmerking">Opmerking</label>
-          <input id="punt-opmerking" value={opmerking} maxLength={300} onChange={(g) => setOpmerking(g.currentTarget.value)} />
-        </div>
+      <div className={velden}>
+        <Veld naam="Opmerking" voor="punt-opmerking">
+          <Input id="punt-opmerking" value={opmerking} maxLength={300} onChange={(g) => setOpmerking(g.currentTarget.value)} />
+        </Veld>
       </div>
-      <div className="knoppenrij">
-        <button type="button" onClick={() => void bewaar()} disabled={bezig}>
+      <Knoppenrij>
+        <Button type="button" size="sm" onClick={() => void bewaar()} disabled={bezig}>
           Bewaren
-        </button>
-        <button type="button" className="stil" onClick={opVerplaatsen} disabled={bezig}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={opVerplaatsen} disabled={bezig}>
           Verplaatsen
-        </button>
-        <button type="button" className="gevaar" onClick={opVerwijderen} disabled={bezig}>
+        </Button>
+        <Button type="button" variant="destructive" size="sm" onClick={opVerwijderen} disabled={bezig}>
           Verwijderen
-        </button>
-        <button type="button" className="stil" onClick={opSluiten}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={opSluiten}>
           Sluiten
-        </button>
-      </div>
-    </section>
+        </Button>
+      </Knoppenrij>
+    </Paneel>
   );
 }

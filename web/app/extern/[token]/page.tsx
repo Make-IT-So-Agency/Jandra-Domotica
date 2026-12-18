@@ -405,7 +405,7 @@ async function Planning({
       ) : (
         <>
           {/* De tijdlijn tekent met haar eigen opmaak. */}
-          <div className="oud min-w-0">
+          <div className="min-w-0">
             <Tijdlijn
               items={planning.map((item) => ({ ...item, opmerking: null }))}
               partijnamen={partijnamen}

@@ -93,37 +93,35 @@ export default async function Omzettenpagina({
         }
       />
 
-      <div className="oud min-w-0">
-        <NakijkenLader
-          gegevens={{
-            huisId: huis.id,
-            planId: plan.id,
-            versie: {
-              id: versie.id,
-              label: versie.label,
-              bestandId: versie.bestand_id,
-              pagina: versie.pagina,
-              kalibratie: eigen ? leesKalibratie(versie.kalibratie) : null,
-              handschaal: eigen && versie.kalibratie?.bron === "hand" ? (leesKalibratie(versie.kalibratie)?.meterPerPunt ?? null) : null,
-            },
-            verdieping: {
-              id: verdieping.id,
-              naam: verdieping.naam,
-              vloerpeil_m: verdieping.vloerpeil_m,
-              plafondhoogte_m: verdieping.plafondhoogte_m,
-            },
-            bestaand: ruimtes.map((ruimte) => ({
-              id: ruimte.id,
-              naam: ruimte.naam,
-              soort: ruimte.soort,
-              ringen: ruimte.veelhoek,
-              oppervlakte: ruimte.oppervlakte_m2,
-            })),
-            bevestigd: eigen !== null,
-            referentie,
-          }}
-        />
-      </div>
+      <NakijkenLader
+        gegevens={{
+          huisId: huis.id,
+          planId: plan.id,
+          versie: {
+            id: versie.id,
+            label: versie.label,
+            bestandId: versie.bestand_id,
+            pagina: versie.pagina,
+            kalibratie: eigen ? leesKalibratie(versie.kalibratie) : null,
+            handschaal: eigen && versie.kalibratie?.bron === "hand" ? (leesKalibratie(versie.kalibratie)?.meterPerPunt ?? null) : null,
+          },
+          verdieping: {
+            id: verdieping.id,
+            naam: verdieping.naam,
+            vloerpeil_m: verdieping.vloerpeil_m,
+            plafondhoogte_m: verdieping.plafondhoogte_m,
+          },
+          bestaand: ruimtes.map((ruimte) => ({
+            id: ruimte.id,
+            naam: ruimte.naam,
+            soort: ruimte.soort,
+            ringen: ruimte.veelhoek,
+            oppervlakte: ruimte.oppervlakte_m2,
+          })),
+          bevestigd: eigen !== null,
+          referentie,
+        }}
+      />
     </div>
   );
 }

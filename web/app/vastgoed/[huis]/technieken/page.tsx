@@ -303,11 +303,9 @@ export default async function Techniekenpagina({
           </Paneel>
 
           <Paneel titel="Eendraadschema">
-            {/* De tekening houdt haar eigen opmaak. */}
-            <div className="oud">
-              <div className="tekening-omhulsel">
-                <Tekeningsvg tekening={eendraadschema(voorstel)} titel="Eendraadschema" />
-              </div>
+            {/* Een schema zoals op papier: wit, en schuiven als het breder is dan het scherm. */}
+            <div className="mb-2 overflow-x-auto overscroll-x-contain rounded-md border border-border bg-[#ffffff]">
+              <Tekeningsvg tekening={eendraadschema(voorstel)} titel="Eendraadschema" />
             </div>
             <Hulp className="mt-3">
               Elke kring hangt aan haar automaat, en de kringen achter een differentieel van 30 mA aan hun eigen bus. De punten staan langs de
@@ -321,10 +319,8 @@ export default async function Techniekenpagina({
             return tekening ? (
               <section key={v.id} className="rounded-xl border bg-card p-4 shadow-xs breed:p-5">
                 <h3 className="mb-3 font-heading text-base font-semibold">{v.naam}</h3>
-                <div className="oud">
-                  <div className="tekening-omhulsel">
-                    <Tekeningsvg tekening={tekening} titel={`Situatieschema ${v.naam}`} />
-                  </div>
+                <div className="mb-2 overflow-x-auto overscroll-x-contain rounded-md border border-border bg-[#ffffff]">
+                  <Tekeningsvg tekening={tekening} titel={`Situatieschema ${v.naam}`} />
                 </div>
               </section>
             ) : null;

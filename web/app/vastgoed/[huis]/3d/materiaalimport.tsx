@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { Staalbeeld } from "@/components/bouw/staal";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Veld } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   PATRONEN_MET_STUKKEN,
   kleurenUitPalet,
@@ -16,8 +21,10 @@ import type { Materiaal, Slot } from "@/lib/bouw/drie/materialen";
 import { MET_VOEG, PATRONEN, PATROONNAMEN, isPatroon, type Patroon } from "@/lib/bouw/keuzes";
 import { verkleinFoto } from "@/lib/bouw/verklein";
 import { zetOp } from "@/lib/bouw/zet-op";
+import { cn } from "@/lib/utils";
 
 import { bewaarMateriaalActie, vraagMateriaalfotoAan } from "./acties";
+import { kleurkiezer, staalkop, veldenrij } from "./materiaal-opmaak";
 
 /**
  * Een materiaal van een site of foto, in de bibliotheek: plak het adres van
@@ -104,7 +111,7 @@ function Uitsnedekader({ voorbeeld, waarde, wijzig, label }: { voorbeeld: string
   return (
     <div
       ref={vak}
-      className="uitsnedekader"
+      className="relative max-w-[360px] cursor-crosshair touch-none overflow-hidden rounded-[8px] bg-[#ffffff] select-none"
       role="img"
       aria-label={label}
       onPointerDown={(g) => {
@@ -130,10 +137,10 @@ function Uitsnedekader({ voorbeeld, waarde, wijzig, label }: { voorbeeld: string
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- een foto van een andere site, via de app */}
-      <img src={voorbeeld} alt="" draggable={false} crossOrigin="anonymous" />
+      <img src={voorbeeld} alt="" draggable={false} crossOrigin="anonymous" className="pointer-events-none block h-auto w-full" />
       {toon ? (
         <div
-          className="uitsnede"
+          className="pointer-events-none absolute border-2 border-[#ea580c] shadow-[0_0_0_9999px_rgba(17,24,39,0.35)]"
           style={{ left: `${toon[0] * 100}%`, top: `${toon[1] * 100}%`, width: `${(toon[2] - toon[0]) * 100}%`, height: `${(toon[3] - toon[1]) * 100}%` }}
         />
       ) : null}
@@ -342,24 +349,26 @@ export function Materiaalimport({
   const gekozenKandidaat = kandidaat(gekozen);
 
   return (
-    <div className="materiaalimport">
-      <label htmlFor="materiaal-adres">Adres van een site of een foto</label>
-      <div className="importzoek">
-        <input
-          id="materiaal-adres"
-          inputMode="url"
-          placeholder="https://…"
-          value={adres}
-          onChange={(g) => setAdres(g.currentTarget.value)}
-          onKeyDown={(g) => {
-            if (g.key === "Enter" && adres.trim()) void zoek();
-          }}
-        />
-        <button type="button" disabled={!adres.trim() || bezig !== null} onClick={() => void zoek()}>
-          Zoeken
-        </button>
-      </div>
-      <label className="knop stil importbestand">
+    <div className="grid min-w-0 gap-2 pt-2">
+      <Veld naam="Adres van een site of een foto" voor="materiaal-adres">
+        <div className="flex gap-2">
+          <Input
+            id="materiaal-adres"
+            className="min-w-0 flex-1"
+            inputMode="url"
+            placeholder="https://…"
+            value={adres}
+            onChange={(g) => setAdres(g.currentTarget.value)}
+            onKeyDown={(g) => {
+              if (g.key === "Enter" && adres.trim()) void zoek();
+            }}
+          />
+          <Button type="button" disabled={!adres.trim() || bezig !== null} onClick={() => void zoek()}>
+            Zoeken
+          </Button>
+        </div>
+      </Veld>
+      <label className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-10 cursor-pointer justify-self-start py-1.5 whitespace-normal")}>
         Of kies foto&apos;s van je toestel
         <input
           type="file"
@@ -374,16 +383,14 @@ export function Materiaalimport({
       </label>
       {beelden.some((b) => b.url) ? (
         <>
-          <p className="hulp" style={{ marginBottom: 4 }}>
-            Of uit een beeld van het huis, zoals een render: duid er een recht stuk fineer of werkblad op aan.
-          </p>
-          <div className="importfotos">
+          <Hulp>Of uit een beeld van het huis, zoals een render: duid er een recht stuk fineer of werkblad op aan.</Hulp>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-1.5">
             {beelden.map((b) =>
               b.url ? (
                 <button
                   key={b.id}
                   type="button"
-                  className="importfoto"
+                  className="relative aspect-square overflow-hidden rounded-[8px] border-2 border-border bg-[#ffffff] p-0"
                   title={b.titel}
                   onClick={() => {
                     setFout(null);
@@ -392,31 +399,35 @@ export function Materiaalimport({
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- een beeld uit Storage */}
-                  <img src={b.url} alt={b.titel} crossOrigin="anonymous" />
+                  <img src={b.url} alt={b.titel} crossOrigin="anonymous" className="block size-full object-contain" />
                 </button>
               ) : null,
             )}
           </div>
         </>
       ) : null}
-      {bezig ? <p className="hulp">{bezig}</p> : null}
-      {fout ? <p className="melding fout">{fout}</p> : null}
-      {toegevoegd ? <p className="melding goed">{toegevoegd}</p> : null}
+      {bezig ? <Hulp>{bezig}</Hulp> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
+      {toegevoegd ? <Melding soort="goed">{toegevoegd}</Melding> : null}
 
       {kandidaten.length > 0 ? (
         <>
-          <p className="hulp">
+          <Hulp>
             Tik een foto aan en zeg wat ze toont: één steen, tegel of plank (een staal), of het materiaal in het echt, zoals een huis met
             die steen (een referentie). De app stelde al iets voor.
-          </p>
-          <div className="importfotos">
+          </Hulp>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-1.5">
             {kandidaten.map((k) => {
               const rol = rollen.staal === k.sleutel ? "Staal" : rollen.referentie === k.sleutel ? "Referentie" : null;
               return (
                 <button
                   key={k.sleutel}
                   type="button"
-                  className={`importfoto${gekozen === k.sleutel ? " gekozen" : ""}${k.fout ? " kapot" : ""}`}
+                  className={cn(
+                    "relative aspect-square overflow-hidden rounded-[8px] border-2 bg-[#ffffff] p-0",
+                    gekozen === k.sleutel ? "border-[#ea580c]" : "border-border",
+                    k.fout && "opacity-35",
+                  )}
                   aria-pressed={gekozen === k.sleutel}
                   onClick={() => setGekozen(gekozen === k.sleutel ? null : k.sleutel)}
                 >
@@ -424,6 +435,7 @@ export function Materiaalimport({
                   <img
                     src={k.voorbeeld}
                     alt=""
+                    className="block size-full object-contain"
                     // Een beeld uit Storage komt van elders: zo mag de browser zijn pixels lezen.
                     crossOrigin={k.bron.soort === "beeld" ? "anonymous" : undefined}
                     onLoad={(g) => {
@@ -438,61 +450,60 @@ export function Materiaalimport({
                     }}
                     onError={() => gelezen(k.sleutel, null)}
                   />
-                  {rol ? <span className="importrol">{rol}</span> : null}
+                  {rol ? <span className="absolute bottom-[3px] left-[3px] rounded-[4px] bg-[rgba(17,24,39,0.8)] px-[5px] py-px text-[11px] font-semibold text-[#ffffff]">{rol}</span> : null}
                 </button>
               );
             })}
           </div>
           {gekozenKandidaat ? (
-            <div className="knoppenrij" role="group" aria-label="Wat toont deze foto?">
-              <button type="button" className={rollen.staal === gekozen ? "" : "stil"} onClick={() => zetRol(gekozenKandidaat.sleutel, "staal")}>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Wat toont deze foto?">
+              <Button type="button" size="sm" variant={rollen.staal === gekozen ? "default" : "outline"} onClick={() => zetRol(gekozenKandidaat.sleutel, "staal")}>
                 Staal: één steen, tegel of plank
-              </button>
-              <button type="button" className={rollen.referentie === gekozen ? "" : "stil"} onClick={() => zetRol(gekozenKandidaat.sleutel, "referentie")}>
+              </Button>
+              <Button type="button" size="sm" variant={rollen.referentie === gekozen ? "default" : "outline"} onClick={() => zetRol(gekozenKandidaat.sleutel, "referentie")}>
                 Referentie: in het echt
-              </button>
-              <button type="button" className="stil" onClick={() => zetRol(gekozenKandidaat.sleutel, null)}>
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => zetRol(gekozenKandidaat.sleutel, null)}>
                 Niet gebruiken
-              </button>
+              </Button>
             </div>
           ) : null}
         </>
       ) : null}
 
       {staal ? (
-        <div className="importdeel">
-          <p className="staalkop">Het staal</p>
+        <div className="grid gap-1.5">
+          <p className={staalkop}>Het staal</p>
           <Uitsnedekader voorbeeld={staal.voorbeeld} waarde={staaluitsnede} wijzig={setStaaluitsnede} label="Het staal: trek een rechthoek rond het deel dat telt" />
-          <p className="hulp">
+          <Hulp>
             {metStukken
               ? `In 3D krijgt elke ${patroon === "tegels" ? "tegel" : patroon === "planken" || patroon === "parket" ? "plank" : patroon === "pannen" || patroon === "leien" ? "pan of lei" : "steen"} een stukje van wat in het kader staat, op echte maat. Trek een ander kader als het niet klopt.`
               : "Zonder patroon met stenen, tegels of planken ligt wat in het kader staat als foto op het vlak, zo breed als hieronder."}
-          </p>
+          </Hulp>
         </div>
       ) : null}
       {referentie && !staal ? (
-        <div className="importdeel">
-          <p className="staalkop">De referentie</p>
+        <div className="grid gap-1.5">
+          <p className={staalkop}>De referentie</p>
           <Uitsnedekader voorbeeld={referentie.voorbeeld} waarde={vlak} wijzig={setVlak} label="De referentie: trek een rechthoek rond een recht stuk muur of vloer" />
-          <p className="hulp">
+          <Hulp>
             {vlak
               ? "Dat stuk ligt als foto op het vlak, zo breed als hieronder. Een recht stuk, van voren gezien, werkt het best."
               : "De app neemt de kleuren en de voeg uit deze foto. Trek een rechthoek rond een recht stuk muur of vloer om de foto zelf te gebruiken."}
-          </p>
+          </Hulp>
           {vlak ? (
-            <button type="button" className="stil" onClick={() => setVlak(null)}>
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setVlak(null)}>
               Enkel de kleuren
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
 
       {staal || referentie ? (
-        <div className="importdeel">
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="import-patroon">Patroon</label>
-              <select
+        <div className="grid gap-2">
+          <div className={veldenrij}>
+            <Veld naam="Patroon" voor="import-patroon">
+              <NativeSelect
                 id="import-patroon"
                 value={patroon ?? ""}
                 onChange={(g) => {
@@ -500,51 +511,47 @@ export function Materiaalimport({
                   setPatroon(isPatroon(waarde) ? waarde : null);
                 }}
               >
-                <option value="">Geen</option>
+                <NativeSelectOption value="">Geen</NativeSelectOption>
                 {PATRONEN.map((p) => (
-                  <option key={p} value={p}>
+                  <NativeSelectOption key={p} value={p}>
                     {PATROONNAMEN[p]}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="import-kleur">Kleur</label>
-              <div className="kleurveld">
-                <input id="import-kleur" type="color" value={kleur} onChange={(g) => setKleur(g.currentTarget.value.toLowerCase())} />
+              </NativeSelect>
+            </Veld>
+            <Veld naam="Kleur" voor="import-kleur">
+              <div className="flex items-center gap-2">
+                <input id="import-kleur" type="color" className={kleurkiezer} value={kleur} onChange={(g) => setKleur(g.currentTarget.value.toLowerCase())} />
               </div>
-            </div>
+            </Veld>
             {patroon && MET_VOEG.includes(patroon) ? (
-              <div>
-                <label htmlFor="import-voeg">Voeg</label>
-                <div className="kleurveld">
-                  <input id="import-voeg" type="color" value={voeg ?? "#c9c2b8"} onChange={(g) => setVoeg(g.currentTarget.value.toLowerCase())} />
+              <Veld naam="Voeg" voor="import-voeg">
+                <div className="flex items-center gap-2">
+                  <input id="import-voeg" type="color" className={kleurkiezer} value={voeg ?? "#c9c2b8"} onChange={(g) => setVoeg(g.currentTarget.value.toLowerCase())} />
                 </div>
-              </div>
+              </Veld>
             ) : null}
             {fotostaal && fotostaal.breedte !== null ? (
-              <div>
-                <label htmlFor="import-breedte">Breedte in het echt (cm)</label>
-                <input id="import-breedte" inputMode="decimal" value={breedte} onChange={(g) => setBreedte(g.currentTarget.value)} />
-              </div>
+              <Veld naam="Breedte in het echt (cm)" voor="import-breedte">
+                <Input id="import-breedte" inputMode="decimal" value={breedte} onChange={(g) => setBreedte(g.currentTarget.value)} />
+              </Veld>
             ) : null}
           </div>
-          <div className="importvoorbeeld">
-            <Staalbeeld materiaal={voorbeeld} className="staal-vlak" />
-            <div style={{ flex: 1 }}>
-              <label htmlFor="import-naam">Naam</label>
-              <input id="import-naam" maxLength={80} value={naam} onChange={(g) => setNaam(g.currentTarget.value)} />
+          <div className="flex items-end gap-2.5">
+            <Staalbeeld materiaal={voorbeeld} className="block size-[56px] flex-none rounded-[8px] border" />
+            <div className="min-w-0 flex-1">
+              <Veld naam="Naam" voor="import-naam">
+                <Input id="import-naam" maxLength={80} value={naam} onChange={(g) => setNaam(g.currentTarget.value)} />
+              </Veld>
             </div>
           </div>
-          {fotostaal && fotostaal.breedte !== null && !breedteGoed ? <p className="melding fout">Geef een breedte tussen 2 en 3000 cm.</p> : null}
-          <div className="knoppenrij">
-            <button type="button" disabled={!kanToevoegen} onClick={() => void voegToe()}>
+          {fotostaal && fotostaal.breedte !== null && !breedteGoed ? <Melding soort="fout">Geef een breedte tussen 2 en 3000 cm.</Melding> : null}
+          <Knoppenrij>
+            <Button type="button" disabled={!kanToevoegen} onClick={() => void voegToe()}>
               Toevoegen aan de bibliotheek
-            </button>
-          </div>
-          <p className="hulp">
-            Komt als optie bij de keuze van dit onderdeel, met de foto&apos;s en de site. Kiezen doe je bij de keuze.
-          </p>
+            </Button>
+          </Knoppenrij>
+          <Hulp>Komt als optie bij de keuze van dit onderdeel, met de foto&apos;s en de site. Kiezen doe je bij de keuze.</Hulp>
         </div>
       ) : null}
     </div>

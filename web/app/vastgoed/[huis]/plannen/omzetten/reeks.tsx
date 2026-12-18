@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
 import { kaderVan, middenVan, naarHuis, type Kalibratie } from "@/lib/bouw/omzetting/geometrie";
 import { zetOm } from "@/lib/bouw/omzetting/pijplijn";
 import {
@@ -26,9 +29,11 @@ import type { Blad, Ruimtevoorstel, Voorstel, Xy } from "@/lib/bouw/omzetting/ty
 import type { Lijnstuk } from "@/lib/bouw/omzetting/uitlijnen";
 import { huispad } from "@/lib/bouw/paden";
 import { pdfFout } from "@/lib/bouw/pdf";
+import { cn } from "@/lib/utils";
 
 import { bevestigOmzettingActie } from "../[id]/omzetten/acties";
 import { leesReferentie, leesVersieblad, murenInHuis } from "../omzetting-lezen";
+import { LAAG, ruimteklasse } from "../plan-opmaak";
 
 export interface Reeksgegevens {
   huisId: number;
@@ -332,22 +337,25 @@ export default function Reeks({ gegevens }: { gegevens: Reeksgegevens }) {
     .join(", ");
 
   const knop = (
-    <button type="button" onClick={() => void bevestigAlles()} disabled={bezig || !klaarMetLezen || mee.length === 0}>
+    <Button type="button" onClick={() => void bevestigAlles()} disabled={bezig || !klaarMetLezen || mee.length === 0}>
       {bezig ? "Bewaren…" : `${meervoud(mee.length, "plan", "plannen")} bevestigen`}
-    </button>
+    </Button>
   );
 
   return (
     <>
-      <div className="melding info reeks-stand" role="status" aria-live="polite">
-        {!klaarMetLezen
-          ? `Plan ${Math.max(nuBezig, 0) + 1} van ${items.length} lezen${nuBezig >= 0 ? `: ${items[nuBezig].titel}` : ""}…`
-          : `${meervoud(items.length, "grondplan", "grondplannen")} gelezen: ${samenvatting || "niets te doen"}.`}
-      </div>
-      {melding ? <div className="melding fout">{melding}</div> : null}
-      {klaarMetLezen ? <div className="knoppenrij reeks-knoppen">{knop}</div> : null}
+      {/* De melding zet zelf role="status"; aria-live staat op de tekst erin. */}
+      <Melding soort="info">
+        <span aria-live="polite">
+          {!klaarMetLezen
+            ? `Plan ${Math.max(nuBezig, 0) + 1} van ${items.length} lezen${nuBezig >= 0 ? `: ${items[nuBezig].titel}` : ""}…`
+            : `${meervoud(items.length, "grondplan", "grondplannen")} gelezen: ${samenvatting || "niets te doen"}.`}
+        </span>
+      </Melding>
+      {melding ? <Melding soort="fout">{melding}</Melding> : null}
+      {klaarMetLezen ? <Knoppenrij>{knop}</Knoppenrij> : null}
 
-      <div className="reekskaarten">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
         {items.map((item) => (
           <Kaart
             key={item.versie.id}
@@ -363,7 +371,7 @@ export default function Reeks({ gegevens }: { gegevens: Reeksgegevens }) {
         ))}
       </div>
 
-      {klaarMetLezen && items.length > 2 ? <div className="knoppenrij reeks-knoppen">{knop}</div> : null}
+      {klaarMetLezen && items.length > 2 ? <Knoppenrij>{knop}</Knoppenrij> : null}
     </>
   );
 }
@@ -403,18 +411,22 @@ function Kaart({
               : oordeel === "nakijken"
                 ? "⚠ Nakijken"
                 : "✘ Kan hier niet";
-  const statusklasse = oordeel === "klaar" || bewaren?.soort === "bewaard" ? "status-goed" : oordeel === "wacht" ? "hulp" : "status-nakijken";
+  const statusklasse = oordeel === "klaar" || bewaren?.soort === "bewaard" ? "text-primary" : oordeel === "wacht" ? "font-normal text-muted-foreground" : "text-let-op";
   const redenen = stand.stap === "fout" ? [stand.melding] : (g?.status.redenen ?? []);
   const gaan = g ? meegaand(g.ruimtes) : [];
   const waar = [item.gebouw, item.verdieping.naam, `versie ${item.versie.label}`].filter(Boolean).join(" · ");
   const titelId = `reeks-${item.versie.id}`;
 
   return (
-    <article className={`kaart reekskaart ${oordeel}`} aria-labelledby={titelId}>
-      <div className="reekskaart-kop">
-        <label className="keuzevak">
+    <article
+      className={cn("flex min-w-0 flex-col gap-2 rounded-xl border border-border p-4 text-sm shadow-xs", oordeel === "kan-niet" ? "bg-vlak" : "bg-card")}
+      aria-labelledby={titelId}
+    >
+      <div className="flex items-start justify-between gap-[10px]">
+        <label className="flex min-w-0 cursor-pointer items-center gap-2 text-[15px]">
           <input
             type="checkbox"
+            className="size-4.5 shrink-0 accent-(--accent)"
             checked={aangevinkt && bewaren?.soort !== "bewaard"}
             disabled={!kanVinken || geblokkeerd}
             onChange={wissel}
@@ -422,11 +434,11 @@ function Kaart({
           />
           <strong id={titelId}>{item.titel}</strong>
         </label>
-        <span id={`${titelId}-status`} className={statusklasse}>
+        <span id={`${titelId}-status`} className={cn("flex-none text-sm font-semibold", statusklasse)}>
           {statustekst}
         </span>
       </div>
-      <p className="hulp">
+      <p className="text-xs text-muted-foreground">
         {waar}
         {g?.bewaard
           ? " · op de bevestigde plaats"
@@ -445,23 +457,25 @@ function Kaart({
             ? meervoud(gaan.length, "ruimte", "ruimtes")
             : `${gaan.length} van de ${meervoud(g.ruimtes.length, "ruimte", "ruimtes")} ${gaan.length === 1 ? "gaat" : "gaan"} mee`}
           {gaan.length > 0 ? `, samen ${m2(gaan.reduce((som, r) => som + r.oppervlakte, 0))}` : ""}
-          {gaan.length > 0 ? <span className="hulp"> · {gaan.map((r) => r.naam).join(", ")}</span> : null}
+          {gaan.length > 0 ? <span className="text-xs text-muted-foreground"> · {gaan.map((r) => r.naam).join(", ")}</span> : null}
         </p>
       ) : null}
 
       {redenen.length > 0 ? (
-        <ul className="reeks-redenen">
+        <ul className="list-disc pl-5 text-sm text-let-op">
           {redenen.map((reden) => (
             <li key={reden}>{reden}</li>
           ))}
         </ul>
       ) : null}
-      {geblokkeerd ? <p className="hulp">Dit plan ligt op {g?.referentie?.op}: vink dat eerst aan.</p> : null}
-      {bewaren?.soort === "fout" ? <p className="status-nakijken">{bewaren.melding}</p> : null}
+      {geblokkeerd ? <p className="text-xs text-muted-foreground">Dit plan ligt op {g?.referentie?.op}: vink dat eerst aan.</p> : null}
+      {bewaren?.soort === "fout" ? <p className="text-let-op">{bewaren.melding}</p> : null}
 
       {stand.stap === "gelezen" || stand.stap === "fout" ? (
-        <p className="reeks-nakijken">
-          <Link href={huispad(huisId, `/plannen/${item.planId}/omzetten?versie=${item.versie.id}`)}>Nakijken</Link>
+        <p className="mt-auto text-sm">
+          <Link className="font-semibold text-primary underline-offset-4 hover:underline" href={huispad(huisId, `/plannen/${item.planId}/omzetten?versie=${item.versie.id}`)}>
+            Nakijken
+          </Link>
         </p>
       ) : null}
     </article>
@@ -484,14 +498,14 @@ function Schets({ ruimtes, kalibratie, lijnen }: { ruimtes: Ruimtevoorstel[]; ka
 
   return (
     <svg
-      className="schets"
+      className="block h-[190px] w-full rounded-md border border-border bg-[#ffffff]"
       viewBox={`${kader.x0 - marge} ${kader.y0 - marge} ${breedte} ${hoogte}`}
       role="img"
       aria-label={`Schets van de ruimtes: ${ruimtes.map((r) => r.naam || "zonder naam").join(", ")}`}
     >
       {lijnen.length > 0 ? (
         <path
-          className="laag-referentie"
+          className={LAAG.referentie}
           d={lijnen.map(([a, b]) => `M${a[0].toFixed(3)},${a[1].toFixed(3)}L${b[0].toFixed(3)},${b[1].toFixed(3)}`).join("")}
         />
       ) : null}
@@ -500,13 +514,13 @@ function Schets({ ruimtes, kalibratie, lijnen }: { ruimtes: Ruimtevoorstel[]; ka
           key={r.sleutel}
           d={pad(ringen)}
           fillRule="evenodd"
-          className={`laag-ruimte ${r.mee && r.naam.trim() ? r.status : "uit"}`}
+          className={ruimteklasse(r.mee && r.naam.trim() ? r.status : "uit", false)}
         />
       ))}
       {vormen.map(({ r, ringen }) => {
         const [x, y] = middenVan(ringen);
         return (
-          <text key={r.sleutel} x={x} y={y} fontSize={letter} strokeWidth={letter * 0.25} className="laag-naam">
+          <text key={r.sleutel} x={x} y={y} fontSize={letter} strokeWidth={letter * 0.25} className={LAAG.naam}>
             {r.naam || "?"}
           </text>
         );

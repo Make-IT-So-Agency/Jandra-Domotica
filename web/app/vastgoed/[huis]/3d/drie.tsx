@@ -6,6 +6,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
 import { Lagenkeuze, useLagen } from "@/components/bouw/lagen";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Veld } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DAKNAMEN, DAKTYPES, type Dakinstelling } from "@/lib/bouw/drie/dakregels";
 import { obstakels } from "@/lib/bouw/drie/inrichten";
 import { OVERTUIGEND, type Inplantingsvondst, type Zoekgebouw } from "@/lib/bouw/drie/inplanting";
@@ -38,6 +43,7 @@ import type { Xy } from "@/lib/bouw/omzetting/types";
 import { huispad } from "@/lib/bouw/paden";
 import { CATEGORIEEN, CATEGORIEKLEUREN, CATEGORIENAMEN, hoogteTekst, ruimteVan, STATUSNAMEN } from "@/lib/bouw/punten";
 import type { Trapstand } from "@/lib/bouw/types";
+import { cn } from "@/lib/utils";
 
 import { bewaarDakActie, bewaarInplantingActie, bewaarOmgevingActie, bewaarTrappenActie } from "./acties";
 import { Beeldbalk, Beeldenkaart, Beeldlaag, useBeelden, type Beeldcamera } from "./beelden";
@@ -49,6 +55,28 @@ import { Materiaalkaart, Staalstrook, useMateriaalproef, werkMateriaalBij, type 
 import { useMeten } from "./meten";
 import { bouwOmgeving, type Omgevingsscene } from "./omgeving-scene";
 import { bouwPunten, puntBijTik, type Puntenscene } from "./punten-scene";
+import {
+  KAART,
+  KNOP,
+  KNOP_ROND,
+  KNOP_WANDEL,
+  KOP,
+  LABELS,
+  LIJST,
+  LINK,
+  PIJL,
+  PIJL_LINKS,
+  PIJL_NEER,
+  PIJL_OP,
+  PIJL_RECHTS,
+  PIJLEN,
+  PUNTLABEL,
+  VAK,
+  VAK_OP_PAGINA,
+  VELDEN,
+  VERPLAATSEN,
+  VULT_HOOGTE,
+} from "./drie-opmaak";
 import { bouwScene, plaats, type Opgebouwd, type Sleutel } from "./scene";
 import { ruimTexturenOp } from "./texturen";
 import { Noordpijl, Zonkaart } from "./zon";
@@ -365,7 +393,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
     scene.add(grond);
 
     const labels = new CSS2DRenderer();
-    labels.domElement.className = "drie-labels";
+    labels.domElement.className = LABELS;
     element.appendChild(labels.domElement);
 
     drie.current = {
@@ -1287,7 +1315,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
     const punt = gegevens.punten.find((p) => p.id === gekozenPunt);
     if (!object || !punt) return;
     const element = document.createElement("div");
-    element.className = "drie-puntlabel";
+    element.className = PUNTLABEL;
     element.textContent = `${punt.code} · ${punt.naam}${punt.aantal > 1 ? ` (${punt.aantal}×)` : ""}`;
     const label = new CSS2DObject(element);
     // Net boven het symbool.
@@ -1349,7 +1377,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
   const knop = (toets: string, tekst: string, label: string) => (
     <button
       type="button"
-      className="drie-knop"
+      className={cn(KNOP, KNOP_WANDEL)}
       aria-label={label}
       title={label}
       onPointerDown={() => drie.current?.wandel.toetsen.add(toets)}
@@ -1527,24 +1555,40 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
   const wissel = (welk: Gereedschap) => setGereedschap((huidig) => (huidig === welk ? "kijken" : welk));
 
   const draaiknop = (graden: number, tekst: string, uitleg: string) => (
-    <button type="button" className="stil" title={uitleg} onClick={() => draaiOmgeving(graden)}>
+    <Button type="button" variant="outline" className="px-2" title={uitleg} onClick={() => draaiOmgeving(graden)}>
       {tekst}
-    </button>
+    </Button>
   );
 
   return (
-    <div className={`drie-scherm${volledig ? " volledig" : ""}${paneel ? "" : " zonder-paneel"}`}>
-      <div className="drie-beeld">
-        <div className={`drie-raam${gereedschap === "materiaal" ? " met-stalen" : ""}`}>
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-[minmax(0,1fr)]",
+        // Het paneel staat rechts op een ruim scherm, en eronder op een smaller.
+        paneel && "ruim:grid-cols-[minmax(0,1fr)_340px]",
+        volledig
+          ? // Volledig scherm: het beeld over het hele venster, ook op een iPhone.
+            "fixed inset-0 z-[60] grid-rows-[minmax(0,1fr)] items-stretch gap-[8px] bg-(--achtergrond) pt-[max(8px,env(safe-area-inset-top))] pr-[max(8px,env(safe-area-inset-right))] pb-[max(8px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))]"
+          : "items-start gap-[16px]",
+      )}
+    >
+      <div className={cn("min-w-0", volledig && VULT_HOOGTE)}>
+        {/* Het beeld met de knoppen erop. */}
+        <div className={cn("relative", volledig && VULT_HOOGTE)}>
           <div
             ref={vak}
-            className={`drie-vak${modus === "wandel" || beeldOpen ? " wandel" : ""}${gereedschap === "meten" || (gereedschap === "inrichten" && inrichting.nieuw) ? " meten" : ""}`}
+            className={cn(
+              VAK,
+              volledig ? VULT_HOOGTE : VAK_OP_PAGINA,
+              (modus === "wandel" || beeldOpen) && "cursor-grab",
+              (gereedschap === "meten" || (gereedschap === "inrichten" && inrichting.nieuw)) && "cursor-crosshair",
+            )}
           />
           <Beeldlaag beelden={beelden} />
-          <div className="drie-links" role="group" aria-label="Gereedschap">
+          <div className="absolute top-[10px] left-[10px] flex flex-wrap gap-[8px] max-[640px]:top-[62px]" role="group" aria-label="Gereedschap">
             <button
               type="button"
-              className="drie-knop"
+              className={KNOP}
               aria-pressed={gereedschap === "meten"}
               title={gereedschap === "meten" ? "Stoppen met meten (Esc)" : "Meten: tik een begin en een einde"}
               onClick={() => wissel("meten")}
@@ -1553,7 +1597,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
             </button>
             <button
               type="button"
-              className="drie-knop"
+              className={KNOP}
               aria-pressed={gereedschap === "materiaal"}
               title={gereedschap === "materiaal" ? "Stoppen met materialen (Esc)" : "Materialen: tik een muur, het dak of een vloer, en kies een staal"}
               onClick={() => wissel("materiaal")}
@@ -1561,7 +1605,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
               {gereedschap === "materiaal" ? "Klaar met materialen" : "Materialen"}
             </button>
             {meetlint.aantal > 0 ? (
-              <button type="button" className="drie-knop" title="Alle maten weghalen" onClick={meetlint.wis}>
+              <button type="button" className={KNOP} title="Alle maten weghalen" onClick={meetlint.wis}>
                 Wissen ({meetlint.aantal})
               </button>
             ) : null}
@@ -1569,10 +1613,11 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
           <Noordpijl kern={drie} klaar={klaar} noorden={noorden} tonen={isAan(lagen, "hulp:noorden")} />
           {gereedschap === "materiaal" ? <Staalstrook proef={materiaalproef} metKeuzes={gegevens.metKeuzes} boven={modus === "wandel"} /> : null}
           <Beeldbalk beelden={beelden} />
-          <div className="drie-boven">
+          <div className="absolute top-[10px] right-[10px] flex flex-wrap justify-end gap-[8px]">
             <button
               type="button"
-              className="drie-knop paneelknop"
+              // Op een smal scherm past het paneel niet naast het volle beeld.
+              className={cn(KNOP, volledig && "max-ruim:hidden")}
               aria-pressed={paneel}
               title={paneel ? "Het paneel verbergen: het beeld krijgt de volle breedte" : "Het paneel met de instellingen tonen"}
               onClick={() => zetPaneel(!paneel)}
@@ -1581,7 +1626,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
             </button>
             <button
               type="button"
-              className="drie-knop"
+              className={KNOP}
               aria-pressed={volledig}
               title={volledig ? "Terug naar de pagina (Esc)" : "Het beeld over het hele scherm"}
               onClick={() => setVolledig(!volledig)}
@@ -1590,19 +1635,24 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
             </button>
           </div>
           {beeldOpen ? null : modus === "rond" ? (
-            <div className="drie-zoom" role="group" aria-label="Zoomen">
-              <button type="button" className="drie-knop rond" aria-label="Inzoomen" title="Inzoomen (+)" onClick={() => drie.current && zoomCamera(drie.current, 0.8)}>
+            <div
+              // Op een gsm nemen de stalen de volle breedte: zoomen gaat er met twee vingers.
+              className={cn("absolute right-[10px] bottom-[10px] grid justify-items-end gap-[8px]", gereedschap === "materiaal" && "max-[640px]:hidden")}
+              role="group"
+              aria-label="Zoomen"
+            >
+              <button type="button" className={cn(KNOP, KNOP_ROND)} aria-label="Inzoomen" title="Inzoomen (+)" onClick={() => drie.current && zoomCamera(drie.current, 0.8)}>
                 +
               </button>
-              <button type="button" className="drie-knop rond" aria-label="Uitzoomen" title="Uitzoomen (−)" onClick={() => drie.current && zoomCamera(drie.current, 1.25)}>
+              <button type="button" className={cn(KNOP, KNOP_ROND)} aria-label="Uitzoomen" title="Uitzoomen (−)" onClick={() => drie.current && zoomCamera(drie.current, 1.25)}>
                 −
               </button>
-              <button type="button" className="drie-knop" title="Het hele huis in beeld" onClick={() => drie.current && kadreer(drie.current, terrein)}>
+              <button type="button" className={KNOP} title="Het hele huis in beeld" onClick={() => drie.current && kadreer(drie.current, terrein)}>
                 Passend
               </button>
             </div>
           ) : (
-            <div className="wandelknoppen">
+            <div className="absolute bottom-[10px] left-1/2 grid -translate-x-1/2 grid-cols-[repeat(3,56px)] gap-[6px]">
               {knop("arrowleft", "↺", "Naar links draaien")}
               {knop("w", "▲", "Vooruit")}
               {knop("arrowright", "↻", "Naar rechts draaien")}
@@ -1612,7 +1662,7 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
             </div>
           )}
         </div>
-        <p className="hulp drie-hulp">
+        <p className={cn("mt-[6px] text-[13px] text-muted-foreground", volledig && "hidden")}>
           {beeldOpen
             ? "Slepen kijkt rond, W A S D schuift, Q en E zakken en stijgen, de pijltjes draaien fijn. Het muiswiel, + en − veranderen de kijkhoek. Vallen beeld en huis samen, bewaar dan het standpunt. Esc sluit."
             : gereedschap === "meten"
@@ -1643,25 +1693,31 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
         </p>
       </div>
 
-      <div className="omzetten-zijbalk drie-paneel" hidden={!paneel}>
-        {melding ? <div className={`melding ${melding.soort}`}>{melding.tekst}</div> : null}
+      <div
+        className={cn(
+          "grid gap-[12px] pr-[2px] ruim:overflow-y-auto",
+          volledig ? "max-ruim:hidden ruim:max-h-full" : "ruim:max-h-[calc(100dvh-170px)]",
+        )}
+        hidden={!paneel}
+      >
+        {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
         {ouderdanNu.length > 0 ? (
-          <div className="melding info">
+          <Melding soort="info">
             {ouderdanNu.length === 1 ? `${ouderdanNu[0].naam} werd` : `${ouderdanNu.length} verdiepingen werden`} omgezet met oudere
-            regels. <a href={huispad(huisId, "/plannen/omzetten?opnieuw=1")}>Opnieuw omzetten</a> geeft de ramen met hun borstwering, de
+            regels. <a className={LINK} href={huispad(huisId, "/plannen/omzetten?opnieuw=1")}>Opnieuw omzetten</a> geeft de ramen met hun borstwering, de
             deuren en de luifels; alles blijft op zijn plaats.
-          </div>
+          </Melding>
         ) : null}
 
         {puntInfo ? (
-          <section className="kaart">
-            <h3>
-              <span className="palet-code" style={{ background: puntInfo.punt.kleur }}>
+          <section className={KAART}>
+            <h3 className={KOP}>
+              <span className="inline-block min-w-[2.6em] rounded-[4px] px-[4px] py-[1px] text-center text-[11px] font-bold text-[#ffffff]" style={{ background: puntInfo.punt.kleur }}>
                 {puntInfo.punt.code}
               </span>{" "}
               {puntInfo.punt.naam}
             </h3>
-            <ul className="inplanting-gebouwen">
+            <ul className={LIJST}>
               {puntInfo.punt.label ? <li>{puntInfo.punt.label}</li> : null}
               <li>
                 {puntInfo.punt.aantal}× · {hoogteTekst(puntInfo.punt.hoogte, puntInfo.plafond)}
@@ -1671,26 +1727,26 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
               </li>
               <li>{STATUSNAMEN[puntInfo.punt.status]}</li>
             </ul>
-            <div className="knoppenrij">
-              <a className="knop stil" href={huispad(huisId, `/punten?verdieping=${puntInfo.punt.verdiepingId}`)}>
+            <Knoppenrij>
+              <a className={buttonVariants({ variant: "outline" })} href={huispad(huisId, `/punten?verdieping=${puntInfo.punt.verdiepingId}`)}>
                 Naar de punten
               </a>
-              <button type="button" className="stil" onClick={() => setGekozenPunt(null)}>
+              <Button type="button" variant="outline" onClick={() => setGekozenPunt(null)}>
                 Sluiten
-              </button>
-            </div>
+              </Button>
+            </Knoppenrij>
           </section>
         ) : null}
 
-        <section className="kaart">
-          <h3>Bekijken</h3>
-          <div className="knoppenrij">
-            <button type="button" className={modus === "rond" ? "" : "stil"} onClick={() => setModus("rond")}>
+        <section className={KAART}>
+          <h3 className={KOP}>Bekijken</h3>
+          <Knoppenrij>
+            <Button type="button" variant={modus === "rond" ? "default" : "outline"} onClick={() => setModus("rond")}>
               Rondkijken
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={modus === "wandel" ? "" : "stil"}
+              variant={modus === "wandel" ? "default" : "outline"}
               onClick={() => {
                 // Verplaatsen en inrichten kan enkel van buiten; meten blijft.
                 if (verplaatsen || omgevingVerplaatsen || gereedschap === "inrichten") setGereedschap("kijken");
@@ -1698,36 +1754,36 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
               }}
             >
               Rondwandelen
-            </button>
-            <button type="button" className="stil" onClick={beeld}>
+            </Button>
+            <Button type="button" variant="outline" onClick={beeld}>
               Beeld downloaden
-            </button>
-          </div>
+            </Button>
+          </Knoppenrij>
           {modus === "wandel" ? (
-            <div style={{ marginTop: 10 }}>
-              <label htmlFor="wandel-op">Op</label>
-              <select id="wandel-op" value={wandelOp ?? model.verdiepingen[0]?.id ?? ""} onChange={(g) => setWandelOp(Number(g.currentTarget.value))}>
+            <Veld naam="Op" voor="wandel-op">
+              <NativeSelect id="wandel-op" value={wandelOp ?? model.verdiepingen[0]?.id ?? ""} onChange={(g) => setWandelOp(Number(g.currentTarget.value))}>
                 {model.verdiepingen.map((v) => (
-                  <option key={v.id} value={v.id}>
+                  <NativeSelectOption key={v.id} value={v.id}>
                     {v.naam}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
-            </div>
+              </NativeSelect>
+            </Veld>
           ) : null}
         </section>
 
         <Beeldenkaart beelden={beelden} ruimtes={ruimtekeuzes} />
 
-        <section className="kaart">
-          <h3>Lagen</h3>
+        <section className={KAART}>
+          <h3 className={KOP}>Lagen</h3>
           <Lagenkeuze groepen={lagengroepen} stand={lagen} zet={zetLagen} />
-          <label htmlFor="doorsnede" style={{ marginTop: 10 }}>
+          <label htmlFor="doorsnede" className="text-sm font-semibold">
             Doorsnede {doorsnede === null ? "uit" : `op ${doorsnede.toFixed(1).replace(".", ",")} m`}
           </label>
           <input
             id="doorsnede"
             type="range"
+            className="w-full accent-primary"
             min={laagste + 0.5}
             max={hoogste}
             step={0.1}
@@ -1767,21 +1823,21 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
         <Zonkaart kern={drie} klaar={klaar} noorden={noorden} terrein={terrein} metOmgeving={omgeving !== null && omgevingsplaats !== null} />
 
         {gegevens.verdiepingen.some((v) => v.omgezet) ? (
-          <section className="kaart">
-            <h3>Leidingen</h3>
-            <p className="hulp">
+          <section className={KAART}>
+            <h3 className={KOP}>Leidingen</h3>
+            <Hulp>
               Water, afvoer, ventilatie, elektriciteit en vloerverwarming teken je op het plan. Door de muren heen zie je ze met de laag
               Leidingen door de muren.
-            </p>
-            <ul className="inplanting-gebouwen">
+            </Hulp>
+            <ul className={LIJST}>
               {gegevens.verdiepingen
                 .filter((v) => v.omgezet)
                 .map((v) => {
                   const aantal = gegevens.leidingen.filter((l) => l.verdiepingId === v.id).length;
                   return (
                     <li key={v.id}>
-                      <a href={huispad(huisId, `/punten/leidingen?verdieping=${v.id}`)}>{v.naam}</a>
-                      {aantal > 0 ? <span className="hulp"> · {aantal} {aantal === 1 ? "leiding" : "leidingen"}</span> : null}
+                      <a className={LINK} href={huispad(huisId, `/punten/leidingen?verdieping=${v.id}`)}>{v.naam}</a>
+                      {aantal > 0 ? <span className="text-xs text-muted-foreground"> · {aantal} {aantal === 1 ? "leiding" : "leidingen"}</span> : null}
                     </li>
                   );
                 })}
@@ -1790,49 +1846,49 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
         ) : null}
 
         {gegevens.verdiepingen.some((v) => v.metMuren) ? (
-          <section className="kaart">
-            <h3>Plan verbeteren</h3>
-            <p className="hulp">Klopt een muur, raam of deur niet? Verbeter het op het plan; 3D bouwt het mee.</p>
-            <ul className="inplanting-gebouwen">
+          <section className={KAART}>
+            <h3 className={KOP}>Plan verbeteren</h3>
+            <Hulp>Klopt een muur, raam of deur niet? Verbeter het op het plan; 3D bouwt het mee.</Hulp>
+            <ul className={LIJST}>
               {gegevens.verdiepingen
                 .filter((v) => v.metMuren)
                 .map((v) => (
                   <li key={v.id}>
-                    <a href={huispad(huisId, `/3d/verbeteren?verdieping=${v.id}`)}>{v.naam}</a>
-                    {(v.correcties?.length ?? 0) > 0 ? <span className="hulp"> · {v.correcties?.length} verbeterd</span> : null}
+                    <a className={LINK} href={huispad(huisId, `/3d/verbeteren?verdieping=${v.id}`)}>{v.naam}</a>
+                    {(v.correcties?.length ?? 0) > 0 ? <span className="text-xs text-muted-foreground"> · {v.correcties?.length} verbeterd</span> : null}
                   </li>
                 ))}
             </ul>
           </section>
         ) : null}
 
-        <section className="kaart">
-          <h3>Inplanting</h3>
+        <section className={KAART}>
+          <h3 className={KOP}>Inplanting</h3>
           {plannen.length === 0 ? (
-            <p className="hulp">
-              Er is nog geen inplantingsplan. Laad het op bij <a href={huispad(huisId, "/plannen")}>Plannen</a>, als soort
+            <Hulp>
+              Er is nog geen inplantingsplan. Laad het op bij <a className={LINK} href={huispad(huisId, "/plannen")}>Plannen</a>, als soort
               Inplantingsplan: dan zet de app de gebouwen er zelf op.
-            </p>
+            </Hulp>
           ) : (
             <>
-              <label htmlFor="inplanting-plan">Plan</label>
-              <select id="inplanting-plan" value={planId ?? ""} onChange={(g) => kiesPlan(Number(g.currentTarget.value) || null)}>
-                <option value="">Geen plan</option>
-                {plannen.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.titel}
-                  </option>
-                ))}
-              </select>
-              {planstand === "laden" ? <p className="hulp">Het plan lezen…</p> : null}
-              {planstand === "zoeken" ? <p className="hulp">De gebouwen zoeken op het plan…</p> : null}
-              {planstand === "fout" && planfout ? <p className="melding fout">{planfout}</p> : null}
+              <Veld naam="Plan" voor="inplanting-plan">
+                <NativeSelect id="inplanting-plan" value={planId ?? ""} onChange={(g) => kiesPlan(Number(g.currentTarget.value) || null)}>
+                  <NativeSelectOption value="">Geen plan</NativeSelectOption>
+                  {plannen.map((plan) => (
+                    <NativeSelectOption key={plan.id} value={plan.id}>
+                      {plan.titel}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+              {planstand === "laden" ? <Hulp>Het plan lezen…</Hulp> : null}
+              {planstand === "zoeken" ? <Hulp>De gebouwen zoeken op het plan…</Hulp> : null}
+              {planstand === "fout" && planfout ? <Melding soort="fout">{planfout}</Melding> : null}
               {geladen ? (
                 <>
-                  <div className="veldenrij" style={{ marginTop: 8 }}>
-                    <div>
-                      <label htmlFor="inplanting-schaal">Schaal 1/</label>
-                      <input
+                  <div className={VELDEN}>
+                    <Veld naam="Schaal 1/" voor="inplanting-schaal">
+                      <Input
                         id="inplanting-schaal"
                         inputMode="numeric"
                         value={schaaltekst ?? String(schaal ?? STANDAARDSCHAAL)}
@@ -1842,26 +1898,26 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                           if (g.key === "Enter") g.currentTarget.blur();
                         }}
                       />
-                    </div>
+                    </Veld>
                   </div>
-                  <p className="hulp">{schaalbron ? SCHAALUITLEG[schaalbron] : "Geen schaal gevonden: vul ze in zoals ze op het plan staat."}</p>
-                  {!planTonen ? <p className="hulp">Het plan ligt niet op de grond: zet het aan bij Lagen.</p> : null}
+                  <Hulp>{schaalbron ? SCHAALUITLEG[schaalbron] : "Geen schaal gevonden: vul ze in zoals ze op het plan staat."}</Hulp>
+                  {!planTonen ? <Hulp>Het plan ligt niet op de grond: zet het aan bij Lagen.</Hulp> : null}
                 </>
               ) : null}
             </>
           )}
-          <ul className="inplanting-gebouwen">
+          <ul className={LIJST}>
             {model.gebouwen.map((g) => (
               <li key={g.id}>
                 <strong>{gebouwnaam(g.id)}</strong>: {plaatsuitleg(g.id)}
               </li>
             ))}
           </ul>
-          <div className="knoppenrij">
+          <Knoppenrij>
             {geladen ? (
-              <button
+              <Button
                 type="button"
-                className="stil"
+                variant="outline"
                 disabled={planstand === "zoeken"}
                 onClick={() =>
                   void zoek(
@@ -1871,11 +1927,11 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                 }
               >
                 Opnieuw automatisch plaatsen
-              </button>
+              </Button>
             ) : null}
-            <button
+            <Button
               type="button"
-              className={verplaatsen ? "" : "stil"}
+              variant={verplaatsen ? "default" : "outline"}
               aria-pressed={verplaatsen}
               onClick={() => {
                 setModus("rond");
@@ -1883,25 +1939,26 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
               }}
             >
               {verplaatsen ? "Klaar met verplaatsen" : "Gebouwen verplaatsen"}
-            </button>
-            <button type="button" className="stil" onClick={() => drie.current && vanBoven(drie.current, terrein)}>
+            </Button>
+            <Button type="button" variant="outline" onClick={() => drie.current && vanBoven(drie.current, terrein)}>
               Van boven
-            </button>
-          </div>
+            </Button>
+          </Knoppenrij>
           {verplaatsen ? (
             gekozen !== null && keuze ? (
-              <div className="verplaatsen">
-                <p>
+              <div className={VERPLAATSEN}>
+                <p className="mb-[6px] text-sm">
                   <strong>{gebouwnaam(gekozen)}</strong>
                 </p>
-                <div className="draaiknoppen" role="group" aria-label="Draaien">
-                  <button type="button" className="stil" title="Een kwartslag tegen de klok in" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek - 90 }))}>
+                <div className="grid grid-cols-[auto_auto_minmax(56px,1fr)_auto_auto] items-center gap-[6px]" role="group" aria-label="Draaien">
+                  <Button type="button" variant="outline" className="px-2" title="Een kwartslag tegen de klok in" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek - 90 }))}>
                     ⟲ 90°
-                  </button>
-                  <button type="button" className="stil" title="1° tegen de klok in" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek - 1 }))}>
+                  </Button>
+                  <Button type="button" variant="outline" className="px-2" title="1° tegen de klok in" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek - 1 }))}>
                     ⟲ 1°
-                  </button>
-                  <input
+                  </Button>
+                  <Input
+                    className="text-center"
                     aria-label="Hoek in graden, met de klok mee"
                     inputMode="decimal"
                     value={hoektekst ?? String(Math.round(keuze.hoek * 10) / 10).replace(".", ",")}
@@ -1915,64 +1972,64 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                       if (g.key === "Enter") g.currentTarget.blur();
                     }}
                   />
-                  <button type="button" className="stil" title="1° met de klok mee" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek + 1 }))}>
+                  <Button type="button" variant="outline" className="px-2" title="1° met de klok mee" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek + 1 }))}>
                     ⟳ 1°
-                  </button>
-                  <button type="button" className="stil" title="Een kwartslag met de klok mee" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek + 90 }))}>
+                  </Button>
+                  <Button type="button" variant="outline" className="px-2" title="Een kwartslag met de klok mee" onClick={() => verzetGebouw(gekozen, (p) => ({ ...p, hoek: p.hoek + 90 }))}>
                     ⟳ 90°
-                  </button>
+                  </Button>
                 </div>
-                <div className="pijlknoppen" role="group" aria-label="Verschuiven per 10 cm">
-                  <button type="button" className="stil" title="10 cm omhoog op het scherm" onClick={() => schuif(gekozen, 0.1, 0)}>
+                <div className={PIJLEN} role="group" aria-label="Verschuiven per 10 cm">
+                  <Button type="button" variant="outline" className={cn(PIJL, PIJL_OP)} title="10 cm omhoog op het scherm" onClick={() => schuif(gekozen, 0.1, 0)}>
                     ↑
-                  </button>
-                  <button type="button" className="stil" title="10 cm naar links" onClick={() => schuif(gekozen, 0, -0.1)}>
+                  </Button>
+                  <Button type="button" variant="outline" className={cn(PIJL, PIJL_LINKS)} title="10 cm naar links" onClick={() => schuif(gekozen, 0, -0.1)}>
                     ←
-                  </button>
-                  <button type="button" className="stil" title="10 cm omlaag op het scherm" onClick={() => schuif(gekozen, -0.1, 0)}>
+                  </Button>
+                  <Button type="button" variant="outline" className={cn(PIJL, PIJL_NEER)} title="10 cm omlaag op het scherm" onClick={() => schuif(gekozen, -0.1, 0)}>
                     ↓
-                  </button>
-                  <button type="button" className="stil" title="10 cm naar rechts" onClick={() => schuif(gekozen, 0, 0.1)}>
+                  </Button>
+                  <Button type="button" variant="outline" className={cn(PIJL, PIJL_RECHTS)} title="10 cm naar rechts" onClick={() => schuif(gekozen, 0, 0.1)}>
                     →
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
-              <p className="hulp">Tik op een gebouw om het te kiezen, en sleep het naar zijn plaats.</p>
+              <Hulp>Tik op een gebouw om het te kiezen, en sleep het naar zijn plaats.</Hulp>
             )
           ) : null}
           {inplantingVeranderd ? (
-            <div className="knoppenrij">
-              <button type="button" disabled={bezig} onClick={() => void bewaarInplanting()}>
+            <Knoppenrij>
+              <Button type="button" disabled={bezig} onClick={() => void bewaarInplanting()}>
                 Inplanting bewaren
-              </button>
+              </Button>
               {!nietsBewaard ? (
-                <button type="button" className="stil" onClick={() => kiesPlan(bewaardPlan.planId)}>
+                <Button type="button" variant="outline" onClick={() => kiesPlan(bewaardPlan.planId)}>
                   Herbeginnen
-                </button>
+                </Button>
               ) : null}
-            </div>
+            </Knoppenrij>
           ) : null}
         </section>
 
-        <section className="kaart">
-          <h3>Omgeving</h3>
+        <section className={KAART}>
+          <h3 className={KOP}>Omgeving</h3>
           {!gegevens.omgeving.metAdres ? (
-            <p className="hulp">
-              Vul het adres of het perceelnummer in bij <a href={huispad(huisId, "")}>Overzicht</a>: dan toont de app de percelen, de
+            <Hulp>
+              Vul het adres of het perceelnummer in bij <a className={LINK} href={huispad(huisId, "")}>Overzicht</a>: dan toont de app de percelen, de
               huizen van de buren en de luchtfoto, uit de gegevens van Digitaal Vlaanderen.
-            </p>
+            </Hulp>
           ) : omgevingstand === "laden" ? (
-            <p className="hulp">De omgeving ophalen bij Digitaal Vlaanderen…</p>
+            <Hulp>De omgeving ophalen bij Digitaal Vlaanderen…</Hulp>
           ) : omgevingstand === "fout" ? (
-            <p className="melding fout">{omgevingsfout}</p>
+            <Melding soort="fout">{omgevingsfout}</Melding>
           ) : (
             <>
-              <p className="hulp">{omgevingsuitleg} De luchtfoto, de grenzen en de buren zet je aan en uit bij Lagen.</p>
-              <div className="knoppenrij">
-                <button
+              <Hulp>{omgevingsuitleg} De luchtfoto, de grenzen en de buren zet je aan en uit bij Lagen.</Hulp>
+              <Knoppenrij>
+                <Button
                   type="button"
-                  className={omgevingVerplaatsen ? "" : "stil"}
+                  variant={omgevingVerplaatsen ? "default" : "outline"}
                   aria-pressed={omgevingVerplaatsen}
                   disabled={!omgevingsplaats}
                   onClick={() => {
@@ -1981,16 +2038,16 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                   }}
                 >
                   {omgevingVerplaatsen ? "Klaar met verschuiven" : "Omgeving verschuiven en draaien"}
-                </button>
+                </Button>
                 {geladen && omgeving ? (
-                  <button type="button" className="stil" disabled={planstand === "zoeken"} onClick={() => void legOmgeving(omgeving)}>
+                  <Button type="button" variant="outline" disabled={planstand === "zoeken"} onClick={() => void legOmgeving(omgeving)}>
                     Opnieuw op het plan leggen
-                  </button>
+                  </Button>
                 ) : null}
-              </div>
+              </Knoppenrij>
               {omgevingVerplaatsen ? (
-                <div className="verplaatsen">
-                  <div className="draaiknoppen omgeving" role="group" aria-label="Draaien rond de woning">
+                <div className={VERPLAATSEN}>
+                  <div className="grid grid-cols-[repeat(3,auto)] items-center justify-start gap-[6px]" role="group" aria-label="Draaien rond de woning">
                     {draaiknop(-90, "⟲ 90°", "Een kwartslag tegen de klok in, rond de woning")}
                     {draaiknop(-1, "⟲ 1°", "1° tegen de klok in")}
                     {draaiknop(-0.1, "⟲ 0,1°", "0,1° tegen de klok in")}
@@ -1998,66 +2055,66 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                     {draaiknop(1, "⟳ 1°", "1° met de klok mee")}
                     {draaiknop(90, "⟳ 90°", "Een kwartslag met de klok mee, rond de woning")}
                   </div>
-                  <div className="pijlknoppen" role="group" aria-label="De omgeving verschuiven per 10 cm">
-                    <button type="button" className="stil" title="10 cm omhoog op het scherm" onClick={() => schuifOmgeving(0.1, 0)}>
+                  <div className={PIJLEN} role="group" aria-label="De omgeving verschuiven per 10 cm">
+                    <Button type="button" variant="outline" className={cn(PIJL, PIJL_OP)} title="10 cm omhoog op het scherm" onClick={() => schuifOmgeving(0.1, 0)}>
                       ↑
-                    </button>
-                    <button type="button" className="stil" title="10 cm naar links" onClick={() => schuifOmgeving(0, -0.1)}>
+                    </Button>
+                    <Button type="button" variant="outline" className={cn(PIJL, PIJL_LINKS)} title="10 cm naar links" onClick={() => schuifOmgeving(0, -0.1)}>
                       ←
-                    </button>
-                    <button type="button" className="stil" title="10 cm omlaag op het scherm" onClick={() => schuifOmgeving(-0.1, 0)}>
+                    </Button>
+                    <Button type="button" variant="outline" className={cn(PIJL, PIJL_NEER)} title="10 cm omlaag op het scherm" onClick={() => schuifOmgeving(-0.1, 0)}>
                       ↓
-                    </button>
-                    <button type="button" className="stil" title="10 cm naar rechts" onClick={() => schuifOmgeving(0, 0.1)}>
+                    </Button>
+                    <Button type="button" variant="outline" className={cn(PIJL, PIJL_RECHTS)} title="10 cm naar rechts" onClick={() => schuifOmgeving(0, 0.1)}>
                       →
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : null}
               {omgevingVeranderd ? (
-                <div className="knoppenrij">
-                  <button type="button" disabled={bezig} onClick={() => void bewaarOmgeving()}>
+                <Knoppenrij>
+                  <Button type="button" disabled={bezig} onClick={() => void bewaarOmgeving()}>
                     Omgeving bewaren
-                  </button>
+                  </Button>
                   {bewaardeGeoref && omgeving ? (
-                    <button
+                    <Button
                       type="button"
-                      className="stil"
+                      variant="outline"
                       onClick={() => {
                         setOmgevingsplaats(plaatsingVanGeoref(bewaardeGeoref, omgeving.punt));
                         setOmgevingsbron({ soort: "bewaard" });
                       }}
                     >
                       Herbeginnen
-                    </button>
+                    </Button>
                   ) : null}
-                </div>
+                </Knoppenrij>
               ) : null}
-              <p className="hulp">Bron: Digitaal Vlaanderen (GRB en orthofoto).</p>
+              <Hulp>Bron: Digitaal Vlaanderen (GRB en orthofoto).</Hulp>
             </>
           )}
         </section>
 
         {metTrappen.length > 0 ? (
-          <section className="kaart">
-            <h3>Trappen</h3>
-            {metTrappen.map((v) => (
-              <div key={v.id} className="trapkeuze">
+          <section className={KAART}>
+            <h3 className={KOP}>Trappen</h3>
+            {metTrappen.map((v, i) => (
+              <div key={v.id} className={cn("flex flex-col gap-2.5", i > 0 && "border-t pt-3")}>
                 {v.trappen.map((trap) => (
-                  <div key={`${trap.midden[0]},${trap.midden[1]}`}>
-                    <p>
+                  <div key={`${trap.midden[0]},${trap.midden[1]}`} className="flex flex-col gap-1.5">
+                    <p className="text-sm">
                       <strong>
                         {verdiepingNaam(trap.van)} → {verdiepingNaam(trap.naar)}
                       </strong>
                       <br />
-                      <span className="hulp">
+                      <span className="text-xs text-muted-foreground">
                         {trapvorm(trap)}, {trap.delen.reduce((som, deel) => som + deel.treden, 0)} treden, {trapbron(trap)}
                       </span>
                     </p>
-                    <div className="knoppenrij">
-                      <button
+                    <Knoppenrij>
+                      <Button
                         type="button"
-                        className="stil"
+                        variant="outline"
                         onClick={() =>
                           zetStand(v.id, trap.midden, {
                             ...(trap.stand.vorm ? { vorm: trap.stand.vorm, bordesAnderEinde: trap.stand.bordesAnderEinde } : {}),
@@ -2066,52 +2123,52 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                         }
                       >
                         Omdraaien
-                      </button>
+                      </Button>
                       {trap.stand.vorm ? (
-                        <button
+                        <Button
                           type="button"
-                          className="stil"
+                          variant="outline"
                           onClick={() => zetStand(v.id, trap.midden, { vorm: trap.stand.vorm === "recht" ? "keer" : "recht" })}
                         >
                           {trap.stand.vorm === "recht" ? "Met bordes (180°)" : "Rechte trap"}
-                        </button>
+                        </Button>
                       ) : null}
                       {trap.stand.vorm === "keer" ? (
-                        <button
+                        <Button
                           type="button"
-                          className="stil"
+                          variant="outline"
                           onClick={() =>
                             zetStand(v.id, trap.midden, { vorm: "keer", omgekeerd: trap.stand.omgekeerd, bordesAnderEinde: !trap.stand.bordesAnderEinde })
                           }
                         >
                           Bordes aan het andere einde
-                        </button>
+                        </Button>
                       ) : null}
-                      <button type="button" className="stil" onClick={() => zetStand(v.id, trap.midden, { geen: true })}>
+                      <Button type="button" variant="outline" onClick={() => zetStand(v.id, trap.midden, { geen: true })}>
                         Geen trap
-                      </button>
-                    </div>
+                      </Button>
+                    </Knoppenrij>
                   </div>
                 ))}
                 {(standen.get(v.id) ?? [])
                   .filter((s) => s.geen)
                   .map((s) => (
-                    <p key={`${s.x},${s.y}`} className="hulp">
+                    <Hulp key={`${s.x},${s.y}`}>
                       Een gat zonder trap (vide).{" "}
-                      <button type="button" className="link" onClick={() => zetStand(v.id, [s.x, s.y], null)}>
+                      <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => zetStand(v.id, [s.x, s.y], null)}>
                         Trap terugzetten
-                      </button>
-                    </p>
+                      </Button>
+                    </Hulp>
                   ))}
                 {veranderd(v.id) ? (
-                  <div className="knoppenrij">
-                    <button type="button" disabled={bezig} onClick={() => void bewaarTrappen(v.id)}>
+                  <Knoppenrij>
+                    <Button type="button" disabled={bezig} onClick={() => void bewaarTrappen(v.id)}>
                       Trappen bewaren
-                    </button>
-                    <button type="button" className="stil" onClick={() => setStanden((huidig) => new Map(huidig).set(v.id, bewaardeStanden.get(v.id) ?? []))}>
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => setStanden((huidig) => new Map(huidig).set(v.id, bewaardeStanden.get(v.id) ?? []))}>
                       Herbeginnen
-                    </button>
-                  </div>
+                    </Button>
+                  </Knoppenrij>
                 ) : null}
               </div>
             ))}
@@ -2124,24 +2181,22 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
             const dak = daken.get(gebouw.id) ?? gebouw.dak;
             const zet = (wijziging: Partial<Dakinstelling>) => setDaken((huidig) => new Map(huidig).set(gebouw.id, { ...dak, ...wijziging }));
             return (
-              <section key={gebouw.id} className="kaart">
-                <h3>Dak{gegevens.gebouwen.length > 1 ? ` van ${gebouw.naam.toLowerCase()}` : ""}</h3>
-                <div className="veldenrij">
-                  <div>
-                    <label htmlFor={`dak-${gebouw.id}`}>Soort</label>
-                    <select id={`dak-${gebouw.id}`} value={dak.type} onChange={(g) => zet({ type: g.currentTarget.value as Dakinstelling["type"] })}>
+              <section key={gebouw.id} className={KAART}>
+                <h3 className={KOP}>Dak{gegevens.gebouwen.length > 1 ? ` van ${gebouw.naam.toLowerCase()}` : ""}</h3>
+                <div className={VELDEN}>
+                  <Veld naam="Soort" voor={`dak-${gebouw.id}`}>
+                    <NativeSelect id={`dak-${gebouw.id}`} value={dak.type} onChange={(g) => zet({ type: g.currentTarget.value as Dakinstelling["type"] })}>
                       {DAKTYPES.map((type) => (
-                        <option key={type} value={type}>
+                        <NativeSelectOption key={type} value={type}>
                           {DAKNAMEN[type]}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </div>
+                    </NativeSelect>
+                  </Veld>
                   {dak.type !== "plat" ? (
                     <>
-                      <div>
-                        <label htmlFor={`helling-${gebouw.id}`}>Helling (°)</label>
-                        <input
+                      <Veld naam="Helling (°)" voor={`helling-${gebouw.id}`}>
+                        <Input
                           id={`helling-${gebouw.id}`}
                           type="number"
                           min={5}
@@ -2149,22 +2204,21 @@ export default function Drie({ huisId, gegevens, beeldId = null }: { huisId: num
                           value={dak.helling}
                           onChange={(g) => zet({ helling: Math.max(5, Math.min(60, Number(g.currentTarget.value) || 35)) })}
                         />
-                      </div>
-                      <div>
-                        <label htmlFor={`nok-${gebouw.id}`}>{dak.type === "zadel" ? "Nok" : "Helling"}</label>
-                        <select id={`nok-${gebouw.id}`} value={dak.nok} onChange={(g) => zet({ nok: g.currentTarget.value === "y" ? "y" : "x" })}>
-                          <option value="x">links-rechts</option>
-                          <option value="y">boven-onder</option>
-                        </select>
-                      </div>
+                      </Veld>
+                      <Veld naam={dak.type === "zadel" ? "Nok" : "Helling"} voor={`nok-${gebouw.id}`}>
+                        <NativeSelect id={`nok-${gebouw.id}`} value={dak.nok} onChange={(g) => zet({ nok: g.currentTarget.value === "y" ? "y" : "x" })}>
+                          <NativeSelectOption value="x">links-rechts</NativeSelectOption>
+                          <NativeSelectOption value="y">boven-onder</NativeSelectOption>
+                        </NativeSelect>
+                      </Veld>
                     </>
                   ) : null}
                 </div>
-                <div className="knoppenrij" style={{ marginTop: 10 }}>
-                  <button type="button" className="stil" disabled={bezig} onClick={() => void bewaarDak(gebouw.id)}>
+                <Knoppenrij>
+                  <Button type="button" variant="outline" disabled={bezig} onClick={() => void bewaarDak(gebouw.id)}>
                     Dak bewaren
-                  </button>
-                </div>
+                  </Button>
+                </Knoppenrij>
               </section>
             );
           })}

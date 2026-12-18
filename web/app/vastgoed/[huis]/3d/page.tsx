@@ -92,9 +92,7 @@ export default async function Driepagina({ params, searchParams }: { params: Pro
               opnieuw om en bevestig.
             </Melding>
           ) : null}
-          <div className="oud min-w-0">
-            <DrieLader huisId={huis.id} gegevens={gegevens} beeldId={beeldId} />
-          </div>
+          <DrieLader huisId={huis.id} gegevens={gegevens} beeldId={beeldId} />
         </>
       )}
     </div>

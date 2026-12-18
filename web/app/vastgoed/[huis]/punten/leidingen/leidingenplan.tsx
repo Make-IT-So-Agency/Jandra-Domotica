@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Lagenkeuze, useLagen } from "@/components/bouw/lagen";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Paneel, Veld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Punt as Schermpunt } from "@/lib/bouw/beeld";
 import { isAan, leidinglagen } from "@/lib/bouw/drie/lagen";
 import {
@@ -26,6 +31,21 @@ import { CATEGORIEKLEUREN, soortVan, type Ruimtevorm } from "@/lib/bouw/punten";
 
 import { usePlanblad } from "../../plannen/[id]/planblad";
 import { Planvlak } from "../../plannen/[id]/planvlak";
+import {
+  laadtekst,
+  laadvak,
+  leidingstaal,
+  opsomming,
+  paletknop,
+  paletknoppen,
+  planraster,
+  planvak,
+  ruimtelaag,
+  velden,
+  zijbalk,
+  zijkaart,
+  zijkop,
+} from "../punten-opmaak";
 import { verwijderLeidingActie, voegLeidingToeActie, wijzigLeidingActie } from "./acties";
 
 export interface Leidinggegevens {
@@ -214,16 +234,16 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
 
   if (klein) {
     return (
-      <div className="melding let-op">
+      <Melding soort="let-op">
         Leidingen tekenen gaat op een laptop of tablet. In 3D kan je ze ook op een gsm bekijken.
-      </div>
+      </Melding>
     );
   }
-  if (fout) return <div className="melding fout">{fout}</div>;
+  if (fout) return <Melding soort="fout">{fout}</Melding>;
   if (!blad) {
     return (
-      <div className="viewer">
-        <div className="viewer-leeg">Plan laden…</div>
+      <div className={laadvak}>
+        <div className={laadtekst}>Plan laden…</div>
       </div>
     );
   }
@@ -274,7 +294,7 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
   const laag = (zoom: number) => (
     <>
       {ruimtes.map((ruimte) => (
-        <path key={ruimte.id} d={pad(ruimte.veelhoek, k)} fillRule="evenodd" className="laag-ruimte licht" />
+        <path key={ruimte.id} d={pad(ruimte.veelhoek, k)} fillRule="evenodd" className={ruimtelaag} />
       ))}
       {punten.map((punt) => {
         const [x, y] = naarPagina([punt.x, punt.y], k);
@@ -313,8 +333,8 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
       : "Tik op een leiding om ze te wijzigen.";
 
   return (
-    <div className="omzetten">
-      <div>
+    <div className={planraster}>
+      <div className={planvak}>
         <Planvlak
           blad={blad}
           laag={laag}
@@ -326,8 +346,8 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
         />
       </div>
 
-      <div className="omzetten-zijbalk">
-        {melding ? <div className={`melding ${melding.soort}`}>{melding.tekst}</div> : null}
+      <div className={zijbalk}>
+        {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
 
         {gekozenLeiding ? (
           <Leidingformulier
@@ -341,27 +361,26 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
           />
         ) : null}
 
-        <section className="kaart">
-          <h3>Leiding tekenen</h3>
-          <div className="palet-knoppen">
+        <Paneel className={zijkaart}>
+          <h3 className={zijkop}>Leiding tekenen</h3>
+          <div className={paletknoppen}>
             {LEIDINGSOORTEN.map((s) => (
               <button
                 key={s.soort}
                 type="button"
-                className={`stil palet-knop${modus === "tekenen" && soort === s.soort ? " gekozen" : ""}`}
+                className={paletknop(modus === "tekenen" && soort === s.soort)}
                 onClick={() => kiesSoort(s.soort)}
               >
-                <span className="leidingstaal" style={{ background: s.kleur }} />
+                <span className={leidingstaal} style={{ background: s.kleur }} />
                 {s.naam}
               </button>
             ))}
           </div>
           {modus === "tekenen" ? (
             <>
-              <div className="veldenrij" style={{ marginTop: 10 }}>
-                <div>
-                  <label htmlFor="leiding-ligging">Ligt</label>
-                  <select
+              <div className={`${velden} mt-2.5`}>
+                <Veld naam="Ligt" voor="leiding-ligging">
+                  <NativeSelect
                     id="leiding-ligging"
                     value={ligging}
                     onChange={(g) => {
@@ -370,89 +389,89 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
                     }}
                   >
                     {(soort === "vloerverwarming" ? (["zone", "vloer"] as const) : (["vloer", "muur", "plafond", "grond", "stijg"] as const)).map((l) => (
-                      <option key={l} value={l}>
+                      <NativeSelectOption key={l} value={l}>
                         {LIGGINGNAMEN[l]}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
-                </div>
+                  </NativeSelect>
+                </Veld>
                 {ligging === "muur" ? (
-                  <div>
-                    <label htmlFor="leiding-hoogte">Hoogte (m)</label>
-                    <input id="leiding-hoogte" inputMode="decimal" value={hoogtetekst} onChange={(g) => setHoogtetekst(g.currentTarget.value)} />
-                  </div>
+                  <Veld naam="Hoogte (m)" voor="leiding-hoogte">
+                    <Input id="leiding-hoogte" inputMode="decimal" value={hoogtetekst} onChange={(g) => setHoogtetekst(g.currentTarget.value)} />
+                  </Veld>
                 ) : null}
                 {ligging === "stijg" ? (
-                  <div>
-                    <label htmlFor="leiding-tot">Tot</label>
+                  <Veld naam="Tot" voor="leiding-tot">
                     {andere.length > 0 ? (
-                      <select id="leiding-tot" value={tot ?? ""} onChange={(g) => setTot(Number(g.currentTarget.value))}>
+                      <NativeSelect id="leiding-tot" value={tot ?? ""} onChange={(g) => setTot(Number(g.currentTarget.value))}>
                         {andere.map((v) => (
-                          <option key={v.id} value={v.id}>
+                          <NativeSelectOption key={v.id} value={v.id}>
                             {v.naam}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : (
-                      <p className="hulp">Dit gebouw heeft geen andere verdieping.</p>
+                      <Hulp>Dit gebouw heeft geen andere verdieping.</Hulp>
                     )}
-                  </div>
+                  </Veld>
                 ) : null}
               </div>
-              <div className="knoppenrij">
+              <Knoppenrij>
                 {ligging !== "stijg" ? (
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     disabled={bezig || nieuw.length < (ligging === "zone" ? 3 : 2)}
                     onClick={() => void bewaarNieuw(nieuw)}
                   >
                     {ligging === "zone" ? "Zone bewaren" : "Leiding bewaren"}
-                  </button>
+                  </Button>
                 ) : null}
                 {nieuw.length > 0 ? (
                   <>
-                    <button type="button" className="stil" onClick={() => setNieuw((huidig) => huidig.slice(0, -1))}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setNieuw((huidig) => huidig.slice(0, -1))}>
                       Laatste punt weg
-                    </button>
-                    <button type="button" className="stil" onClick={() => setNieuw([])}>
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setNieuw([])}>
                       Afbreken
-                    </button>
+                    </Button>
                   </>
                 ) : null}
-                <button
+                <Button
                   type="button"
-                  className="stil"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setModus("kijken");
                     setNieuw([]);
                   }}
                 >
                   Stoppen met tekenen
-                </button>
-              </div>
+                </Button>
+              </Knoppenrij>
             </>
           ) : null}
-          <p className="hulp" style={{ marginTop: 8 }}>
+          <Hulp className="mt-2">
             Volle lijn: in de vloer. Streepjes: in de muur. Stippen: aan het plafond. Streep en stip: in de grond.
-          </p>
-        </section>
+          </Hulp>
+        </Paneel>
 
         {lagengroep.lagen.length > 1 ? (
-          <section className="kaart">
-            <h3>Lagen</h3>
+          <Paneel className={zijkaart}>
+            <h3 className={zijkop}>Lagen</h3>
             <Lagenkeuze groepen={[lagengroep]} stand={lagen} zet={zetLagen} />
-          </section>
+          </Paneel>
         ) : null}
 
-        <section className="kaart">
-          <h3>Op {verdieping.naam.toLowerCase()}</h3>
+        <Paneel className={zijkaart}>
+          <h3 className={zijkop}>Op {verdieping.naam.toLowerCase()}</h3>
           {sommen.length === 0 ? (
-            <p className="leeg">Nog geen leidingen.</p>
+            <Leeg>Nog geen leidingen.</Leeg>
           ) : (
-            <ul className="wijzigingen">
+            <ul className={opsomming}>
               {sommen.map((t) => (
                 <li key={t.soort}>
-                  <span className="leidingstaal" style={{ background: t.kleur }} /> {t.naam}:{" "}
+                  <span className={leidingstaal} style={{ background: t.kleur }} /> {t.naam}:{" "}
                   {[t.lengte > 0 ? metertekst(t.lengte) : null, t.oppervlakte > 0 ? `${t.oppervlakte.toFixed(1).replace(".", ",")} m²` : null]
                     .filter(Boolean)
                     .join(" · ") || `${t.aantal}×`}
@@ -460,7 +479,7 @@ export default function Leidingenplan({ huisId, gegevens }: { huisId: number; ge
               ))}
             </ul>
           )}
-        </section>
+        </Paneel>
       </div>
     </div>
   );
@@ -494,63 +513,62 @@ function Leidingformulier({
   const maat = leiding.ligging === "zone" ? `${oppervlakteVan(leiding).toFixed(1).replace(".", ",")} m²` : leiding.ligging === "stijg" ? null : metertekst(lengteVan(leiding));
 
   return (
-    <section className="kaart">
-      <h3>
-        <span className="leidingstaal" style={{ background: gekend?.kleur ?? "#6b7280" }} /> {gekend?.naam ?? leiding.soort}
-        {maat ? <span className="hulp"> · {maat}</span> : null}
+    <Paneel className={zijkaart}>
+      <h3 className={zijkop}>
+        <span className={leidingstaal} style={{ background: gekend?.kleur ?? "#6b7280" }} /> {gekend?.naam ?? leiding.soort}
+        {maat ? <span className="text-xs font-normal text-muted-foreground"> · {maat}</span> : null}
       </h3>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="leiding-soort">Soort</label>
-          <select id="leiding-soort" value={soort} onChange={(g) => setSoort(g.currentTarget.value)}>
+      <div className={velden}>
+        <Veld naam="Soort" voor="leiding-soort">
+          <NativeSelect id="leiding-soort" value={soort} onChange={(g) => setSoort(g.currentTarget.value)}>
             {LEIDINGSOORTEN.map((s) => (
-              <option key={s.soort} value={s.soort}>
+              <NativeSelectOption key={s.soort} value={s.soort}>
                 {s.naam}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="leiding-ligt">Ligt</label>
-          <select id="leiding-ligt" value={ligging} onChange={(g) => setLigging(g.currentTarget.value as Ligging)} disabled={liggingen.length === 1}>
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Ligt" voor="leiding-ligt">
+          <NativeSelect id="leiding-ligt" value={ligging} onChange={(g) => setLigging(g.currentTarget.value as Ligging)} disabled={liggingen.length === 1}>
             {liggingen.map((l) => (
-              <option key={l} value={l}>
+              <NativeSelectOption key={l} value={l}>
                 {LIGGINGNAMEN[l]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Veld>
       </div>
-      <div className="veldenrij">
+      <div className={velden}>
         {ligging === "muur" ? (
-          <div>
-            <label htmlFor="leiding-hoogte-wijzig">Hoogte (m)</label>
-            <input id="leiding-hoogte-wijzig" inputMode="decimal" value={hoogte} onChange={(g) => setHoogte(g.currentTarget.value)} />
-          </div>
+          <Veld naam="Hoogte (m)" voor="leiding-hoogte-wijzig">
+            <Input id="leiding-hoogte-wijzig" inputMode="decimal" value={hoogte} onChange={(g) => setHoogte(g.currentTarget.value)} />
+          </Veld>
         ) : null}
-        <div>
-          <label htmlFor="leiding-diameter">Doorsnede (mm)</label>
-          <input id="leiding-diameter" inputMode="numeric" value={diameter} onChange={(g) => setDiameter(g.currentTarget.value)} />
-        </div>
+        <Veld naam="Doorsnede (mm)" voor="leiding-diameter">
+          <Input id="leiding-diameter" inputMode="numeric" value={diameter} onChange={(g) => setDiameter(g.currentTarget.value)} />
+        </Veld>
         {ligging === "stijg" ? (
-          <div>
-            <label htmlFor="leiding-tot-wijzig">Tot</label>
-            <select id="leiding-tot-wijzig" value={tot ?? ""} onChange={(g) => setTot(Number(g.currentTarget.value) || null)}>
-              {tot === null ? <option value="">Kies een verdieping</option> : null}
+          <Veld naam="Tot" voor="leiding-tot-wijzig">
+            <NativeSelect id="leiding-tot-wijzig" value={tot ?? ""} onChange={(g) => setTot(Number(g.currentTarget.value) || null)}>
+              {tot === null ? <NativeSelectOption value="">Kies een verdieping</NativeSelectOption> : null}
               {andere.map((v) => (
-                <option key={v.id} value={v.id}>
+                <NativeSelectOption key={v.id} value={v.id}>
                   {v.naam}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
         ) : null}
       </div>
-      <label htmlFor="leiding-label">Label</label>
-      <input id="leiding-label" value={label} maxLength={80} placeholder="bv. naar de keuken" onChange={(g) => setLabel(g.currentTarget.value)} />
-      <div className="knoppenrij">
-        <button
+      <div className="mb-3">
+        <Veld naam="Label" voor="leiding-label">
+          <Input id="leiding-label" value={label} maxLength={80} placeholder="bv. naar de keuken" onChange={(g) => setLabel(g.currentTarget.value)} />
+        </Veld>
+      </div>
+      <Knoppenrij>
+        <Button
           type="button"
+          size="sm"
           disabled={bezig}
           onClick={() =>
             void opBewaren({
@@ -564,14 +582,14 @@ function Leidingformulier({
           }
         >
           Bewaren
-        </button>
-        <button type="button" className="gevaar" onClick={opVerwijderen} disabled={bezig}>
+        </Button>
+        <Button type="button" variant="destructive" size="sm" onClick={opVerwijderen} disabled={bezig}>
           Verwijderen
-        </button>
-        <button type="button" className="stil" onClick={opSluiten}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={opSluiten}>
           Sluiten
-        </button>
-      </div>
-    </section>
+        </Button>
+      </Knoppenrij>
+    </Paneel>
   );
 }

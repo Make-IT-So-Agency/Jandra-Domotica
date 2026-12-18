@@ -25,8 +25,20 @@ import type { Plaatsing } from "@/lib/bouw/drie/plaatsing";
 import { oppervlakte, zwaartepunt } from "@/lib/bouw/omzetting/geometrie";
 import { verkleinFoto } from "@/lib/bouw/verklein";
 import { zetOp } from "@/lib/bouw/zet-op";
+import { Hulp, Knoppenrij, Veld } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 import { bewaarBeeldActie, bewaarStandpuntActie, verwijderBeeldActie, vraagBeeldAan, wijzigBeeldActie } from "./acties";
+import { onderlijn, paneelkaart, paneelkop, zweefvak } from "./materiaal-opmaak";
+
+/** Een schuif op de balk over het beeld, met haar naam ervoor en erna. */
+const schuif = "m-0 flex items-center gap-1.5 text-[13px] font-normal whitespace-nowrap";
+const schuifveld = "w-[120px] accent-primary max-[640px]:w-[90px]";
+/** Het kleine beeld op een knop in de lijst, of het lege vak als het ontbreekt. */
+const miniatuur = "block aspect-4/3 w-full rounded-[4px] bg-border object-cover";
 
 /**
  * Beelden van het huis, zoals de renders van de keukenbouwer of de
@@ -420,7 +432,7 @@ export function Beeldlaag({ beelden }: { beelden: Beeldenstaat }) {
   if (!beelden.gekozen?.url) return null;
   const r = beeldInVak(beelden.verhouding, vak);
   return (
-    <div ref={laag} className="beeldlaag" aria-hidden="true">
+    <div ref={laag} className="pointer-events-none absolute inset-px overflow-hidden rounded-[8px]" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- een foto uit Storage, over het beeld van three.js */}
       <img
         src={beelden.gekozen.url}
@@ -428,6 +440,7 @@ export function Beeldlaag({ beelden }: { beelden: Beeldenstaat }) {
         draggable={false}
         // Zoals elders op deze pagina: zo deelt de browser één antwoord, ook voor een materiaal uit dit beeld.
         crossOrigin="anonymous"
+        className="absolute block select-none"
         style={{ left: r.x, top: r.y, width: r.breedte, height: r.hoogte, opacity: beelden.doorzicht / 100 }}
         onLoad={(g) => beelden.zetVerhouding(g.currentTarget.naturalWidth / Math.max(1, g.currentTarget.naturalHeight))}
       />
@@ -440,12 +453,20 @@ export function Beeldbalk({ beelden }: { beelden: Beeldenstaat }) {
   const beeld = beelden.gekozen;
   if (!beeld) return null;
   return (
-    <div className="beeldbalk" role="group" aria-label={`Vanuit ${beeld.titel}`}>
-      <strong className="beeldbalk-titel">{beeld.titel}</strong>
-      <label className="beeldschuif">
+    <div
+      className={cn(
+        zweefvak,
+        "absolute right-[10px] bottom-[10px] left-[10px] flex max-w-[900px] flex-wrap items-center gap-x-4 gap-y-1.5 px-[10px] py-2 text-[14px] max-[640px]:gap-x-[10px] max-[640px]:gap-y-1 max-[640px]:px-2 max-[640px]:py-1.5",
+      )}
+      role="group"
+      aria-label={`Vanuit ${beeld.titel}`}
+    >
+      <strong className="max-w-[220px] truncate">{beeld.titel}</strong>
+      <label className={schuif}>
         <span>3D</span>
         <input
           type="range"
+          className={schuifveld}
           min={0}
           max={100}
           step={5}
@@ -455,10 +476,11 @@ export function Beeldbalk({ beelden }: { beelden: Beeldenstaat }) {
         />
         <span>Beeld</span>
       </label>
-      <label className="beeldschuif">
+      <label className={schuif}>
         <span>Kijkhoek</span>
         <input
           type="range"
+          className={schuifveld}
           min={KIJKHOEK.min}
           max={KIJKHOEK.max}
           step={1}
@@ -468,14 +490,21 @@ export function Beeldbalk({ beelden }: { beelden: Beeldenstaat }) {
         />
         <span>{beelden.kijkhoek}°</span>
       </label>
-      <div className="knoppenrij">
-        <button type="button" disabled={beelden.bezig !== null} onClick={() => void beelden.bewaarStandpunt()}>
+      <Knoppenrij>
+        <Button type="button" size="sm" disabled={beelden.bezig !== null} onClick={() => void beelden.bewaarStandpunt()}>
           Standpunt bewaren
-        </button>
-        <button type="button" className="stil" onClick={beelden.sluit}>
+        </Button>
+        {/* Vaste lichte kleuren: de balk is altijd licht, ook in het donker. */}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="border-[rgb(17_24_39/0.18)] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6] hover:text-[#111827]"
+          onClick={beelden.sluit}
+        >
           Sluiten
-        </button>
-      </div>
+        </Button>
+      </Knoppenrij>
     </div>
   );
 }
@@ -484,36 +513,36 @@ export function Beeldbalk({ beelden }: { beelden: Beeldenstaat }) {
 export function Beeldenkaart({ beelden, ruimtes }: { beelden: Beeldenstaat; ruimtes: readonly { id: number; naam: string; verdieping: string }[] }) {
   const { lijst, gekozen } = beelden;
   return (
-    <section className="kaart">
-      <h3>Beelden{lijst.length > 0 ? ` (${lijst.length})` : ""}</h3>
-      <p className="hulp">
+    <section className={paneelkaart}>
+      <h3 className={paneelkop}>Beelden{lijst.length > 0 ? ` (${lijst.length})` : ""}</h3>
+      <Hulp>
         Renders van de keuken of de schrijnwerker: tik een beeld aan en het ligt over het huis, vanuit zijn standpunt. Zo zie je wat er
         anders is.
-      </p>
+      </Hulp>
       {lijst.length > 0 ? (
-        <div className="beeldenlijst">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
           {lijst.map((beeld) => (
             <button
               key={beeld.id}
               type="button"
-              className="beeldknop"
+              className="grid gap-0.5 rounded-[8px] border-2 border-transparent bg-vlak p-1 text-left font-normal text-inherit aria-pressed:border-[#1d4ed8]"
               aria-pressed={beeld.id === gekozen?.id}
               onClick={() => (beeld.id === gekozen?.id ? beelden.sluit() : beelden.open(beeld.id))}
             >
               {beeld.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- een foto uit Storage
-                <img src={beeld.url} alt="" loading="lazy" crossOrigin="anonymous" />
+                <img src={beeld.url} alt="" loading="lazy" crossOrigin="anonymous" className={miniatuur} />
               ) : (
-                <span className="beeldknop-leeg" aria-hidden="true" />
+                <span className={miniatuur} aria-hidden="true" />
               )}
-              <span className="beeldknop-titel">{beeld.titel}</span>
-              {beeld.standpunt ? null : <span className="beeldknop-hulp">nog geen standpunt</span>}
+              <span className="text-[13px] leading-[1.3] [overflow-wrap:anywhere]">{beeld.titel}</span>
+              {beeld.standpunt ? null : <span className="text-[12px] text-muted-foreground">nog geen standpunt</span>}
             </button>
           ))}
         </div>
       ) : null}
-      <div className="knoppenrij">
-        <label className={`knop stil${beelden.bezig ? " uit" : ""}`}>
+      <Knoppenrij>
+        <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer", beelden.bezig && "pointer-events-none opacity-50")}>
           Beelden toevoegen
           <input
             type="file"
@@ -528,8 +557,8 @@ export function Beeldenkaart({ beelden, ruimtes }: { beelden: Beeldenstaat; ruim
             }}
           />
         </label>
-      </div>
-      {beelden.bezig ? <p className="hulp">{beelden.bezig}</p> : null}
+      </Knoppenrij>
+      {beelden.bezig ? <Hulp>{beelden.bezig}</Hulp> : null}
       {gekozen ? <Beeldvelden key={gekozen.id} beelden={beelden} beeld={gekozen} ruimtes={ruimtes} /> : null}
     </section>
   );
@@ -540,36 +569,38 @@ function Beeldvelden({ beelden, beeld, ruimtes }: { beelden: Beeldenstaat; beeld
   const [ruimte, setRuimte] = useState<number | null>(beeld.ruimteId);
   const veranderd = titel.trim() !== beeld.titel || ruimte !== beeld.ruimteId;
   return (
-    <div className="beeldvelden">
-      <label htmlFor="beeld-titel">Titel</label>
-      <input id="beeld-titel" maxLength={80} value={titel} onChange={(g) => setTitel(g.currentTarget.value)} />
-      <label htmlFor="beeld-ruimte">Toont</label>
-      <select id="beeld-ruimte" value={ruimte ?? ""} onChange={(g) => setRuimte(g.currentTarget.value ? Number(g.currentTarget.value) : null)}>
-        <option value="">Geen ruimte</option>
-        {ruimtes.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.naam} · {r.verdieping}
-          </option>
-        ))}
-      </select>
-      <p className="hulp">
+    <div className={onderlijn}>
+      <Veld naam="Titel" voor="beeld-titel">
+        <Input id="beeld-titel" maxLength={80} value={titel} onChange={(g) => setTitel(g.currentTarget.value)} />
+      </Veld>
+      <Veld naam="Toont" voor="beeld-ruimte">
+        <NativeSelect id="beeld-ruimte" value={ruimte ?? ""} onChange={(g) => setRuimte(g.currentTarget.value ? Number(g.currentTarget.value) : null)}>
+          <NativeSelectOption value="">Geen ruimte</NativeSelectOption>
+          {ruimtes.map((r) => (
+            <NativeSelectOption key={r.id} value={r.id}>
+              {r.naam} · {r.verdieping}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Veld>
+      <Hulp>
         {beeld.standpunt
           ? "Het standpunt is bewaard. Verschuif je de camera, bewaar het dan opnieuw."
           : "Zoek het standpunt: slepen kijkt rond, W A S D schuift, Q en E zakken en stijgen, het muiswiel of de schuif verandert de kijkhoek. Vallen beeld en huis samen, bewaar dan het standpunt."}
-      </p>
-      <div className="knoppenrij">
-        <button type="button" disabled={!veranderd || !titel.trim()} onClick={() => void beelden.wijzig(beeld.id, titel, ruimte)}>
+      </Hulp>
+      <Knoppenrij>
+        <Button type="button" size="sm" disabled={!veranderd || !titel.trim()} onClick={() => void beelden.wijzig(beeld.id, titel, ruimte)}>
           Bewaren
-        </button>
+        </Button>
         {beeld.standpunt ? (
-          <button type="button" className="stil" onClick={() => void beelden.wisStandpunt()}>
+          <Button type="button" size="sm" variant="outline" onClick={() => void beelden.wisStandpunt()}>
             Standpunt wissen
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="stil" onClick={() => void beelden.verwijder(beeld.id)}>
+        <Button type="button" size="sm" variant="outline" onClick={() => void beelden.verwijder(beeld.id)}>
           Weg
-        </button>
-      </div>
+        </Button>
+      </Knoppenrij>
     </div>
   );
 }

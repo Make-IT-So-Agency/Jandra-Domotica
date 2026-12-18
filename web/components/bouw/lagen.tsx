@@ -9,6 +9,10 @@ import { isAan, leesLagen, metWijziging, type Lagengroep, type Lagenstand } from
  * en uit te zetten. Zie lib/bouw/drie/lagen.ts.
  */
 
+/** Een vinkje met zijn naam ernaast. */
+const VINK = "flex cursor-pointer items-center gap-2 text-[14px]";
+const VAKJE = "size-4 shrink-0 accent-(--accent)";
+
 const SLEUTEL = "jandra.lagen";
 const luisteraars = new Set<() => void>();
 /** Als de browser niets mag bewaren (privévenster), onthouden we het zolang de pagina open is. */
@@ -66,11 +70,12 @@ export function Lagenkeuze({
       {groepen.map((groep) => {
         const aan = groep.lagen.filter((laag) => isAan(stand, laag.sleutel)).length;
         return (
-          <fieldset key={groep.naam} className="lagengroep">
-            <legend>
-              <label className="keuzevak">
+          <fieldset key={groep.naam} className="m-0 mb-2 min-w-0 border-0 p-0">
+            <legend className="p-0 font-semibold">
+              <label className={VINK}>
                 <input
                   type="checkbox"
+                  className={VAKJE}
                   checked={aan === groep.lagen.length}
                   ref={(vak) => {
                     if (vak) vak.indeterminate = aan > 0 && aan < groep.lagen.length;
@@ -81,9 +86,9 @@ export function Lagenkeuze({
               </label>
             </legend>
             {groep.lagen.map((laag) => (
-              <label key={laag.sleutel} className="keuzevak laag">
-                <input type="checkbox" checked={isAan(stand, laag.sleutel)} onChange={(g) => zet({ [laag.sleutel]: g.currentTarget.checked })} />
-                {laag.kleur ? <span className="laagkleur" style={{ background: laag.kleur }} aria-hidden="true" /> : null}
+              <label key={laag.sleutel} className={`${VINK} pl-[22px]`}>
+                <input type="checkbox" className={VAKJE} checked={isAan(stand, laag.sleutel)} onChange={(g) => zet({ [laag.sleutel]: g.currentTarget.checked })} />
+                {laag.kleur ? <span className="size-[10px] flex-none rounded-full" style={{ background: laag.kleur }} aria-hidden="true" /> : null}
                 {laag.naam}
               </label>
             ))}
