@@ -97,7 +97,18 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const metStand = vragen.map((vraag) => ({ vraag, stand: vraagstand(vraag, ik, dag) }));
   const aanMij = metStand.filter(({ stand }) => stand === "open");
   const beantwoordeVragen = metStand.filter(({ stand }) => stand === "beantwoord");
-  const aantalOpen = openSignalen.length + aanMij.length + beantwoordeVragen.length;
+  // Eén regel per kaart: staat een kaart er twee keer (te doen én vervalt), dan is dat voor wie kijkt één ding.
+  const openPunten: { rij: (typeof openSignalen)[number]; signalen: string[] }[] = [];
+  for (const rij of openSignalen) {
+    const bestaand = rij.kaart ? openPunten.find((punt) => punt.rij.kaart?.id === rij.kaart!.id) : undefined;
+    if (!bestaand) openPunten.push({ rij, signalen: [rij.signaal.id] });
+    else {
+      bestaand.signalen.push(rij.signaal.id);
+      // "Te doen" zegt het duidelijkst wat er verwacht wordt.
+      if (rij.signaal.soort === "te_doen" && bestaand.rij.signaal.soort !== "te_doen") bestaand.rij = rij;
+    }
+  }
+  const aantalOpen = openPunten.length + aanMij.length + beantwoordeVragen.length;
 
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
     <li key={rij.id}>
@@ -378,7 +389,9 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const taaknaam = new Map(taken.map((taak) => [taak.id, taak.naam]));
   const wanneerVan = (persoonLijst: Persoon[], rij: (typeof openSignalen)[number]) => {
     const { signaal, kaart: bijKaart } = rij;
-    return [SIGNAALNAMEN[signaal.soort], bijKaart?.wanneer ? wanneerKort(signaal.dag, dag) : "", bijKaart?.tijdstip?.slice(0, 5) ?? "", bijKaart?.taak_id ? taaknaam.get(bijKaart.taak_id) : ""].filter(Boolean).join(" · ");
+    // Kort: "te doen" spreekt in deze lijst vanzelf, en van de taak volstaat de naam zonder wat tussen haakjes staat.
+    const taak = bijKaart?.taak_id ? (taaknaam.get(bijKaart.taak_id) ?? "").split(" (")[0] : "";
+    return [signaal.soort === "te_doen" ? "" : SIGNAALNAMEN[signaal.soort], bijKaart?.wanneer ? wanneerKort(signaal.dag, dag) : "", bijKaart?.tijdstip?.slice(0, 5) ?? "", taak].filter(Boolean).join(" · ");
   };
 
   return (
@@ -431,7 +444,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                 </form>
               </li>
             ))}
-            {openSignalen.map((rij) => (
+            {openPunten.map(({ rij, signalen }) => (
               <li key={rij.signaal.id}>
                 <div>
                   {rij.kaart ? (
@@ -449,7 +462,9 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                     .map((knop, index) => (
                       <form action={reageerActie} key={knop.reactie}>
                         <input type="hidden" name="naar" value="stroom" />
-                        <input type="hidden" name="signaal" value={rij.signaal.id} />
+                        {signalen.map((id) => (
+                          <input key={id} type="hidden" name="signaal" value={id} />
+                        ))}
                         <input type="hidden" name="reactie" value={knop.reactie} />
                         <button type="submit" className={index === 0 ? "klein" : "stil klein"}>
                           {knop.naam}
@@ -467,6 +482,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           </p>
         ) : null}
       </Lade>
+
+      <div className="stroomkolom">
 
       {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
       {!sleutel ? <div className="melding fout">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; {hub.de} leest het zodra ze aanstaat.</div> : null}
@@ -491,6 +508,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
       <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} />
       <Bijblijven regels={stroom.length} snel={snel} />
+      </div>
     </div>
   );
 }

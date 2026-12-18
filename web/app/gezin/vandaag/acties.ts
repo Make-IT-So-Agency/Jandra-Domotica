@@ -44,7 +44,12 @@ export async function reageerActie(formulier: FormData): Promise<void> {
   const { persoon } = await vereistGezinslid();
   const reactie = String(formulier.get("reactie") ?? "");
   if (!isReactie(reactie)) terug("fout", "Die keuze bestaat niet.");
-  const fout = await probeer(() => reageer(persoon.id, String(formulier.get("signaal") ?? ""), reactie), "Reageren mislukt.");
+  // Meestal één signaal; vanuit "Open voor jou" kunnen het de signalen van dezelfde kaart samen zijn.
+  const signalen = [...new Set(formulier.getAll("signaal").map(String))].slice(0, 6);
+  if (signalen.length === 0) terug("fout", "Dat signaal bestaat niet meer.");
+  const fout = await probeer(async () => {
+    for (const signaal of signalen) await reageer(persoon.id, signaal, reactie);
+  }, "Reageren mislukt.");
   if (fout) terug("fout", fout);
   terug();
 }
