@@ -1,5 +1,7 @@
 "use client";
 
+import { Melding } from "@/components/jandra/melding";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -73,32 +75,32 @@ export function Toestelknop({ sleutel, bekend }: { sleutel: string; bekend: stri
     }
   }
 
-  if (stand === "laden") return <p className="hulp">Even kijken wat dit toestel kan…</p>;
+  if (stand === "laden") return <p className="text-sm text-muted-foreground">Even kijken wat dit toestel kan…</p>;
   if (stand === "eerst-installeren") {
     return (
-      <div className="melding let-op">
+      <Melding soort="let-op">
         <p>
           <strong>Zet de app eerst op je beginscherm.</strong> Op een iPhone of iPad kan een melding enkel vanuit de app.
         </p>
-        <p>Tik in Safari op Delen, kies “Zet op beginscherm”, open Jandra daar en kom terug naar deze pagina.</p>
-      </div>
+        <p className="mt-1">Tik in Safari op Delen, kies “Zet op beginscherm”, open Jandra daar en kom terug naar deze pagina.</p>
+      </Melding>
     );
   }
-  if (stand === "kan-niet") return <div className="melding let-op">Deze browser kan geen meldingen ontvangen. Probeer Chrome, Edge, Firefox of Safari.</div>;
-  if (stand === "geweigerd") return <div className="melding let-op">Meldingen van Jandra zijn op dit toestel geblokkeerd. Laat ze toe in de instellingen van je browser of gsm, en laad deze pagina opnieuw.</div>;
+  if (stand === "kan-niet") return <Melding soort="let-op">Deze browser kan geen meldingen ontvangen. Probeer Chrome, Edge, Firefox of Safari.</Melding>;
+  if (stand === "geweigerd") return <Melding soort="let-op">Meldingen van Jandra zijn op dit toestel geblokkeerd. Laat ze toe in de instellingen van je browser of gsm, en laad deze pagina opnieuw.</Melding>;
 
   return (
-    <>
-      {melding ? <div className={`melding ${melding.ok ? "goed" : "fout"}`}>{melding.tekst}</div> : null}
+    <div className="flex flex-col gap-3">
+      {melding ? <Melding soort={melding.ok ? "goed" : "fout"}>{melding.tekst}</Melding> : null}
       {stand === "aan" ? (
-        <p>
+        <Melding>
           <strong>Meldingen staan aan op dit toestel.</strong>
-        </p>
+        </Melding>
       ) : (
-        <button type="button" onClick={zetAan} disabled={bezig}>
+        <Button type="button" onClick={zetAan} disabled={bezig} className="self-start">
           {bezig ? "Bezig…" : "Meldingen aanzetten op dit toestel"}
-        </button>
+        </Button>
       )}
-    </>
+    </div>
   );
 }

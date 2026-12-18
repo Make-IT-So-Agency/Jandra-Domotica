@@ -139,7 +139,7 @@ export default async function Geheugenpagina({
           <Veld naam={`Wat moet ${hub.de} onthouden`} voor="nieuw-zin" uitleg="Zo blijft het bewaard als bron. De eerste regel wordt de titel. Zonder meer is het een weetje.">
             <Textarea id="nieuw-zin" name="zin" required maxLength={4000} placeholder="Finn heeft dinsdag zwemmen, zwemzak mee" />
           </Veld>
-          <Fotoveld uiVeld />
+          <Fotoveld />
           <Uitklap titel="Meer aangeven: wat het is, wanneer, wie het draagt">
             <Kaartvelden voor="nieuw" personen={personen} taken={taken} />
           </Uitklap>

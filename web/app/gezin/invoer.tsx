@@ -136,7 +136,7 @@ export function Invoer({ max, anderen, namen }: { max: number; anderen: string; 
             ))}
           </ul>
         ) : null}
-        <Fotoveld key={ronde} ui />
+        <Fotoveld key={ronde} icoon />
         <textarea
           id="bericht"
           name="bericht"
