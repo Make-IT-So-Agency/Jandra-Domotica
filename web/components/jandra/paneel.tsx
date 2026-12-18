@@ -82,7 +82,7 @@ export function Uitklap({ titel, children }: { titel: ReactNode; children: React
 /** Een veld met zijn naam erboven, voor een gewoon formulier. */
 export function Veld({ naam, voor, uitleg, children }: { naam: string; voor: string; uitleg?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
+    <div className="flex min-w-0 flex-col gap-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
       <label htmlFor={voor} className="text-sm font-semibold">
         {naam}
       </label>
@@ -166,7 +166,7 @@ export function Knoppenrij({ children, className }: { children: ReactNode; class
 
 /** Een paar velden naast elkaar: op een smal scherm onder elkaar. `kolommen` zegt hoeveel er op een breed scherm naast elkaar staan. */
 export function Veldenrij({ children, kolommen = 2 }: { children: ReactNode; kolommen?: 2 | 3 | 4 }) {
-  return <div className={cn("grid items-start gap-3", kolommen === 2 && "sm:grid-cols-2", kolommen === 3 && "sm:grid-cols-2 breed:grid-cols-3", kolommen === 4 && "grid-cols-2 breed:grid-cols-4")}>{children}</div>;
+  return <div className={cn("grid grid-cols-1 items-start gap-3", kolommen === 2 && "sm:grid-cols-2", kolommen === 3 && "sm:grid-cols-2 breed:grid-cols-3", kolommen === 4 && "sm:grid-cols-2 breed:grid-cols-4")}>{children}</div>;
 }
 
 /** Wat er staat als een lijst of tabel nog leeg is. */

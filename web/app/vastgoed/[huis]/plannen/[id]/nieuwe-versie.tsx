@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { controleerUpload } from "@/lib/bouw/bestanden";
 import { huispad } from "@/lib/bouw/paden";
 import { zetOp } from "@/lib/bouw/zet-op";
@@ -94,76 +99,71 @@ export function NieuweVersie({
   }
 
   return (
-    <form className="kaart" onSubmit={verstuur}>
-      <fieldset className="keuzerij" disabled={bezig}>
-        <legend className="hulp">Waar komt het plan vandaan?</legend>
-        <label className="keuzevak">
-          <input type="radio" name="bron" checked={bron === "nieuw"} onChange={() => setBron("nieuw")} />
-          Een nieuwe PDF opladen
-        </label>
-        <label className="keuzevak">
-          <input
-            type="radio"
-            name="bron"
-            checked={bron === "bestaand"}
-            onChange={() => setBron("bestaand")}
-            disabled={bestaandePdfs.length === 0}
-          />
-          Een ander blad uit een PDF die er al staat
-        </label>
-      </fieldset>
+    <Paneel titel="Nieuwe versie" id="nieuwe-versie">
+      <form className="flex flex-col gap-3" onSubmit={verstuur}>
+        <fieldset className="m-0 flex min-w-0 flex-col p-0" disabled={bezig}>
+          <legend className="p-0 text-xs text-muted-foreground">Waar komt het plan vandaan?</legend>
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+            <input type="radio" name="bron" className="size-4.5 shrink-0 accent-(--accent)" checked={bron === "nieuw"} onChange={() => setBron("nieuw")} />
+            Een nieuwe PDF opladen
+          </label>
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+            <input
+              type="radio"
+              name="bron"
+              className="size-4.5 shrink-0 accent-(--accent)"
+              checked={bron === "bestaand"}
+              onChange={() => setBron("bestaand")}
+              disabled={bestaandePdfs.length === 0}
+            />
+            Een ander blad uit een PDF die er al staat
+          </label>
+        </fieldset>
 
-      <div className="veldenrij" style={{ marginTop: 14 }}>
         {bron === "nieuw" ? (
-          <div style={{ gridColumn: "1 / -1" }}>
-            <label htmlFor="bestand">PDF van de architect</label>
-            <input id="bestand" name="bestand" type="file" accept="application/pdf,.pdf" disabled={bezig} required />
-            <p className="hulp">Tot 50 MB. Het bestand gaat rechtstreeks naar onze privé-opslag.</p>
-          </div>
+          <Veld naam="PDF van de architect" voor="bestand" uitleg="Tot 50 MB. Het bestand gaat rechtstreeks naar onze privé-opslag.">
+            <Input id="bestand" name="bestand" type="file" accept="application/pdf,.pdf" disabled={bezig} required />
+          </Veld>
         ) : (
-          <div style={{ gridColumn: "1 / -1" }}>
-            <label htmlFor="bestand_id">PDF</label>
-            <select id="bestand_id" name="bestand_id" disabled={bezig}>
+          <Veld naam="PDF" voor="bestand_id">
+            <NativeSelect id="bestand_id" name="bestand_id" disabled={bezig}>
               {bestaandePdfs.map((pdf) => (
-                <option key={pdf.id} value={pdf.id}>
+                <NativeSelectOption key={pdf.id} value={pdf.id}>
                   {pdf.naam} · {pdf.opgeladen}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
         )}
-      </div>
 
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="label">Label</label>
-          <input id="label" name="label" defaultValue={voorstelLabel} maxLength={40} disabled={bezig} required />
-        </div>
-        <div>
-          <label htmlFor="pagina">Blad in de PDF</label>
-          <input id="pagina" name="pagina" type="number" min={1} defaultValue={1} disabled={bezig} required />
-        </div>
-        <div>
-          <label htmlFor="datum">Datum van het plan</label>
-          <input id="datum" name="datum" type="date" disabled={bezig} />
-        </div>
-      </div>
+        <Veldenrij kolommen={3}>
+          <Veld naam="Label" voor="label">
+            <Input id="label" name="label" defaultValue={voorstelLabel} maxLength={40} disabled={bezig} required />
+          </Veld>
+          <Veld naam="Blad in de PDF" voor="pagina">
+            <Input id="pagina" name="pagina" type="number" min={1} defaultValue={1} disabled={bezig} required />
+          </Veld>
+          <Veld naam="Datum van het plan" voor="datum">
+            <Input id="datum" name="datum" type="date" disabled={bezig} />
+          </Veld>
+        </Veldenrij>
 
-      {stap.soort === "fout" ? <div className="melding fout">{stap.tekst}</div> : null}
-      {stap.soort === "bezig" ? (
-        <div className="melding info" role="status">
-          {stap.tekst}
-          {stap.voortgang !== undefined ? (
-            <progress className="voortgang" max={1} value={stap.voortgang}>
-              {Math.round(stap.voortgang * 100)} %
-            </progress>
-          ) : null}
-        </div>
-      ) : null}
+        {stap.soort === "fout" ? <Melding soort="fout">{stap.tekst}</Melding> : null}
+        {stap.soort === "bezig" ? (
+          <Melding soort="info">
+            {stap.tekst}
+            {stap.voortgang !== undefined ? (
+              <progress className="mt-2 block w-full" max={1} value={stap.voortgang}>
+                {Math.round(stap.voortgang * 100)} %
+              </progress>
+            ) : null}
+          </Melding>
+        ) : null}
 
-      <button type="submit" disabled={bezig}>
-        {bezig ? "Even geduld…" : "Versie toevoegen"}
-      </button>
-    </form>
+        <Button type="submit" className="self-start" disabled={bezig}>
+          {bezig ? "Even geduld…" : "Versie toevoegen"}
+        </Button>
+      </form>
+    </Paneel>
   );
 }

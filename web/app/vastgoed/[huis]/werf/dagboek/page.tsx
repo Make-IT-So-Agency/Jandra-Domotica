@@ -1,6 +1,12 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { datum as leesDatum } from "@/lib/bouw/invoer";
 import { vandaag } from "@/lib/bouw/kalender";
@@ -11,8 +17,6 @@ import { lijstDagboek, lijstWerffotos, type Dagboekdag } from "@/lib/bouw/werf-o
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderDagboekActie, voegDagboekToeActie, wijzigDagboekActie } from "../acties";
 import { Galerij } from "../galerij";
 import { Werffotoknop } from "../werffotoknop";
@@ -25,23 +29,19 @@ const PER_PAGINA = 15;
 function Dagvelden({ dag, voorvoegsel, nu }: { dag?: Dagboekdag; voorvoegsel: string; nu: string }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-datum`}>Dag</label>
-          <input id={`${voorvoegsel}-datum`} name="datum" type="date" max={nu} defaultValue={dag?.datum ?? nu} required />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-weer`}>Weer</label>
-          <input id={`${voorvoegsel}-weer`} name="weer" defaultValue={dag?.weer ?? ""} placeholder="droog, 14 °C" />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-aanwezig`}>Wie was er</label>
-          <input id={`${voorvoegsel}-aanwezig`} name="aanwezig" defaultValue={dag?.aanwezig ?? ""} placeholder="metsers (3), elektricien" />
-        </div>
-      </div>
-      <div>
-        <label htmlFor={`${voorvoegsel}-tekst`}>Wat er gebeurde</label>
-        <textarea
+      <Veldenrij kolommen={3}>
+        <Veld naam="Dag" voor={`${voorvoegsel}-datum`}>
+          <Input id={`${voorvoegsel}-datum`} name="datum" type="date" max={nu} defaultValue={dag?.datum ?? nu} required />
+        </Veld>
+        <Veld naam="Weer" voor={`${voorvoegsel}-weer`}>
+          <Input id={`${voorvoegsel}-weer`} name="weer" defaultValue={dag?.weer ?? ""} placeholder="droog, 14 °C" />
+        </Veld>
+        <Veld naam="Wie was er" voor={`${voorvoegsel}-aanwezig`}>
+          <Input id={`${voorvoegsel}-aanwezig`} name="aanwezig" defaultValue={dag?.aanwezig ?? ""} placeholder="metsers (3), elektricien" />
+        </Veld>
+      </Veldenrij>
+      <Veld naam="Wat er gebeurde" voor={`${voorvoegsel}-tekst`}>
+        <Textarea
           id={`${voorvoegsel}-tekst`}
           name="tekst"
           rows={4}
@@ -49,7 +49,7 @@ function Dagvelden({ dag, voorvoegsel, nu }: { dag?: Dagboekdag; voorvoegsel: st
           required
           placeholder="Bekisting voor de kelder geplaatst; de pomp voor de bemaling draait."
         />
-      </div>
+      </Veld>
     </>
   );
 }
@@ -81,60 +81,66 @@ export default async function Dagboekpagina({
   const ruimtenaam = ruimtenaamIn(plaatsen);
 
   return (
-    <>
-      <h1>Werfdagboek</h1>
-      <p className="inleiding">
-        Per dag wat er gebeurde, wie er was en het weer. De foto&apos;s van die dag komen er vanzelf bij.
-      </p>
+    <Pagina breed>
+      <Paginakop titel="Werfdagboek" onder="Per dag wat er gebeurde, wie er was en het weer. De foto's van die dag komen er vanzelf bij." />
 
       <Werfmenu huisId={huis.id} actief="/werf/dagboek" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
-      <details className="kaart" open={dagen.length === 0}>
-        <summary>Een dag toevoegen</summary>
-        <form action={voegDagboekToeActie.bind(null, huis.id)} style={{ marginTop: 12 }}>
-          <Dagvelden voorvoegsel="nieuw" nu={nu} />
-          <div className="knoppenrij" style={{ marginTop: 12 }}>
-            <button type="submit">Bewaren</button>
-          </div>
-        </form>
-      </details>
+      <Paneel>
+        {/* Zoals Uitklap, maar open zolang het dagboek leeg is. */}
+        <details className="group/uitklap" open={dagen.length === 0}>
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <span className="transition-transform group-open/uitklap:rotate-90" aria-hidden="true">
+              ›
+            </span>
+            Een dag toevoegen
+          </summary>
+          <form action={voegDagboekToeActie.bind(null, huis.id)} className="mt-2 flex flex-col gap-3">
+            <Dagvelden voorvoegsel="nieuw" nu={nu} />
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+            </Knoppenrij>
+          </form>
+        </details>
+      </Paneel>
 
       {getoond.length === 0 ? (
-        <div className="kaart" style={{ marginTop: 16 }}>
-          <p className="leeg">Het dagboek is nog leeg.</p>
-        </div>
+        <Paneel>
+          <Leeg>Het dagboek is nog leeg.</Leeg>
+        </Paneel>
       ) : (
-        <ol className="dagboek">
+        <ol className="flex flex-col gap-4">
           {getoond.map((dag) => {
             const eigen = fotosVan(dag);
             return (
-              <li key={dag.id} id={`dag-${dag.id}`} className="kaart">
-                <h2>{dagkop(dag.datum, nu)}</h2>
-                <p className="hulp">
-                  {[dag.weer, dag.aanwezig ? `aanwezig: ${dag.aanwezig}` : null, dag.door].filter(Boolean).join(" · ")}
-                </p>
-                <p className="dagboek-tekst">{dag.tekst}</p>
-                {eigen.length > 0 ? <Galerij huisId={huis.id} fotos={eigen} urls={urls} ruimtenaam={ruimtenaam} /> : null}
-                <div className="knoppenrij" style={{ marginTop: 8 }}>
-                  <Werffotoknop huisId={huis.id} dagboekId={dag.id} compact label="📷 Foto's bij deze dag" />
+              <li key={dag.id} id={`dag-${dag.id}`} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs breed:p-5">
+                <div>
+                  <h2 className="font-heading text-lg leading-tight font-semibold">{dagkop(dag.datum, nu)}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[dag.weer, dag.aanwezig ? `aanwezig: ${dag.aanwezig}` : null, dag.door].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
-                <details style={{ marginTop: 8 }}>
-                  <summary className="hulp">Wijzigen</summary>
-                  <form action={wijzigDagboekActie.bind(null, huis.id)} style={{ marginTop: 8 }}>
+                <p className="text-sm whitespace-pre-wrap">{dag.tekst}</p>
+                {eigen.length > 0 ? <Galerij huisId={huis.id} fotos={eigen} urls={urls} ruimtenaam={ruimtenaam} /> : null}
+                <Knoppenrij>
+                  <Werffotoknop huisId={huis.id} dagboekId={dag.id} compact label="📷 Foto's bij deze dag" />
+                </Knoppenrij>
+                <Uitklap titel="Wijzigen">
+                  <form action={wijzigDagboekActie.bind(null, huis.id)} className="flex flex-col gap-3">
                     <input type="hidden" name="dag_id" value={dag.id} />
                     <Dagvelden dag={dag} voorvoegsel={`dag-${dag.id}`} nu={nu} />
-                    <div className="knoppenrij" style={{ marginTop: 12 }}>
-                      <button type="submit">Bewaren</button>
-                      <BevestigKnop
+                    <Knoppenrij>
+                      <Button type="submit">Bewaren</Button>
+                      <Bevestigknop
                         vraag="Deze dag uit het dagboek halen? De foto's blijven."
                         formAction={verwijderDagboekActie.bind(null, huis.id)}
                       >
                         Verwijderen
-                      </BevestigKnop>
-                    </div>
+                      </Bevestigknop>
+                    </Knoppenrij>
                   </form>
-                </details>
+                </Uitklap>
               </li>
             );
           })}
@@ -142,15 +148,19 @@ export default async function Dagboekpagina({
       )}
 
       {reeks.length > PER_PAGINA ? (
-        <p>
-          <Link href={huispad(huis.id, `/werf/dagboek?voor=${getoond.at(-1)!.datum}`)}>Oudere dagen →</Link>
+        <p className="text-sm">
+          <Link href={huispad(huis.id, `/werf/dagboek?voor=${getoond.at(-1)!.datum}`)} className="font-medium underline underline-offset-2">
+            Oudere dagen →
+          </Link>
         </p>
       ) : null}
       {voorDag ? (
-        <p>
-          <Link href={huispad(huis.id, "/werf/dagboek")}>← De laatste dagen</Link>
+        <p className="text-sm">
+          <Link href={huispad(huis.id, "/werf/dagboek")} className="font-medium underline underline-offset-2">
+            ← De laatste dagen
+          </Link>
         </p>
       ) : null}
-    </>
+    </Pagina>
   );
 }

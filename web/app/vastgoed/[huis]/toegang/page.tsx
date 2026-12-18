@@ -1,6 +1,11 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Leeg, Pagina, Paginakop, Paneel, Tussenkop } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Badge } from "@/components/ui/badge";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { plusDagen, vandaag } from "@/lib/bouw/kalender";
 import { korteNaam } from "@/lib/bouw/keuzes";
@@ -14,10 +19,9 @@ import { datum, datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { trekLinkInActie } from "./acties";
 import { NieuweLink } from "./nieuwe-link";
+import { tekstlink } from "../../klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +50,10 @@ export default async function Toegangspagina({
     ]);
   } catch (fout) {
     return (
-      <>
-        <h1>Toegang</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Toegang" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -57,66 +61,80 @@ export default async function Toegangspagina({
   const naam = (partijId: number) => partijen.find((partij) => partij.id === partijId)?.naam ?? "Verwijderde partij";
 
   return (
-    <>
-      <h1>Toegang</h1>
-      <p className="inleiding">
-        Een persoonlijke link voor de architect, de aannemers en de leveranciers: zonder account, met een vervaldatum,
-        en enkel wat je aanvinkt. Wat ze insturen, wacht tot jullie het verwerken: een dossier bij{" "}
-        <Link href={huispad(huis.id, "/plannen#inzendingen")}>Plannen</Link>, een offerte of factuur bij{" "}
-        <Link href={huispad(huis.id, "/geld#inzendingen")}>Geld</Link>.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Toegang"
+        onder={
+          <span>
+            Een persoonlijke link voor de architect, de aannemers en de leveranciers: zonder account, met een vervaldatum,
+            en enkel wat je aanvinkt. Wat ze insturen, wacht tot jullie het verwerken: een dossier bij{" "}
+            <Link href={huispad(huis.id, "/plannen#inzendingen")} className={tekstlink}>
+              Plannen
+            </Link>
+            , een offerte of factuur bij{" "}
+            <Link href={huispad(huis.id, "/geld#inzendingen")} className={tekstlink}>
+              Geld
+            </Link>
+            .
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {links.length > 0 ? (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Voor</th>
-                <th>Mag</th>
-                <th>Werkt tot</th>
-                <th>Laatst gebruikt</th>
-                <th>Ingestuurd</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Voor</Kopcel>
+                <Kopcel>Mag</Kopcel>
+                <Kopcel>Werkt tot</Kopcel>
+                <Kopcel>Laatst gebruikt</Kopcel>
+                <Kopcel>Ingestuurd</Kopcel>
+                <Kopcel smal />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {links.map((link) => {
                 const stand = standVanLink(link, nu);
                 return (
-                  <tr key={link.id}>
-                    <td data-label="Voor">
+                  <Rij key={link.id}>
+                    <Cel>
                       {naam(link.partij_id)}{" "}
-                      <span className={`label-vlag${stand === "actief" ? " goed" : ""}`}>{STANDNAMEN[stand]}</span>
-                    </td>
-                    <td data-label="Mag">{rechtenBinnenSoort(link.rechten, huis.soort).map((recht) => RECHTNAMEN[recht]).join("; ")}</td>
-                    <td data-label="Werkt tot">{stand === "ingetrokken" ? `ingetrokken op ${datum(link.ingetrokken_op)}` : datum(link.vervalt_op)}</td>
-                    <td data-label="Laatst gebruikt">{link.laatst_gebruikt_op ? datumTijd(link.laatst_gebruikt_op) : "nog niet"}</td>
-                    <td data-label="Ingestuurd">{inzendingen.filter((inzending) => inzending.link_id === link.id).length}</td>
-                    <td>
+                      <Badge variant={stand === "actief" ? "secondary" : "outline"} className="align-middle">
+                        {STANDNAMEN[stand]}
+                      </Badge>
+                    </Cel>
+                    <Cel loopt className="min-w-56">
+                      {rechtenBinnenSoort(link.rechten, huis.soort).map((recht) => RECHTNAMEN[recht]).join("; ")}
+                    </Cel>
+                    <Cel>{stand === "ingetrokken" ? `ingetrokken op ${datum(link.ingetrokken_op)}` : datum(link.vervalt_op)}</Cel>
+                    <Cel>{link.laatst_gebruikt_op ? datumTijd(link.laatst_gebruikt_op) : "nog niet"}</Cel>
+                    <Cel>{inzendingen.filter((inzending) => inzending.link_id === link.id).length}</Cel>
+                    <Cel smal>
                       {stand === "actief" ? (
                         <form action={trekLinkInActie.bind(null, huis.id)}>
                           <input type="hidden" name="id" value={link.id} />
-                          <BevestigKnop vraag={`De link van ${naam(link.partij_id)} intrekken? Hij werkt dan meteen niet meer.`}>
+                          <Bevestigknop vraag={`De link van ${naam(link.partij_id)} intrekken? Hij werkt dan meteen niet meer.`} size="sm">
                             Intrekken
-                          </BevestigKnop>
+                          </Bevestigknop>
                         </form>
                       ) : null}
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       ) : (
-        <div className="kaart">
-          <p className="leeg">Nog geen links.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen links.</Leeg>
+        </Paneel>
       )}
 
-      <h2>Nieuwe link</h2>
+      <Tussenkop>Nieuwe link</Tussenkop>
       <NieuweLink
         huisId={huis.id}
         mogelijk={rechtenVoorSoort(huis.soort)}
@@ -131,10 +149,10 @@ export default async function Toegangspagina({
         afzender={korteNaam(ik.naam, ik.email)}
       />
 
-      <p className="hulp" style={{ marginTop: 12 }}>
+      <Hulp>
         De app bewaart van een link enkel een vingerafdruk (SHA-256), nooit de link zelf. Een link toont nooit prijzen,
         het adres of de opmerkingen in de planning.
-      </p>
-    </>
+      </Hulp>
+    </Pagina>
   );
 }

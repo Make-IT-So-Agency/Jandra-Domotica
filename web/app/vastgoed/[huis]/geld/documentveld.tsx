@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { buttonVariants } from "@/components/ui/button";
 import { controleerUpload } from "@/lib/bouw/bestanden";
+import { cn } from "@/lib/utils";
 import { zetOp } from "@/lib/bouw/zet-op";
 
 import { vraagDocumentUploadAan } from "./acties";
@@ -67,11 +70,13 @@ export function Documentveld({ huisId, id, label = "PDF" }: { huisId: number; id
   }
 
   return (
-    <div className="documentveld">
-      <label htmlFor={id}>{label}</label>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </label>
       <input ref={verborgen} type="hidden" name="bestand_id" value={klaar?.id ?? ""} />
-      <div className="documentveld-rij">
-        <label className={`knop stil${bezig ? " bezig" : ""}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer", bezig && "cursor-progress opacity-70")}>
           {bezig ?? (klaar ? "Andere PDF" : "PDF kiezen")}
           <input
             id={id}
@@ -86,9 +91,9 @@ export function Documentveld({ huisId, id, label = "PDF" }: { huisId: number; id
             }}
           />
         </label>
-        {klaar ? <span className="hulp">✔ {klaar.naam}</span> : null}
+        {klaar ? <span className="text-xs text-muted-foreground">✔ {klaar.naam}</span> : null}
       </div>
-      {fout ? <p className="melding fout">{fout}</p> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
     </div>
   );
 }

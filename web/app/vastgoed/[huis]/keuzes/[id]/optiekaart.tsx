@@ -10,8 +10,11 @@ import {
 } from "@/lib/bouw/keuzes";
 import type { Partij } from "@/lib/bouw/types";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
 import { Staalbeeld } from "@/components/bouw/staal";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Hulp, Knoppenrij, Uitklap } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   beslisActie,
   verwijderFotoActie,
@@ -20,6 +23,7 @@ import {
   wijzigOptieActie,
   zetBasisActie,
 } from "../acties";
+import { Vlag, tekstlink } from "../../geld/opmaak";
 import { Optievelden } from "../velden";
 import { Fotoknop } from "./fotoknop";
 
@@ -54,45 +58,53 @@ export function Optiekaart({
   partijen: Partij[];
 }) {
   return (
-    <article className={`kaart optie${optie.id === keuze.gekozen_optie_id ? " gekozen" : ""}`}>
+    <article
+      className={cn(
+        "flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-4 text-sm shadow-xs",
+        optie.id === keuze.gekozen_optie_id && "border-primary ring-1 ring-primary",
+      )}
+    >
       {foto ? (
-        <a href={foto} target="_blank" rel="noreferrer" className="optie-foto">
-          <img src={foto} alt={optie.naam} loading="lazy" />
+        <a href={foto} target="_blank" rel="noreferrer" className="block aspect-4/3 overflow-hidden rounded-lg bg-vlak">
+          <img src={foto} alt={optie.naam} loading="lazy" className="size-full object-cover" />
         </a>
       ) : optie.kleur || optie.patroon ? (
         // Het patroon zoals in 3D, op schaal: een baksteen met zijn voeg, een parketvloer.
-        <Staalbeeld
-          materiaal={{ kleur: optie.kleur ?? "#cccccc", foto: null, patroon: optie.patroon, voegkleur: optie.voegkleur }}
-          className="optie-foto kleurstaal"
-        />
+        // Het staal heeft zijn eigen opmaak: daarbinnen geldt de oude stijl.
+        <div className="oud">
+          <Staalbeeld
+            materiaal={{ kleur: optie.kleur ?? "#cccccc", foto: null, patroon: optie.patroon, voegkleur: optie.voegkleur }}
+            className="optie-foto kleurstaal"
+          />
+        </div>
       ) : null}
       {referentie ? (
-        <a href={referentie} target="_blank" rel="noreferrer" className="optie-referentie">
-          <img src={referentie} alt={`${optie.naam} in het echt`} loading="lazy" />
+        <a href={referentie} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-[0.85rem] underline-offset-2 hover:underline">
+          <img src={referentie} alt={`${optie.naam} in het echt`} loading="lazy" className="h-[54px] w-[72px] rounded-md object-cover" />
           <span>In het echt</span>
         </a>
       ) : null}
-      <h3>
+      <h3 className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-heading text-base font-semibold">
         {optie.naam}{" "}
-        {optie.id === keuze.gekozen_optie_id ? <span className="label-vlag goed">Gekozen</span> : null}
-        {optie.basis ? <span className="label-vlag">Basis</span> : null}
+        {optie.id === keuze.gekozen_optie_id ? <Vlag soort="goed">Gekozen</Vlag> : null}
+        {optie.basis ? <Vlag>Basis</Vlag> : null}
       </h3>
-      {leverancier ? <p className="hulp">{leverancier}</p> : null}
-      {optie.patroon ? <p className="hulp">{PATROONNAMEN[optie.patroon]} in 3D</p> : null}
+      {leverancier ? <Hulp>{leverancier}</Hulp> : null}
+      {optie.patroon ? <Hulp>{PATROONNAMEN[optie.patroon]} in 3D</Hulp> : null}
       <p>
         {optie.prijs === null ? (
-          <span className="hulp">Nog geen prijs</span>
+          <span className="text-xs text-muted-foreground">Nog geen prijs</span>
         ) : (
           <>
             {euroRond(optie.prijs)} {keuze.eenheid === "totaal" ? "" : EENHEIDNAMEN[keuze.eenheid]}
             {keuze.eenheid !== "totaal" && prijs?.kost !== null && prijs?.kost !== undefined ? (
-              <span className="hulp"> · {euroRond(prijs.kost)} in totaal</span>
+              <span className="text-xs text-muted-foreground"> · {euroRond(prijs.kost)} in totaal</span>
             ) : null}
           </>
         )}
       </p>
       {prijs?.meerprijs !== null && prijs?.meerprijs !== undefined && aantalOpties > 1 ? (
-        <p className={prijs.isReferentie ? "hulp" : "meerprijs"}>
+        <p className={prijs.isReferentie ? "text-xs text-muted-foreground" : "font-semibold"}>
           {prijs.isReferentie
             ? heeftBasis
               ? "De basis"
@@ -100,57 +112,59 @@ export function Optiekaart({
             : `${meerprijsTekst(prijs.meerprijs)} tegenover ${heeftBasis ? "de basis" : "de goedkoopste"}`}
         </p>
       ) : null}
-      {optie.opmerking ? <p className="hulp">{optie.opmerking}</p> : null}
+      {optie.opmerking ? <Hulp>{optie.opmerking}</Hulp> : null}
       {optie.url ? (
         <p>
-          <a href={optie.url} target="_blank" rel="noreferrer">
+          <a href={optie.url} target="_blank" rel="noreferrer" className={tekstlink}>
             Productpagina
           </a>
         </p>
       ) : null}
-      <p className="voorkeuren">
+      <p className="flex min-h-4 flex-wrap gap-1.5 text-destructive">
         {fans.length > 0 ? fans.map((voorkeur) => <span key={voorkeur.wie}>♥ {voorkeur.naam}</span>) : null}
       </p>
 
-      <form className="knoppenrij">
+      <form className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="id" value={optie.id} />
-        <button type="submit" className="stil" formAction={voorkeurActie.bind(null, huisId)}>
+        <Button type="submit" variant="outline" size="sm" formAction={voorkeurActie.bind(null, huisId)}>
           {mijnVoorkeur === optie.id ? "Niet meer mijn voorkeur" : "Mijn voorkeur"}
-        </button>
+        </Button>
         {optie.id !== keuze.gekozen_optie_id ? (
-          <BevestigKnop
+          <Bevestigknop
             vraag={`${optie.naam} definitief kiezen? Het komt in het beslissingslog.`}
             formAction={beslisActie.bind(null, huisId)}
-            className=""
+            variant="default"
+            size="sm"
           >
             Kies deze
-          </BevestigKnop>
+          </Bevestigknop>
         ) : null}
-        <button type="submit" className="stil" formAction={zetBasisActie.bind(null, huisId)}>
+        <Button type="submit" variant="outline" size="sm" formAction={zetBasisActie.bind(null, huisId)}>
           {optie.basis ? "Geen basis" : "Basis"}
-        </button>
+        </Button>
       </form>
 
       <Fotoknop huisId={huisId} optieId={optie.id} heeftFoto={!!optie.foto_bestand_id} />
 
-      <details className="optie-wijzigen">
-        <summary>Wijzigen</summary>
-        <form action={wijzigOptieActie.bind(null, huisId)}>
+      <Uitklap titel="Wijzigen">
+        <form action={wijzigOptieActie.bind(null, huisId)} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={optie.id} />
           <Optievelden optie={optie} eenheid={keuze.eenheid} partijen={partijen} voorvoegsel={`o${optie.id}`} />
-          <div className="knoppenrij">
-            <button type="submit">Bewaren</button>
+          <Knoppenrij>
+            <Button type="submit" size="sm">
+              Bewaren
+            </Button>
             {optie.foto_bestand_id ? (
-              <button type="submit" className="stil" formAction={verwijderFotoActie.bind(null, huisId)} formNoValidate>
+              <Button type="submit" variant="outline" size="sm" formAction={verwijderFotoActie.bind(null, huisId)} formNoValidate>
                 Foto weghalen
-              </button>
+              </Button>
             ) : null}
-            <BevestigKnop vraag={`${optie.naam} verwijderen?`} formAction={verwijderOptieActie.bind(null, huisId)}>
+            <Bevestigknop vraag={`${optie.naam} verwijderen?`} formAction={verwijderOptieActie.bind(null, huisId)} size="sm">
               Verwijderen
-            </BevestigKnop>
-          </div>
+            </Bevestigknop>
+          </Knoppenrij>
         </form>
-      </details>
+      </Uitklap>
     </article>
   );
 }

@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp, Tabelvoet } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   CATEGORIEEN_POST,
   CATEGORIENAMEN_POST,
@@ -27,8 +34,6 @@ import { datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import {
   bewaarFinancieringActie,
   boekInzendingInActie,
@@ -38,6 +43,7 @@ import {
 } from "./acties";
 import { Geen } from "./factuurlabel";
 import { Geldmenu } from "./geldmenu";
+import { Vlag, tekstlink, zacht } from "./opmaak";
 import { Postvelden, bedragVeld } from "./velden";
 
 export const dynamic = "force-dynamic";
@@ -58,86 +64,66 @@ function Posttabel({
   const som = totalen(standen, []);
   const open = standen.reduce((totaal, stand) => totaal + stand.open, 0);
   return (
-    <div className="tabel-omhulsel">
-      <table className="geldtabel">
-        <thead>
-          <tr>
-            <th>Post</th>
-            <th className="getal">Raming</th>
-            <th className="getal">Verwacht</th>
-            <th className="getal">Gefactureerd</th>
-            <th className="getal">Betaald</th>
-            <th className="getal">Te betalen</th>
-          </tr>
-        </thead>
-        <tbody>
-          {standen.map((stand) => {
-            const eigen = offertes.filter((offerte) => offerte.post_id === stand.post.id);
-            const wie = partijnaam(stand.gekozen?.partij_id ?? stand.post.partij_id);
-            return (
-              <tr key={stand.post.id}>
-                <td data-label="Post">
-                  <Link href={huispad(huisId, `/geld/${stand.post.id}`)}>{stand.post.naam}</Link>
-                  <div className="hulp">
-                    {stand.gekozen
-                      ? `offerte gekozen${wie ? `: ${wie}` : ""}`
-                      : eigen.length > 0
-                        ? `${meervoud(eigen.length, "offerte", "offertes")}, nog niet gekozen`
-                        : wie ?? "nog geen offerte"}
+    <Tabel>
+      <Tabelkop>
+        <Rij>
+          <Kopcel>Post</Kopcel>
+          <Kopcel getal>Raming</Kopcel>
+          <Kopcel getal>Verwacht</Kopcel>
+          <Kopcel getal>Gefactureerd</Kopcel>
+          <Kopcel getal>Betaald</Kopcel>
+          <Kopcel getal>Te betalen</Kopcel>
+        </Rij>
+      </Tabelkop>
+      <Tabelromp>
+        {standen.map((stand) => {
+          const eigen = offertes.filter((offerte) => offerte.post_id === stand.post.id);
+          const wie = partijnaam(stand.gekozen?.partij_id ?? stand.post.partij_id);
+          return (
+            <Rij key={stand.post.id}>
+              <Cel>
+                <Link href={huispad(huisId, `/geld/${stand.post.id}`)} className="font-semibold underline-offset-4 hover:underline">
+                  {stand.post.naam}
+                </Link>
+                <div className={zacht}>
+                  {stand.gekozen
+                    ? `offerte gekozen${wie ? `: ${wie}` : ""}`
+                    : eigen.length > 0
+                      ? `${meervoud(eigen.length, "offerte", "offertes")}, nog niet gekozen`
+                      : wie ?? "nog geen offerte"}
+                </div>
+              </Cel>
+              <Cel getal>{stand.post.raming === null ? <Geen /> : euroRond(stand.post.raming)}</Cel>
+              <Cel getal>
+                {stand.verwacht === 0 && stand.post.raming === null ? <Geen /> : euroRond(stand.verwacht)}
+                {stand.afwijking ? (
+                  <div className="mt-0.5 flex justify-end">
+                    <Vlag soort={stand.afwijking > 0 ? "let-op" : "goed"}>{meerprijsTekst(stand.afwijking)}</Vlag>
                   </div>
-                </td>
-                <td data-label="Raming" className="getal">
-                  {stand.post.raming === null ? <Geen /> : euroRond(stand.post.raming)}
-                </td>
-                <td data-label="Verwacht" className="getal">
-                  {stand.verwacht === 0 && stand.post.raming === null ? <Geen /> : euroRond(stand.verwacht)}
-                  {stand.afwijking ? (
-                    <div>
-                      <span className={`label-vlag ${stand.afwijking > 0 ? "let-op" : "goed"}`}>
-                        {meerprijsTekst(stand.afwijking)}
-                      </span>
-                    </div>
-                  ) : null}
-                </td>
-                <td data-label="Gefactureerd" className="getal">
-                  {stand.gefactureerd === 0 ? <Geen /> : euroRond(stand.gefactureerd)}
-                </td>
-                <td data-label="Betaald" className="getal">
-                  {stand.betaald === 0 ? <Geen /> : euroRond(stand.betaald)}
-                </td>
-                <td data-label="Te betalen" className="getal">
-                  {stand.open === 0 ? <Geen /> : euroRond(stand.open)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        {standen.length > 1 ? (
-          <tfoot>
-            <tr>
-              <td data-label="">
-                <strong>Samen</strong>
-              </td>
-              <td data-label="Raming" className="getal">
-                {euroRond(som.raming)}
-              </td>
-              <td data-label="Verwacht" className="getal">
-                {euroRond(som.verwacht)}
-              </td>
-              <td data-label="Gefactureerd" className="getal">
-                {euroRond(som.gefactureerd)}
-              </td>
-              <td data-label="Betaald" className="getal">
-                {euroRond(som.betaald)}
-              </td>
-              <td data-label="Te betalen" className="getal">
-                {euroRond(open)}
-              </td>
-            </tr>
-          </tfoot>
-        ) : null}
-      </table>
-    </div>
+                ) : null}
+              </Cel>
+              <Cel getal>{stand.gefactureerd === 0 ? <Geen /> : euroRond(stand.gefactureerd)}</Cel>
+              <Cel getal>{stand.betaald === 0 ? <Geen /> : euroRond(stand.betaald)}</Cel>
+              <Cel getal>{stand.open === 0 ? <Geen /> : euroRond(stand.open)}</Cel>
+            </Rij>
+          );
+        })}
+      </Tabelromp>
+      {standen.length > 1 ? (
+        <Tabelvoet>
+          <Rij>
+            <Cel>
+              <strong>Samen</strong>
+            </Cel>
+            <Cel getal>{euroRond(som.raming)}</Cel>
+            <Cel getal>{euroRond(som.verwacht)}</Cel>
+            <Cel getal>{euroRond(som.gefactureerd)}</Cel>
+            <Cel getal>{euroRond(som.betaald)}</Cel>
+            <Cel getal>{euroRond(open)}</Cel>
+          </Rij>
+        </Tabelvoet>
+      ) : null}
+    </Tabel>
   );
 }
 
@@ -162,10 +148,10 @@ export default async function Geldpagina({
     ]);
   } catch (fout) {
     return (
-      <>
-        <h1>Geld</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel="Geld" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -187,81 +173,77 @@ export default async function Geldpagina({
   const verschil = totaal.verwacht - totaal.raming;
 
   return (
-    <>
-      <h1>Geld</h1>
-      <p className="inleiding">
-        Wat het huis kost: per post de raming, de offertes, de meer- en minwerken en de facturen. Alle bedragen zijn
-        inclusief btw.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Geld"
+        onder="Wat het huis kost: per post de raming, de offertes, de meer- en minwerken en de facturen. Alle bedragen zijn inclusief btw."
+      />
 
       <Geldmenu huisId={huis.id} actief="posten" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {inzendingen.length > 0 ? (
-        <section id="inzendingen" className="melding info">
-          <p>
-            <strong>Ingestuurd via een link</strong>
-          </p>
-          <ul className="inzendingen">
+        <Paneel titel="Ingestuurd via een link" id="inzendingen">
+          <ul className="flex flex-col divide-y">
             {inzendingen.map((inzending) => {
               const soort = inzending.soort === "offerte" ? "offerte" : "factuur";
               const voorstel = postVoorstel(inzending.partij_id, soort, g.posten, g.offertes);
               return (
-                <li key={inzending.id}>
+                <li key={inzending.id} className="flex flex-col gap-1.5 py-3 text-sm first:pt-0 last:pb-0">
                   <div>
                     {partijnaam(inzending.partij_id) ?? "Een partij"}:{" "}
                     <strong>
                       {soort === "offerte" ? "offerte" : `factuur${inzending.nummer ? ` ${inzending.nummer}` : ""}`}
                       {inzending.bedrag !== null ? ` van ${euroBedrag(inzending.bedrag)}` : ""}
                     </strong>
-                    <span className="hulp">
+                    <span className={zacht}>
                       {inzending.datum ? ` · ${korteDatum(inzending.datum, nu)}` : ""}
                       {inzending.vervaldag ? ` · te betalen tegen ${korteDatum(inzending.vervaldag, nu)}` : ""} · ingestuurd{" "}
                       {datumTijd(inzending.created_at)}
                     </span>
                   </div>
-                  {inzending.opmerking ? <div className="hulp">&quot;{inzending.opmerking}&quot;</div> : null}
-                  <form action={boekInzendingInActie.bind(null, huis.id)} className="knoppenrij">
+                  {inzending.opmerking ? <div className={zacht}>&quot;{inzending.opmerking}&quot;</div> : null}
+                  <form action={boekInzendingInActie.bind(null, huis.id)} className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="inzending_id" value={inzending.id} />
-                    <select name="post_id" aria-label="Post" defaultValue={voorstel ?? ""} required={soort === "offerte"}>
-                      <option value="">{soort === "offerte" ? "— kies de post —" : "— geen post —"}</option>
+                    <NativeSelect name="post_id" aria-label="Post" defaultValue={voorstel ?? ""} required={soort === "offerte"} className="max-w-full">
+                      <NativeSelectOption value="">{soort === "offerte" ? "— kies de post —" : "— geen post —"}</NativeSelectOption>
                       {g.posten.map((post) => (
-                        <option key={post.id} value={post.id}>
+                        <NativeSelectOption key={post.id} value={post.id}>
                           {post.naam}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                    <button type="submit">Inboeken als {soort}</button>
+                    </NativeSelect>
+                    <Button type="submit">Inboeken als {soort}</Button>
                     <a
-                      className="knop stil"
+                      className={buttonVariants({ variant: "outline" })}
                       href={`/api/bouw/document/${inzending.bestand_id}?huis=${huis.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       PDF
                     </a>
-                    <BevestigKnop
+                    <Bevestigknop
                       vraag="Deze inzending negeren? Het bestand wordt verwijderd."
                       formAction={negeerGeldinzendingActie.bind(null, huis.id)}
-                      className="stil"
+                      variant="outline"
                     >
                       Negeren
-                    </BevestigKnop>
+                    </Bevestigknop>
                   </form>
                 </li>
               );
             })}
           </ul>
-          {g.posten.length === 0 ? <p className="hulp">Maak eerst de posten aan: een offerte hoort altijd bij een post.</p> : null}
-        </section>
+          {g.posten.length === 0 ? <Hulp className="mt-3">Maak eerst de posten aan: een offerte hoort altijd bij een post.</Hulp> : null}
+        </Paneel>
       ) : null}
 
       {dringend.length > 0 ? (
-        <div className={`melding ${teLaat.length > 0 ? "fout" : "let-op"}`}>
+        <Melding soort={teLaat.length > 0 ? "fout" : "let-op"}>
           <p>
             <strong>Te betalen</strong>
           </p>
-          <ul>
+          <ul className="my-1 flex list-disc flex-col gap-0.5 pl-5">
             {dringend.map(({ factuur, vervaldag, dagen }) => (
               <li key={factuur.id}>
                 {hoofdletter(factuurWat(factuur, partijnaam(factuur.partij_id)))}:{" "}
@@ -270,137 +252,127 @@ export default async function Geldpagina({
             ))}
           </ul>
           <p>
-            <Link href={huispad(huis.id, "/geld/facturen")}>Naar de facturen</Link>
+            <Link href={huispad(huis.id, "/geld/facturen")} className={tekstlink}>
+              Naar de facturen
+            </Link>
           </p>
-        </div>
+        </Melding>
       ) : null}
 
-      <div className="tegels">
-        <div className="tegel">
-          <div className="label">Raming</div>
-          <div className="waarde">{euroRond(totaal.raming)}</div>
-          <div className="bij">{g.posten.length === 0 ? "nog geen posten" : meervoud(g.posten.length, "post", "posten")}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Verwacht</div>
-          <div className="waarde">{euroRond(totaal.verwacht)}</div>
-          <div className="bij">
+      <Tegels kolommen={3}>
+        <Tegel naam="Raming" waarde={euroRond(totaal.raming)}>
+          <span>{g.posten.length === 0 ? "nog geen posten" : meervoud(g.posten.length, "post", "posten")}</span>
+        </Tegel>
+        <Tegel naam="Verwacht" waarde={euroRond(totaal.verwacht)}>
+          <span>
             {totaal.raming === 0
               ? "uit offertes en facturen"
               : Math.round(verschil) === 0
                 ? "zoals geraamd"
                 : `${euroRond(Math.abs(verschil))} ${verschil > 0 ? "boven" : "onder"} de raming`}
-          </div>
-        </div>
-        <div className="tegel">
-          <div className="label">Gefactureerd</div>
-          <div className="waarde">{euroRond(totaal.gefactureerd)}</div>
-          <div className="bij">waarvan {euroRond(totaal.betaald)} betaald</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Te betalen</div>
-          <div className="waarde">{euroRond(totaal.open)}</div>
-          <div className="bij">
+          </span>
+        </Tegel>
+        <Tegel naam="Gefactureerd" waarde={euroRond(totaal.gefactureerd)}>
+          <span>waarvan {euroRond(totaal.betaald)} betaald</span>
+        </Tegel>
+        <Tegel naam="Te betalen" waarde={euroRond(totaal.open)}>
+          <span>
             {open.length === 0
               ? "niets open"
               : `${meervoud(open.length, "factuur", "facturen")}${teLaat.length > 0 ? `, ${teLaat.length} te laat` : ""}`}
-          </div>
-        </div>
-        <div className="tegel">
-          <div className="label">Nog te factureren</div>
-          <div className="waarde">{euroRond(totaal.nogTeFactureren)}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Krediet</div>
-          <div className="waarde">{krediet.beschikbaar === null ? "—" : euroRond(krediet.beschikbaar)}</div>
-          <div className="bij">
-            {krediet.krediet === null ? "nog niet ingevuld" : `beschikbaar, van ${euroRond(krediet.krediet)}`}
-          </div>
-        </div>
-      </div>
+          </span>
+        </Tegel>
+        <Tegel naam="Nog te factureren" waarde={euroRond(totaal.nogTeFactureren)} />
+        <Tegel naam="Krediet" waarde={krediet.beschikbaar === null ? "—" : euroRond(krediet.beschikbaar)}>
+          <span>{krediet.krediet === null ? "nog niet ingevuld" : `beschikbaar, van ${euroRond(krediet.krediet)}`}</span>
+        </Tegel>
+      </Tegels>
 
       {g.posten.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen posten.</p>
-          <form action={voegStandaardpostenToeActie.bind(null, huis.id)}>
-            <button type="submit">Begin met de gewone posten</button>
-          </form>
-          <p className="hulp" style={{ marginTop: 8 }}>
-            De architect, de studies, de vergunning, de ruwbouw, de technieken, de afwerking en de aansluitingen (
-            {STANDAARDPOSTEN.length} in totaal). Daarna vul je per post een raming in. Wat je niet nodig hebt,
-            verwijder je gewoon.
-          </p>
-        </div>
+        <Paneel>
+          <div className="flex flex-col items-start gap-2">
+            <Leeg>Nog geen posten.</Leeg>
+            <form action={voegStandaardpostenToeActie.bind(null, huis.id)}>
+              <Button type="submit">Begin met de gewone posten</Button>
+            </form>
+            <Hulp>
+              De architect, de studies, de vergunning, de ruwbouw, de technieken, de afwerking en de aansluitingen (
+              {STANDAARDPOSTEN.length} in totaal). Daarna vul je per post een raming in. Wat je niet nodig hebt,
+              verwijder je gewoon.
+            </Hulp>
+          </div>
+        </Paneel>
       ) : (
         groepen.map((groep) => (
-          <section key={groep.categorie}>
-            <h2>{CATEGORIENAMEN_POST[groep.categorie]}</h2>
+          <Paneel key={groep.categorie} titel={CATEGORIENAMEN_POST[groep.categorie]}>
             <Posttabel huisId={huis.id} standen={groep.standen} offertes={g.offertes} partijnaam={partijnaam} />
-          </section>
+          </Paneel>
         ))
       )}
 
       {zonderPost.length > 0 ? (
-        <p className="hulp">
+        <Hulp>
           Daarnaast {meervoud(zonderPost.length, "factuur", "facturen")} zonder post (
           {euroRond(zonderPost.reduce((totaal, factuur) => totaal + factuur.bedrag, 0))}). Die tellen mee in de tegels.{" "}
-          <Link href={huispad(huis.id, "/geld/facturen")}>Naar de facturen</Link>
-        </p>
+          <Link href={huispad(huis.id, "/geld/facturen")} className={tekstlink}>
+            Naar de facturen
+          </Link>
+        </Hulp>
       ) : null}
 
-      <p className="hulp">
+      <Hulp>
         Verwacht is de gekozen offerte met de aanvaarde meer- en minwerken, of zolang er niets gekozen is de raming.
         Wat al gefactureerd is, telt altijd.
-      </p>
+      </Hulp>
 
-      <hr className="scheiding" />
-
-      <h2>Post toevoegen</h2>
-      <form action={voegPostToeActie.bind(null, huis.id)} className="kaart">
-        <Postvelden partijen={g.partijen} planning={g.planning} voorvoegsel="nieuw" />
-        <p className="hulp">
-          Met een taak in de planning weet de kasplanning wanneer het geld nodig is.
-        </p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
+      <Paneel titel="Post toevoegen">
+        <form action={voegPostToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Postvelden partijen={g.partijen} planning={g.planning} voorvoegsel="nieuw" />
+          <Hulp>Met een taak in de planning weet de kasplanning wanneer het geld nodig is.</Hulp>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
 
       {g.posten.length > 0 && ontbrekend.length > 0 ? (
-        <form action={voegStandaardpostenToeActie.bind(null, huis.id)} className="hulp" style={{ marginTop: 12 }}>
+        <form action={voegStandaardpostenToeActie.bind(null, huis.id)} className={zacht}>
           Nog niet in de lijst: {ontbrekend.map((standaard) => standaard.naam).join(", ")}.{" "}
-          <button type="submit" className="link">
+          <Button type="submit" variant="link" className="inline h-auto p-0 text-xs whitespace-normal">
             Zet ze erbij
-          </button>
+          </Button>
         </form>
       ) : null}
 
-      <h2 id="financiering">Financiering</h2>
-      <form action={bewaarFinancieringActie.bind(null, huis.id)} className="kaart">
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="krediet">Bouwkrediet (€)</label>
-            <input id="krediet" name="krediet" inputMode="decimal" defaultValue={bedragVeld(g.krediet)} placeholder="300.000" />
-          </div>
-          <div>
-            <label htmlFor="eigen-inbreng">Eigen inbreng (€)</label>
-            <input
-              id="eigen-inbreng"
-              name="eigen_inbreng"
-              inputMode="decimal"
-              defaultValue={bedragVeld(g.eigenInbreng)}
-              placeholder="80.000"
-            />
-          </div>
-        </div>
-        <p className="hulp">
-          De kasplanning laat eerst de eigen inbreng opgaan, dan het krediet. Wat je van het krediet opneemt, noteer je
-          bij <Link href={huispad(huis.id, "/geld/facturen#krediet")}>Facturen</Link>.
-        </p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Bewaren</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Financiering" id="financiering">
+        <form action={bewaarFinancieringActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Veldenrij>
+            <Veld naam="Bouwkrediet (€)" voor="krediet">
+              <Input id="krediet" name="krediet" inputMode="decimal" defaultValue={bedragVeld(g.krediet)} placeholder="300.000" />
+            </Veld>
+            <Veld naam="Eigen inbreng (€)" voor="eigen-inbreng">
+              <Input
+                id="eigen-inbreng"
+                name="eigen_inbreng"
+                inputMode="decimal"
+                defaultValue={bedragVeld(g.eigenInbreng)}
+                placeholder="80.000"
+              />
+            </Veld>
+          </Veldenrij>
+          <Hulp>
+            De kasplanning laat eerst de eigen inbreng opgaan, dan het krediet. Wat je van het krediet opneemt, noteer je
+            bij{" "}
+            <Link href={huispad(huis.id, "/geld/facturen#krediet")} className={tekstlink}>
+              Facturen
+            </Link>
+            .
+          </Hulp>
+          <Button type="submit" className="self-start">
+            Bewaren
+          </Button>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

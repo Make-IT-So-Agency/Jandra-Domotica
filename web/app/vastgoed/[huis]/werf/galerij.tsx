@@ -19,21 +19,21 @@ export function Galerij({
   ruimtenaam: (ruimteId: number | null) => string | null;
 }) {
   return (
-    <ul className="galerij">
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 breed:grid-cols-4">
       {fotos.map((foto) => {
         const url = urls.get(foto.id);
         const bij = foto.onderschrift ?? ruimtenaam(foto.ruimte_id) ?? uur(foto.genomen_op);
         return (
-          <li key={foto.id}>
-            <Link href={huispad(huisId, `/werf/foto/${foto.id}`)} title={bij}>
+          <li key={foto.id} className="min-w-0">
+            <Link href={huispad(huisId, `/werf/foto/${foto.id}`)} title={bij} className="block">
               {url ? (
                 // Een gewone img: de URL is ondertekend en vervalt, daar valt niets aan te optimaliseren.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={bij} loading="lazy" decoding="async" />
+                <img src={url} alt={bij} loading="lazy" decoding="async" className="aspect-square w-full rounded-lg border bg-vlak object-cover" />
               ) : (
-                <span className="galerij-leeg">foto</span>
+                <span className="grid aspect-square w-full place-items-center rounded-lg border bg-vlak text-sm text-muted-foreground">foto</span>
               )}
-              <span className="galerij-bij">{bij}</span>
+              <span className="mt-1 block truncate text-xs text-muted-foreground">{bij}</span>
             </Link>
           </li>
         );

@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { leesbareGrootte } from "@/lib/bouw/bestanden";
 import { alsBestaand } from "@/lib/bouw/dossier-inlezen";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
@@ -23,8 +30,6 @@ import { datum, datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { downloadInzendingActie, negeerInzendingActie, voegPlanToeActie } from "./acties";
 import { DossierLader } from "./dossier-lader";
 import { Omzetoproep } from "./omzetten/oproep";
@@ -66,10 +71,10 @@ export default async function Plannenpagina({
     omgezet = omzetstand(omzettingen);
   } catch (fout) {
     return (
-      <>
-        <h1>Plannen</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Plannen" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
   const verdiepingVan = new Map(verdiepingen.map((v) => [v.id, v]));
@@ -81,185 +86,177 @@ export default async function Plannenpagina({
   const { open: nogOmTeZetten, verouderd } = teDoen(plannen, verdiepingen, gebouwen, omgezet.bevestigd, omgezet.oud);
 
   return (
-    <>
-      <h1>Plannen</h1>
-      <p className="inleiding">
-        De plannen van de architect, elk met zijn versies. Het dossier met alle bladen lees je in
-        één keer in: de app stelt per blad een plan voor, en een volgend dossier wordt een nieuwe
-        versie van dezelfde plannen.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Plannen"
+        onder="De plannen van de architect, elk met zijn versies. Het dossier met alle bladen lees je in één keer in: de app stelt per blad een plan voor, en een volgend dossier wordt een nieuwe versie van dezelfde plannen."
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
       <Omzetoproep huisId={huis.id} aantal={nogOmTeZetten} verouderd={verouderd} />
 
       {inzendingen.length > 0 ? (
-        <section id="inzendingen" className="melding info">
-          <p>
-            <strong>Ingestuurd via een link</strong>
-          </p>
-          <ul className="inzendingen">
+        <Paneel titel="Ingestuurd via een link" id="inzendingen">
+          <ul className="flex flex-col divide-y">
             {inzendingen.map((inzending) => {
               const bestand = bestandVan.get(inzending.bestand_id);
               return (
-                <li key={inzending.id}>
-                  <div>
+                <li key={inzending.id} className="flex flex-col gap-2 py-3 text-sm first:pt-0 last:pb-0">
+                  <div className="[overflow-wrap:anywhere]">
                     {partijnaam(inzending.partij_id)}: <strong>{bestand?.oorspronkelijke_naam ?? "bestand"}</strong>
-                    <span className="hulp">
+                    <span className="text-xs text-muted-foreground">
                       {" "}
                       · {datumTijd(inzending.created_at)}
                       {bestand?.grootte_bytes ? ` · ${leesbareGrootte(bestand.grootte_bytes)}` : ""}
                     </span>
                   </div>
-                  {inzending.opmerking ? <div className="hulp">"{inzending.opmerking}"</div> : null}
-                  <form className="knoppenrij">
+                  {inzending.opmerking ? <div className="text-xs text-muted-foreground">"{inzending.opmerking}"</div> : null}
+                  <form className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={inzending.id} />
-                    <Link className="knop" href={huispad(huis.id, `/plannen?inzending=${inzending.id}#dossier`)}>
+                    <Link className={buttonVariants({ size: "sm" })} href={huispad(huis.id, `/plannen?inzending=${inzending.id}#dossier`)}>
                       Inlezen
                     </Link>
-                    <button type="submit" className="stil" formAction={downloadInzendingActie.bind(null, huis.id)} formNoValidate>
+                    <Button type="submit" variant="outline" size="sm" formAction={downloadInzendingActie.bind(null, huis.id)} formNoValidate>
                       Downloaden
-                    </button>
-                    <BevestigKnop
+                    </Button>
+                    <Bevestigknop
                       vraag="Deze inzending negeren? Het bestand wordt verwijderd."
                       formAction={negeerInzendingActie.bind(null, huis.id)}
-                      className="stil"
+                      variant="outline"
+                      size="sm"
                     >
                       Negeren
-                    </BevestigKnop>
+                    </Bevestigknop>
                   </form>
                 </li>
               );
             })}
           </ul>
-        </section>
+        </Paneel>
       ) : null}
 
       {plannen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen plannen. Lees hieronder het dossier van de architect in.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen plannen. Lees hieronder het dossier van de architect in.</Leeg>
+        </Paneel>
       ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Plan</th>
-                <th>Soort</th>
-                <th>Gebouw</th>
-                <th>Verdieping</th>
-                <th>Laatste versie</th>
-                <th className="getal">Versies</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Plan</Kopcel>
+                <Kopcel>Soort</Kopcel>
+                <Kopcel>Gebouw</Kopcel>
+                <Kopcel>Verdieping</Kopcel>
+                <Kopcel>Laatste versie</Kopcel>
+                <Kopcel getal>Versies</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {gesorteerd.map((plan) => {
                 const laatste = plan.versies.at(-1);
                 return (
-                  <tr key={plan.id}>
-                    <td data-label="Plan">
-                      <Link href={huispad(huis.id, `/plannen/${plan.id}`)}>{plan.titel}</Link>
-                    </td>
-                    <td data-label="Soort">{PLANNAMEN[plan.soort]}</td>
-                    <td data-label="Gebouw">
-                      {plan.gebouw_id ? (gebouwVan.get(plan.gebouw_id) ?? "—") : "hele project"}
-                    </td>
-                    <td data-label="Verdieping">
-                      {plan.verdieping_id ? (verdiepingVan.get(plan.verdieping_id)?.naam ?? "—") : "—"}
-                    </td>
-                    <td data-label="Laatste versie">
-                      {laatste ? `${laatste.label}${laatste.datum ? ` · ${datum(laatste.datum)}` : ""}` : "nog geen"}
-                    </td>
-                    <td data-label="Versies" className="getal">
-                      {plan.versies.length}
-                    </td>
-                  </tr>
+                  <Rij key={plan.id}>
+                    <Cel>
+                      <Link href={huispad(huis.id, `/plannen/${plan.id}`)} className="font-medium underline underline-offset-2">
+                        {plan.titel}
+                      </Link>
+                    </Cel>
+                    <Cel>{PLANNAMEN[plan.soort]}</Cel>
+                    <Cel>{plan.gebouw_id ? (gebouwVan.get(plan.gebouw_id) ?? "—") : "hele project"}</Cel>
+                    <Cel>{plan.verdieping_id ? (verdiepingVan.get(plan.verdieping_id)?.naam ?? "—") : "—"}</Cel>
+                    <Cel>{laatste ? `${laatste.label}${laatste.datum ? ` · ${datum(laatste.datum)}` : ""}` : "nog geen"}</Cel>
+                    <Cel getal>{plan.versies.length}</Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       )}
 
-      <h2 id="dossier">Dossier inlezen</h2>
-      <DossierLader
-        key={gekozen?.id ?? "eigen"}
-        huisId={huis.id}
-        inzending={
-          gekozen
-            ? {
-                id: gekozen.id,
-                naam: bestandVan.get(gekozen.bestand_id)?.oorspronkelijke_naam ?? "dossier.pdf",
-                door: partijnaam(gekozen.partij_id),
-              }
-            : undefined
-        }
-        bestaand={{
-          plannen: alsBestaand(plannen, gebouwen),
-          gebouwen: gebouwen.map((g) => g.naam),
-          verdiepingen: verdiepingen.map((v) => ({ gebouw: gebouwVan.get(v.gebouw_id) ?? "", naam: v.naam })),
-        }}
-      />
+      {/* Het anker #dossier: hier springen de knop "Inlezen" en het dossier zelf naartoe. */}
+      <h2 id="dossier" className="mt-2 font-heading text-lg leading-tight font-semibold">
+        Dossier inlezen
+      </h2>
+      <div className="oud min-w-0">
+        <DossierLader
+          key={gekozen?.id ?? "eigen"}
+          huisId={huis.id}
+          inzending={
+            gekozen
+              ? {
+                  id: gekozen.id,
+                  naam: bestandVan.get(gekozen.bestand_id)?.oorspronkelijke_naam ?? "dossier.pdf",
+                  door: partijnaam(gekozen.partij_id),
+                }
+              : undefined
+          }
+          bestaand={{
+            plannen: alsBestaand(plannen, gebouwen),
+            gebouwen: gebouwen.map((g) => g.naam),
+            verdiepingen: verdiepingen.map((v) => ({ gebouw: gebouwVan.get(v.gebouw_id) ?? "", naam: v.naam })),
+          }}
+        />
+      </div>
 
-      <hr className="scheiding" />
-
-      <h2>Eén plan toevoegen</h2>
-      <form action={voegPlanToeActie.bind(null, huis.id)} className="kaart">
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="titel">Titel</label>
-            <input id="titel" name="titel" required placeholder="Grondplan gelijkvloers" />
-          </div>
-          <div>
-            <label htmlFor="soort">Soort</label>
-            <select id="soort" name="soort" defaultValue="grondplan">
-              {SOORTEN_PLAN.map((s) => (
-                <option key={s} value={s}>
-                  {PLANNAMEN[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="gebouw_id">Gebouw</label>
-            <select id="gebouw_id" name="gebouw_id" defaultValue={gebouwen[0]?.id ?? ""}>
-              {gebouwen.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.naam}
-                </option>
-              ))}
-              <option value="">Hele project</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="verdieping_id">Verdieping</label>
-            <select id="verdieping_id" name="verdieping_id" defaultValue="">
-              <option value="">Geen</option>
-              {sorteerVerdiepingen(verdiepingen, gebouwen).map((v) => (
-                <option key={v.id} value={v.id}>
-                  {verdiepingNaam(v, gebouwen)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="veldenrij">
-          <div style={{ gridColumn: "1 / -1" }}>
-            <label htmlFor="opmerking">Opmerking</label>
-            <input id="opmerking" name="opmerking" />
-          </div>
-        </div>
-        <p className="hulp" style={{ marginBottom: 12 }}>
-          {verdiepingen.length === 0 ? (
-            <>
-              Een grondplan hoort bij een verdieping. Maak die eerst aan bij{" "}
-              <Link href={huispad(huis.id, "/verdiepingen")}>Verdiepingen</Link>.
-            </>
-          ) : (
-            "Bij een plan op een verdieping volgt het gebouw uit de verdieping."
-          )}
-        </p>
-        <button type="submit">Plan aanmaken</button>
-      </form>
-    </>
+      <Paneel titel="Eén plan toevoegen" id="toevoegen">
+        <form action={voegPlanToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Veldenrij>
+            <Veld naam="Titel" voor="titel">
+              <Input id="titel" name="titel" required placeholder="Grondplan gelijkvloers" />
+            </Veld>
+            <Veld naam="Soort" voor="soort">
+              <NativeSelect id="soort" name="soort" defaultValue="grondplan">
+                {SOORTEN_PLAN.map((s) => (
+                  <NativeSelectOption key={s} value={s}>
+                    {PLANNAMEN[s]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Veld>
+            <Veld naam="Gebouw" voor="gebouw_id">
+              <NativeSelect id="gebouw_id" name="gebouw_id" defaultValue={gebouwen[0]?.id ?? ""}>
+                {gebouwen.map((g) => (
+                  <NativeSelectOption key={g.id} value={g.id}>
+                    {g.naam}
+                  </NativeSelectOption>
+                ))}
+                <NativeSelectOption value="">Hele project</NativeSelectOption>
+              </NativeSelect>
+            </Veld>
+            <Veld naam="Verdieping" voor="verdieping_id">
+              <NativeSelect id="verdieping_id" name="verdieping_id" defaultValue="">
+                <NativeSelectOption value="">Geen</NativeSelectOption>
+                {sorteerVerdiepingen(verdiepingen, gebouwen).map((v) => (
+                  <NativeSelectOption key={v.id} value={v.id}>
+                    {verdiepingNaam(v, gebouwen)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Veld>
+          </Veldenrij>
+          <Veld naam="Opmerking" voor="opmerking">
+            <Input id="opmerking" name="opmerking" />
+          </Veld>
+          <Hulp>
+            {verdiepingen.length === 0 ? (
+              <>
+                Een grondplan hoort bij een verdieping. Maak die eerst aan bij{" "}
+                <Link href={huispad(huis.id, "/verdiepingen")} className="underline underline-offset-2">
+                  Verdiepingen
+                </Link>
+                .
+              </>
+            ) : (
+              "Bij een plan op een verdieping volgt het gebouw uit de verdieping."
+            )}
+          </Hulp>
+          <Knoppenrij>
+            <Button type="submit">Plan aanmaken</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

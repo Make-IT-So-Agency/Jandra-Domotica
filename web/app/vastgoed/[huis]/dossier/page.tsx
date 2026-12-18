@@ -1,6 +1,12 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { korteDatum, vandaag } from "@/lib/bouw/kalender";
@@ -12,10 +18,9 @@ import type { Partij } from "@/lib/bouw/types";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
 import { Documentveld } from "../geld/documentveld";
+import { tekstlink, zacht } from "../geld/opmaak";
 import { Partijkeuze } from "../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderDocumentActie, voegDocumentToeActie, wijzigDocumentActie } from "./acties";
 import { Dossiermenu } from "./dossiermenu";
 
@@ -27,33 +32,29 @@ const VERWACHT = ["as_built", "arei", "epb", "pid"] as const;
 function Documentvelden({ document, partijen, voorvoegsel }: { document?: Dossierdocument; partijen: Partij[]; voorvoegsel: string }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-soort`}>Wat</label>
-          <select id={`${voorvoegsel}-soort`} name="soort" defaultValue={document?.soort ?? "handleiding"}>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Wat" voor={`${voorvoegsel}-soort`}>
+          <NativeSelect id={`${voorvoegsel}-soort`} name="soort" defaultValue={document?.soort ?? "handleiding"}>
             {SOORTEN_DOCUMENT.map((soort) => (
-              <option key={soort} value={soort}>
+              <NativeSelectOption key={soort} value={soort}>
                 {DOCUMENTNAMEN[soort]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-titel`}>Titel</label>
-          <input id={`${voorvoegsel}-titel`} name="titel" defaultValue={document?.titel ?? ""} required maxLength={200} placeholder="Handleiding warmtepomp" />
-        </div>
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Titel" voor={`${voorvoegsel}-titel`}>
+          <Input id={`${voorvoegsel}-titel`} name="titel" defaultValue={document?.titel ?? ""} required maxLength={200} placeholder="Handleiding warmtepomp" />
+        </Veld>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Van" partijen={partijen} gekozen={document?.partij_id} />
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-datum`}>Datum</label>
-          <input id={`${voorvoegsel}-datum`} name="datum" type="date" defaultValue={document?.datum ?? ""} />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={document?.opmerking ?? ""} />
-        </div>
-      </div>
+      </Veldenrij>
+      <Veldenrij>
+        <Veld naam="Datum" voor={`${voorvoegsel}-datum`}>
+          <Input id={`${voorvoegsel}-datum`} name="datum" type="date" defaultValue={document?.datum ?? ""} />
+        </Veld>
+        <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+          <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={document?.opmerking ?? ""} />
+        </Veld>
+      </Veldenrij>
     </>
   );
 }
@@ -77,98 +78,97 @@ export default async function Dossierpagina({
   const teWijzigen = documenten.find((d) => d.id === leesId(gevraagd ?? ""));
 
   return (
-    <>
-      <h1>Woningdossier</h1>
-      <p className="inleiding">
-        Alles wat bij het huis hoort, voor nu en voor later: de plannen zoals er gebouwd is, de keuring van de
-        elektriciteit, de EPB, het postinterventiedossier, handleidingen en garantiebewijzen.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Woningdossier"
+        onder="Alles wat bij het huis hoort, voor nu en voor later: de plannen zoals er gebouwd is, de keuring van de elektriciteit, de EPB, het postinterventiedossier, handleidingen en garantiebewijzen."
+      />
 
       <Dossiermenu huisId={huis.id} actief="/dossier" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {ontbreekt.length > 0 ? (
-        <div className="melding info">
+        <Melding soort="info">
           <p>
             <strong>Nog niet in het dossier</strong>
           </p>
-          <ul>
+          <ul className="my-1 flex list-disc flex-col gap-0.5 pl-5">
             {ontbreekt.map((soortDocument) => (
               <li key={soortDocument}>
                 {DOCUMENTNAMEN[soortDocument]}
-                {DOCUMENTUITLEG[soortDocument] ? <span className="hulp">: {DOCUMENTUITLEG[soortDocument]}</span> : null}
+                {DOCUMENTUITLEG[soortDocument] ? <span className={zacht}>: {DOCUMENTUITLEG[soortDocument]}</span> : null}
               </li>
             ))}
           </ul>
-          <p className="hulp">Die krijg je bij en na de oplevering, van de architect, de elektricien, de EPB-verslaggever en de veiligheidscoördinator.</p>
-        </div>
+          <Hulp>Die krijg je bij en na de oplevering, van de architect, de elektricien, de EPB-verslaggever en de veiligheidscoördinator.</Hulp>
+        </Melding>
       ) : null}
 
       {teWijzigen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{teWijzigen.titel}</h2>
-          <form action={wijzigDocumentActie.bind(null, huis.id)}>
+        <Paneel titel={teWijzigen.titel} id="wijzigen">
+          <form action={wijzigDocumentActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="document_id" value={teWijzigen.id} />
             <Documentvelden document={teWijzigen} partijen={partijen} voorvoegsel="wijzig" />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
                 vraag={`${teWijzigen.titel} uit het dossier halen, met de PDF?`}
                 formAction={verwijderDocumentActie.bind(null, huis.id)}
               >
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/dossier")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/dossier")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-        </section>
+        </Paneel>
       ) : null}
 
       {documenten.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Het dossier is nog leeg.</p>
-        </div>
+        <Paneel>
+          <Leeg>Het dossier is nog leeg.</Leeg>
+        </Paneel>
       ) : (
         SOORTEN_DOCUMENT.filter((s) => documenten.some((d) => d.soort === s)).map((soortDocument) => (
-          <section key={soortDocument}>
-            <h2>{DOCUMENTNAMEN[soortDocument]}</h2>
-            <ul className="documentenlijst">
+          <Paneel key={soortDocument} titel={DOCUMENTNAMEN[soortDocument]}>
+            <ul className="flex flex-col divide-y text-sm">
               {documenten
                 .filter((d) => d.soort === soortDocument)
                 .map((d) => (
-                  <li key={d.id}>
-                    <a href={`/api/bouw/document/${d.bestand_id}?huis=${huis.id}`} target="_blank" rel="noopener noreferrer">
+                  <li key={d.id} className="py-2.5 wrap-anywhere first:pt-0 last:pb-0">
+                    <a href={`/api/bouw/document/${d.bestand_id}?huis=${huis.id}`} target="_blank" rel="noopener noreferrer" className={tekstlink}>
                       {d.titel}
                     </a>
-                    <span className="hulp">
+                    <span className={zacht}>
                       {[partijnaam(d.partij_id), d.datum ? korteDatum(d.datum, nu) : null, d.opmerking].filter(Boolean).map((x) => ` · ${x}`)}
                     </span>{" "}
-                    <Link className="hulp" href={huispad(huis.id, `/dossier?document=${d.id}#wijzigen`)}>
+                    <Link className={`${zacht} underline underline-offset-2`} href={huispad(huis.id, `/dossier?document=${d.id}#wijzigen`)}>
                       wijzigen
                     </Link>
                   </li>
                 ))}
             </ul>
-          </section>
+          </Paneel>
         ))
       )}
 
-      <h2>Document toevoegen</h2>
-      <form action={voegDocumentToeActie.bind(null, huis.id)} className="kaart">
-        <Documentvelden partijen={partijen} voorvoegsel="nieuw" />
-        <div className="veldenrij">
+      <Paneel titel="Document toevoegen">
+        <form action={voegDocumentToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Documentvelden partijen={partijen} voorvoegsel="nieuw" />
           <Documentveld huisId={huis.id} id="nieuw-pdf" label="PDF (tot 20 MB)" />
-        </div>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-      <p className="hulp">
-        Een plan zoals er gebouwd is, zet je best ook bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link> als nieuwe versie:
-        dan kan je het omzetten en vergelijken.
-      </p>
-    </>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
+      <Hulp>
+        Een plan zoals er gebouwd is, zet je best ook bij{" "}
+        <Link href={huispad(huis.id, "/plannen")} className={tekstlink}>
+          Plannen
+        </Link>{" "}
+        als nieuwe versie: dan kan je het omzetten en vergelijken.
+      </Hulp>
+    </Pagina>
   );
 }

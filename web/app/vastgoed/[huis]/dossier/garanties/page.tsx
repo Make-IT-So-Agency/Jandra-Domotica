@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { dagenTekst, korteDatum, vandaag } from "@/lib/bouw/kalender";
@@ -12,9 +19,8 @@ import type { Partij } from "@/lib/bouw/types";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
+import { Vlag, zacht } from "../../geld/opmaak";
 import { Partijkeuze } from "../../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderGarantieActie, voegGarantieToeActie, wijzigGarantieActie } from "../acties";
 import { Dossiermenu } from "../dossiermenu";
 
@@ -35,21 +41,18 @@ function Garantievelden({
 }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-wat`}>Waarop</label>
-          <input id={`${voorvoegsel}-wat`} name="wat" defaultValue={garantie?.wat ?? ""} required maxLength={200} placeholder="Warmtepomp" />
-        </div>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Waarop" voor={`${voorvoegsel}-wat`}>
+          <Input id={`${voorvoegsel}-wat`} name="wat" defaultValue={garantie?.wat ?? ""} required maxLength={200} placeholder="Warmtepomp" />
+        </Veld>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Van" partijen={partijen} gekozen={garantie?.partij_id} />
-        <div>
-          <label htmlFor={`${voorvoegsel}-begin`}>Vanaf</label>
-          <input id={`${voorvoegsel}-begin`} name="begin" type="date" defaultValue={garantie?.begin ?? ""} required />
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-duur`}>Hoe lang (maanden)</label>
-          <input
+        <Veld naam="Vanaf" voor={`${voorvoegsel}-begin`}>
+          <Input id={`${voorvoegsel}-begin`} name="begin" type="date" defaultValue={garantie?.begin ?? ""} required />
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Hoe lang (maanden)" voor={`${voorvoegsel}-duur`}>
+          <Input
             id={`${voorvoegsel}-duur`}
             name="duur_maanden"
             type="number"
@@ -59,23 +62,21 @@ function Garantievelden({
             defaultValue={garantie?.duur_maanden ?? 24}
             required
           />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-document`}>Garantiebewijs</label>
-          <select id={`${voorvoegsel}-document`} name="document_id" defaultValue={garantie?.document_id ?? ""}>
-            <option value="">—</option>
+        </Veld>
+        <Veld naam="Garantiebewijs" voor={`${voorvoegsel}-document`}>
+          <NativeSelect id={`${voorvoegsel}-document`} name="document_id" defaultValue={garantie?.document_id ?? ""}>
+            <NativeSelectOption value="">—</NativeSelectOption>
             {documenten.map((d) => (
-              <option key={d.id} value={d.id}>
+              <NativeSelectOption key={d.id} value={d.id}>
                 {d.titel}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={garantie?.opmerking ?? ""} />
-        </div>
-      </div>
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+          <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={garantie?.opmerking ?? ""} />
+        </Veld>
+      </Veldenrij>
     </>
   );
 }
@@ -105,15 +106,14 @@ export default async function Garantiepagina({
   const teWijzigen = garanties.find((g) => g.id === leesId(gevraagd ?? ""));
 
   return (
-    <>
-      <h1>Garanties</h1>
-      <p className="inleiding">
-        Tot wanneer wie garantie geeft. De bot van Bouw verwittigt twee maanden, een maand en een week voor een
-        garantie afloopt: dan kan je nog melden wat niet in orde is.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Garanties"
+        onder="Tot wanneer wie garantie geeft. De bot van Bouw verwittigt twee maanden, een maand en een week voor een garantie afloopt: dan kan je nog melden wat niet in orde is."
+      />
 
       <Dossiermenu huisId={huis.id} actief="/dossier/garanties" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       <datalist id="garantieduren">
         {GARANTIEDUREN.map((duur) => (
@@ -124,63 +124,59 @@ export default async function Garantiepagina({
       </datalist>
 
       {teWijzigen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{teWijzigen.wat}</h2>
-          <form action={wijzigGarantieActie.bind(null, huis.id)}>
+        <Paneel titel={teWijzigen.wat} id="wijzigen">
+          <form action={wijzigGarantieActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="garantie_id" value={teWijzigen.id} />
             <Garantievelden garantie={teWijzigen} partijen={partijen} documenten={documenten} voorvoegsel="wijzig" />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
                 vraag={`De garantie op ${teWijzigen.wat} verwijderen?`}
                 formAction={verwijderGarantieActie.bind(null, huis.id)}
               >
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/dossier/garanties")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/dossier/garanties")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-        </section>
+        </Paneel>
       ) : null}
 
-      {metStand.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen garanties.</p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Waarop</th>
-                <th>Van</th>
-                <th>Tot</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel>
+        {metStand.length === 0 ? (
+          <Leeg>Nog geen garanties.</Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Waarop</Kopcel>
+                <Kopcel>Van</Kopcel>
+                <Kopcel>Tot</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {metStand.map(({ garantie, einde, dagen, stand }) => {
                 const bewijs = documenten.find((d) => d.id === garantie.document_id);
                 return (
-                  <tr key={garantie.id}>
-                    <td data-label="Waarop">
+                  <Rij key={garantie.id}>
+                    <Cel loopt>
                       {garantie.wat}
-                      {garantie.opmerking ? <div className="hulp">{garantie.opmerking}</div> : null}
-                    </td>
-                    <td data-label="Van">{partijnaam(garantie.partij_id) ?? "—"}</td>
-                    <td data-label="Tot">
+                      {garantie.opmerking ? <div className={zacht}>{garantie.opmerking}</div> : null}
+                    </Cel>
+                    <Cel>{partijnaam(garantie.partij_id) ?? "—"}</Cel>
+                    <Cel>
                       <span>
-                        {korteDatum(einde, nu)}{" "}
-                        <span className={`label-vlag ${VLAG[stand]}`}>{stand === "vervallen" ? "afgelopen" : dagenTekst(dagen)}</span>
+                        {korteDatum(einde, nu)} <Vlag soort={VLAG[stand]}>{stand === "vervallen" ? "afgelopen" : dagenTekst(dagen)}</Vlag>
                       </span>
-                    </td>
-                    <td>
-                      <div className="knoppenrij">
+                    </Cel>
+                    <Cel>
+                      <div className="flex items-center justify-end gap-2">
                         {bewijs ? (
                           <a
-                            className="knop stil"
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
                             href={`/api/bouw/document/${bewijs.bestand_id}?huis=${huis.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -188,30 +184,31 @@ export default async function Garantiepagina({
                             Bewijs
                           </a>
                         ) : null}
-                        <Link className="knop stil" href={huispad(huis.id, `/dossier/garanties?garantie=${garantie.id}#wijzigen`)}>
+                        <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={huispad(huis.id, `/dossier/garanties?garantie=${garantie.id}#wijzigen`)}>
                           Wijzigen
                         </Link>
                       </div>
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
-      <h2>Garantie toevoegen</h2>
-      <form action={voegGarantieToeActie.bind(null, huis.id)} className="kaart">
-        <Garantievelden partijen={partijen} documenten={documenten} voorvoegsel="nieuw" />
-        <p className="hulp">
-          Een product heeft wettelijk 2 jaar garantie (24 maanden); voor de ruwbouw geldt de tienjarige
-          aansprakelijkheid van aannemer en architect (120 maanden), vanaf de aanvaarding.
-        </p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Garantie toevoegen">
+        <form action={voegGarantieToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Garantievelden partijen={partijen} documenten={documenten} voorvoegsel="nieuw" />
+          <Hulp>
+            Een product heeft wettelijk 2 jaar garantie (24 maanden); voor de ruwbouw geldt de tienjarige
+            aansprakelijkheid van aannemer en architect (120 maanden), vanaf de aanvaarding.
+          </Hulp>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

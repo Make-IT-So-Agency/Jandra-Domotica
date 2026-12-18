@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+
 import { zetVinkjeActie } from "../acties";
 
 /** Eén punt van de checklist: aanvinken bewaart meteen. Mislukt het, dan springt het vinkje terug. */
@@ -40,15 +42,21 @@ export function Vinkje({
   }
 
   return (
-    <li className={aan ? "gedaan" : undefined}>
-      <label className="keuzevak">
-        <input type="checkbox" checked={aan} disabled={bezig} onChange={(g) => void zet(g.currentTarget.checked)} />
+    <li className={aan ? "flex flex-col gap-1 text-muted-foreground" : "flex flex-col gap-1"}>
+      <label className="flex min-h-10 cursor-pointer items-start gap-2 py-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4.5 shrink-0 accent-(--accent)"
+          checked={aan}
+          disabled={bezig}
+          onChange={(g) => void zet(g.currentTarget.checked)}
+        />
         <span>
           {tekst}
-          {aan && wie ? <span className="hulp"> · {wie}</span> : null}
+          {aan && wie ? <span className="text-xs text-muted-foreground"> · {wie}</span> : null}
         </span>
       </label>
-      {fout ? <span className="melding fout">{fout}</span> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
     </li>
   );
 }

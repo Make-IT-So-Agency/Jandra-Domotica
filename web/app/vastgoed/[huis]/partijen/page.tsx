@@ -1,12 +1,18 @@
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { lijstPartijen } from "@/lib/bouw/opslag";
 import { PARTIJNAMEN, SOORTEN_PARTIJ, type Partij } from "@/lib/bouw/types";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { Melding } from "@/components/bouw/melding";
 import { verwijderPartijActie, voegPartijToeActie, wijzigPartijActie } from "./acties";
+import { Klapkaart, tekstlink } from "../../klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -17,53 +23,47 @@ function alsLink(website: string): string {
 
 function Velden({ partij, voorvoegsel }: { partij?: Partij; voorvoegsel: string }) {
   const tekstveld = (naam: keyof Partij, label: string, opties: { type?: string; placeholder?: string } = {}) => (
-    <div>
-      <label htmlFor={`${voorvoegsel}-${naam}`}>{label}</label>
-      <input
+    <Veld naam={label} voor={`${voorvoegsel}-${naam}`}>
+      <Input
         id={`${voorvoegsel}-${naam}`}
         name={naam}
         type={opties.type ?? "text"}
         defaultValue={(partij?.[naam] as string | null | undefined) ?? ""}
         placeholder={opties.placeholder}
       />
-    </div>
+    </Veld>
   );
 
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-soort`}>Soort</label>
-          <select id={`${voorvoegsel}-soort`} name="soort" defaultValue={partij?.soort ?? "aannemer"}>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Soort" voor={`${voorvoegsel}-soort`}>
+          <NativeSelect id={`${voorvoegsel}-soort`} name="soort" defaultValue={partij?.soort ?? "aannemer"}>
             {SOORTEN_PARTIJ.map((soort) => (
-              <option key={soort} value={soort}>
+              <NativeSelectOption key={soort} value={soort}>
                 {PARTIJNAMEN[soort]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-naam`}>Naam</label>
-          <input id={`${voorvoegsel}-naam`} name="naam" defaultValue={partij?.naam ?? ""} required />
-        </div>
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Naam" voor={`${voorvoegsel}-naam`}>
+          <Input id={`${voorvoegsel}-naam`} name="naam" defaultValue={partij?.naam ?? ""} required />
+        </Veld>
         {tekstveld("vak", "Vak", { placeholder: "ruwbouw, elektriciteit, EPB…" })}
-      </div>
-      <div className="veldenrij">
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
         {tekstveld("contactpersoon", "Contactpersoon")}
         {tekstveld("email", "E-mail", { type: "email" })}
         {tekstveld("telefoon", "Telefoon", { type: "tel" })}
-      </div>
-      <div className="veldenrij">
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
         {tekstveld("adres", "Adres")}
         {tekstveld("website", "Website")}
         {tekstveld("btw_nummer", "Btw-nummer", { placeholder: "BE0123.456.789" })}
-      </div>
-      <div className="veldenrij">
-        <div style={{ gridColumn: "1 / -1" }}>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <textarea id={`${voorvoegsel}-opmerking`} name="opmerking" rows={2} defaultValue={partij?.opmerking ?? ""} />
-        </div>
-      </div>
+      </Veldenrij>
+      <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+        <Textarea id={`${voorvoegsel}-opmerking`} name="opmerking" rows={2} defaultValue={partij?.opmerking ?? ""} />
+      </Veld>
     </>
   );
 }
@@ -85,70 +85,82 @@ export default async function Partijenpagina({
     partijen = await lijstPartijen(huis.id);
   } catch (fout) {
     return (
-      <>
-        <h1>Partijen</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel="Partijen" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
   return (
-    <>
-      <h1>Partijen</h1>
-      <p className="inleiding">
-        Iedereen met wie we voor de bouw te maken hebben: de architect, de aannemers, de
-        leveranciers, de adviseurs, de nutsbedrijven en de bank.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Partijen"
+        onder="Iedereen met wie we voor de bouw te maken hebben: de architect, de aannemers, de leveranciers, de adviseurs, de nutsbedrijven en de bank."
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {partijen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen partijen. Begin met de architect.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen partijen. Begin met de architect.</Leeg>
+        </Paneel>
       ) : (
-        <div className="partijen">
+        <div className="flex flex-col gap-2">
           {partijen.map((partij) => (
-            <details key={partij.id} className="kaart partij">
-              <summary>
-                <span className="partij-naam">{partij.naam}</span>
-                <span className="hulp">
-                  {PARTIJNAMEN[partij.soort]}
-                  {partij.vak ? ` · ${partij.vak}` : ""}
-                  {partij.contactpersoon ? ` · ${partij.contactpersoon}` : ""}
-                </span>
-              </summary>
-              <p className="partij-contact">
-                {partij.telefoon ? <a href={`tel:${partij.telefoon.replace(/\s/g, "")}`}>{partij.telefoon}</a> : null}
-                {partij.email ? <a href={`mailto:${partij.email}`}>{partij.email}</a> : null}
+            <Klapkaart
+              key={partij.id}
+              kop={
+                <>
+                  <span className="font-semibold">{partij.naam}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {PARTIJNAMEN[partij.soort]}
+                    {partij.vak ? ` · ${partij.vak}` : ""}
+                    {partij.contactpersoon ? ` · ${partij.contactpersoon}` : ""}
+                  </span>
+                </>
+              }
+            >
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm empty:hidden">
+                {partij.telefoon ? (
+                  <a href={`tel:${partij.telefoon.replace(/\s/g, "")}`} className={tekstlink}>
+                    {partij.telefoon}
+                  </a>
+                ) : null}
+                {partij.email ? (
+                  <a href={`mailto:${partij.email}`} className={`${tekstlink} break-all`}>
+                    {partij.email}
+                  </a>
+                ) : null}
                 {partij.website ? (
-                  <a href={alsLink(partij.website)} target="_blank" rel="noreferrer">
+                  <a href={alsLink(partij.website)} target="_blank" rel="noreferrer" className={`${tekstlink} break-all`}>
                     {partij.website}
                   </a>
                 ) : null}
               </p>
-              <form action={wijzigPartijActie.bind(null, huis.id)}>
+              <form action={wijzigPartijActie.bind(null, huis.id)} className="flex flex-col gap-3">
                 <input type="hidden" name="id" value={partij.id} />
                 <Velden partij={partij} voorvoegsel={`p${partij.id}`} />
-                <div className="knoppenrij">
-                  <button type="submit">Bewaren</button>
-                  <button type="submit" className="gevaar" formAction={verwijderPartijActie.bind(null, huis.id)} formNoValidate>
+                <Knoppenrij>
+                  <Button type="submit">Bewaren</Button>
+                  <Button type="submit" variant="destructive" formAction={verwijderPartijActie.bind(null, huis.id)} formNoValidate>
                     Verwijderen
-                  </button>
-                </div>
+                  </Button>
+                </Knoppenrij>
               </form>
-            </details>
+            </Klapkaart>
           ))}
         </div>
       )}
 
-      <hr className="scheiding" />
-
-      <h2>Partij toevoegen</h2>
-      <form action={voegPartijToeActie.bind(null, huis.id)} className="kaart">
-        <Velden voorvoegsel="nieuw" />
-        <button type="submit">Toevoegen</button>
-      </form>
-    </>
+      <Paneel titel="Partij toevoegen">
+        <form action={voegPartijToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Velden voorvoegsel="nieuw" />
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

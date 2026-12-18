@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { Keuzebalk } from "@/components/jandra/paneel";
 import { huispad } from "@/lib/bouw/paden";
 
 const TABS = [
@@ -12,13 +11,5 @@ const TABS = [
 
 /** De tabs bovenaan de werf van een huis. */
 export function Werfmenu({ huisId, actief }: { huisId: number; actief: (typeof TABS)[number]["deel"] }) {
-  return (
-    <nav className="tabs" aria-label="Werf">
-      {TABS.map((tab) => (
-        <Link key={tab.deel} href={huispad(huisId, tab.deel)} className={tab.deel === actief ? "actief" : undefined}>
-          {tab.naam}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <Keuzebalk wat="Werf" keuzes={TABS.map((tab) => ({ href: huispad(huisId, tab.deel), naam: tab.naam, actief: tab.deel === actief }))} />;
 }

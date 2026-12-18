@@ -863,13 +863,6 @@ button.gevaar:not(:disabled):hover {
   padding-left: 20px;
 }
 
-.melding.met-kruisje {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .kruisje {
   flex: none;
   /* Geen knopkleuren: dit is een sluitkruisje en geen actie om aandacht naar
@@ -968,39 +961,6 @@ button.gevaar:not(:disabled):hover {
   padding-left: 0;
 }
 
-/* Statusicoon: dezelfde kleuren als de labelvlag, maar het zegt hetzelfde in
-   één teken. De woorden blijven bestaan in title en aria-label, zodat de
-   betekenis niet aan de vorm hangt. */
-.vlag-icoon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: default;
-}
-
-.vlag-icoon.goed {
-  background: var(--goed-zacht);
-  color: var(--goed);
-}
-
-.vlag-icoon.let-op {
-  background: var(--let-op-zacht);
-  color: var(--let-op);
-}
-
-/* "Bezig" krijgt de accentkleur en niet groen of oranje: die twee betekenen op
-   dit scherm al "afgerond" en "onafgewerkt". */
-.vlag-icoon.bezig {
-  background: var(--accent-zacht);
-  color: var(--accent);
-}
-
 /* Een bedrag dat met een nog niet bevestigd tarief berekend is. */
 .ster {
   color: var(--let-op);
@@ -1015,8 +975,7 @@ button.gevaar:not(:disabled):hover {
 }
 
 /* Of het rapport bij de vennootschap geraakt is. */
-.hulp.verstuurd,
-.hulp.niet-verstuurd {
+.hulp.verstuurd {
   /* Tabelcellen breken standaard niet af. Met een e-mailadres én een datum op
      één regel rekt deze kolom de hele tabel voorbij de schermrand, en moet je
      zijwaarts scrollen om bij de knoppen te geraken. */
@@ -1026,10 +985,6 @@ button.gevaar:not(:disabled):hover {
 
 .hulp.verstuurd {
   color: var(--goed);
-}
-
-.hulp.niet-verstuurd {
-  color: var(--let-op);
 }
 
 /* Legende onder de sessietabel. */
@@ -1076,52 +1031,6 @@ td.smal {
   width: 1%;
   white-space: nowrap;
 }
-
-/* Iconen in de tegels. De woorden zitten in title en aria-label, zodat het
-   icoon de tekst vervangt en niet de betekenis. */
-.tegel-icoon {
-  /* De afstand tot het getal komt van de kolomruimte in het raster. */
-  cursor: default;
-}
-
-.tegel-icoon.net {
-  color: var(--accent);
-}
-
-.tegel-icoon.zon {
-  color: var(--let-op);
-}
-
-/* De cijfers onder het totaal: elk op een eigen regel, met de iconen in een
-   eigen kolom zodat de getallen onder elkaar uitkomen. */
-.tegel-metrics {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 6px;
-  row-gap: 2px;
-  align-items: baseline;
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--zacht);
-}
-
-.tegel-metrics dd {
-  margin: 0;
-}
-
-/* Het aantal sessies staat naast de kWh-cijfers en niet eronder: het is een
-   ander soort getal en hoort niet in dezelfde kolom mee te tellen. */
-.tegel-onder {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.tegel-onder .bij {
-  margin-top: 4px;
-  white-space: nowrap;
-}
 /* De reekskleuren van de verdelingsbalk. Vaste volgorde: welke laadpaal welke
    kleur krijgt, hangt aan zijn naam en niet aan zijn grootte.
 
@@ -1149,82 +1058,6 @@ td.smal {
     --reeks-5: #d55181;
     --reeks-overig: #9ca3af;
   }
-}
-
-.tegel-breed {
-  grid-column: span 2;
-}
-
-@media (max-width: 700px) {
-  .tegel-breed {
-    grid-column: auto;
-  }
-}
-
-.verdeling-balk {
-  display: flex;
-  /* De kier tussen de stukken is een echte 2px en niet een tekeneenheid die
-     meerekt met de tegelbreedte. */
-  gap: 2px;
-  width: 100%;
-  height: 10px;
-  margin: 10px 0 12px;
-}
-
-.verdeling-stuk {
-  /* Niet groeien, wel krimpen: de breedte komt van flex-basis (het aandeel),
-     en wat er nodig is voor de kieren en voor de minimumbreedte van de kleine
-     stukken haalt de browser bij de grote weg. */
-  flex: 0 1 auto;
-  /* Een laadpaal met 1 % blijft anders een haartje dat je niet meer ziet, en
-     een streepje van niets leest als een naad in de balk. Zes pixels is smal
-     genoeg om niet te liegen over de verhouding en breed genoeg om een stuk
-     te zijn -- het exacte getal staat er hieronder toch bij. */
-  min-width: 6px;
-  border-radius: 3px;
-}
-
-.verdeling-legende {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  font-size: 13px;
-}
-
-.verdeling-legende > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.verdeling-legende dt {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.verdeling-legende dd {
-  margin: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.verdeling-stip {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  transform: translateY(1px);
-}
-
-.verdeling-kwh {
-  margin-left: 8px;
-  color: var(--zacht);
 }
 
 /* Nog niets: een vak met een gestippelde rand dat zegt wat er komt en wat je
@@ -1278,18 +1111,6 @@ td.smal {
 
 .partij-naam {
   font-weight: 600;
-}
-
-.partij-contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0 0 14px;
-  font-size: 14px;
-}
-
-.partij-contact:empty {
-  display: none;
 }
 
 /* De planviewer: het vak waarin je sleept en zoomt. touch-action none houdt
@@ -1373,18 +1194,6 @@ td.smal {
   border: 1px solid var(--lijn);
   border-radius: var(--radius);
   padding: 3px 8px;
-}
-
-.viewer-kop {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-
-.viewer-kop .omzetknop {
-  margin-left: auto;
 }
 
 .keuzerij {
@@ -1585,19 +1394,7 @@ td.smal {
   color: var(--let-op);
 }
 
-/* Alle grondplannen omzetten: een kaart per plan, met een kleine schets. */
-.omzetoproep {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
-}
-
 /* Een lange tekst loopt over meer regels; de knop blijft ernaast zolang er plaats is. */
-.omzetoproep > span {
-  flex: 1 1 20rem;
-}
 
 .reeks-knoppen {
   margin-bottom: 16px;
@@ -1745,10 +1542,6 @@ button.link {
 
 /* De ruimtes van een verdieping als tekening. De vlakken krijgen een kleur
    per soort; de tekst staat op die lichte kleur, ook in donkere modus. */
-.verdiepingkaart h3 {
-  margin: 0 0 10px;
-  font-size: 17px;
-}
 
 .ruimteplan {
   display: block;
@@ -2255,17 +2048,6 @@ button.palet-knop.gekozen {
   padding: 2px;
 }
 
-.ruimtekeuze {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-bottom: 8px;
-}
-
-.ruimtekeuze > .hulp {
-  flex-basis: 100%;
-}
-
 /* De planning als tijdlijn: links de namen, die blijven staan, rechts de
    tekening, die zijwaarts scrolt. Elke naam is precies één rij hoog, zodat ze
    gelijk loopt met haar balk. */
@@ -2393,43 +2175,6 @@ a.tl-naam:hover {
   stroke: var(--fout);
   stroke-width: 2;
   stroke-dasharray: 4 3;
-}
-
-.schuifop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--lijn);
-  font-size: 14px;
-}
-
-.schuifop input {
-  width: 5em;
-}
-
-.schuifop select {
-  width: auto;
-}
-
-.planningsgroep h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
-
-.weeklijst {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.weeklijst .hulp {
-  display: inline-block;
-  min-width: 6.5em;
 }
 
 /* Het huis in 3D. De pagina gebruikt de volle breedte van het venster: het
@@ -2744,31 +2489,6 @@ a.tl-naam:hover {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--lijn);
-}
-
-/* Bij Ruimtes: de beelden van de ruimtes van een verdieping; een tik opent ze in 3D. */
-.ruimtebeelden {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.ruimtebeeld {
-  display: grid;
-  gap: 4px;
-  width: 160px;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.ruimtebeeld img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 6px;
-  background: var(--vlak);
 }
 
 /* Een beeld over het 3D-beeld, even groot als het canvas: een tik of sleep gaat erdoor naar het beeld. */
@@ -3183,12 +2903,6 @@ a.tl-naam:hover {
 }
 
 /* Geld: een PDF bij een offerte of factuur. */
-.documentveld-rij {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
 
 .documentveld .knop.bezig {
   opacity: 0.7;
@@ -3286,10 +3000,6 @@ a.tl-naam:hover {
   margin-left: 0;
 }
 
-tr.deze-maand td {
-  font-weight: 600;
-}
-
 /* De werf: een grote knop om foto's te nemen, ook met handschoenen. */
 .knop.groot {
   padding: 14px 20px;
@@ -3321,8 +3031,7 @@ tr.deze-maand td {
   text-decoration: none;
 }
 
-.galerij img,
-.galerij-leeg {
+.galerij img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -3332,72 +3041,12 @@ tr.deze-maand td {
   border: 1px solid var(--lijn);
 }
 
-.galerij-leeg {
-  display: grid;
-  place-items: center;
-  color: var(--zacht);
-}
-
-.galerij-bij {
-  display: block;
-  font-size: 12px;
-  color: var(--zacht);
-  margin-top: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.werffoto {
-  margin: 0 0 10px;
-}
-
-.werffoto img {
-  display: block;
-  max-width: 100%;
-  max-height: 78vh;
-  border-radius: var(--radius);
-  border: 1px solid var(--lijn);
-}
-
-.bladeren {
-  justify-content: space-between;
-}
-
 /* Prikken op de tekening van de ruimtes: in meter, net als de ruimtes. */
-.prikplan {
-  display: block;
-  width: 100%;
-  max-height: 60vh;
-  margin-top: 10px;
-  border: 1px solid var(--lijn);
-  border-radius: var(--radius);
-  background: var(--achtergrond);
-  cursor: crosshair;
-  touch-action: manipulation;
-}
-
-.prikplan path {
-  fill: var(--vlak);
-  stroke: var(--zacht);
-  stroke-width: 0.04;
-}
-
-.prikplan path.gekozen {
-  fill: var(--accent-zacht);
-  stroke: var(--accent);
-}
 
 .prik circle {
   fill: var(--fout);
   stroke: #ffffff;
   stroke-width: 0.05;
-}
-
-.prik .prik-halo {
-  fill: var(--fout);
-  opacity: 0.25;
-  stroke: none;
 }
 
 .dagboek {
@@ -3414,10 +3063,6 @@ tr.deze-maand td {
 
 .dagboek-tekst {
   white-space: pre-wrap;
-}
-
-.regelformulier {
-  display: inline;
 }
 
 /* Opleverpunten: een kaartje per punt, met zijn foto's en de knoppen voor de stappen. */
@@ -3438,38 +3083,6 @@ tr.deze-maand td {
   width: auto;
 }
 
-/* De checklist: per ruimte een kaartje; wat af is, krijgt een groene rand. */
-.checklijsten {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 12px;
-}
-
-.checklijst h3 {
-  margin: 0 0 6px;
-}
-
-.checklijst ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.checklijst li.gedaan {
-  color: var(--zacht);
-}
-
-.checklijst .keuzevak {
-  align-items: flex-start;
-  font-weight: 400;
-}
-
-.checklijst .keuzevak input {
-  margin-top: 3px;
-}
-
 /* Een filter boven een lijst: op een laptop alles naast elkaar. */
 .knoppenrij.filter {
   align-items: center;
@@ -3478,30 +3091,6 @@ tr.deze-maand td {
 .knoppenrij.filter select {
   width: auto;
   min-width: 170px;
-}
-
-.checklijst.af {
-  border-color: var(--goed);
-}
-
-/* Het woningdossier: per soort een lijst, een document per regel. */
-.documentenlijst {
-  list-style: none;
-  margin: 0 0 20px;
-  padding: 0;
-  border: 1px solid var(--lijn);
-  border-radius: var(--radius);
-  background: var(--achtergrond);
-}
-
-.documentenlijst li {
-  padding: 10px 14px;
-  border-top: 1px solid var(--lijn);
-  overflow-wrap: anywhere;
-}
-
-.documentenlijst li:first-child {
-  border-top: none;
 }
 
 /* Stappen met uitleg, zoals bij Telegram koppelen. */
@@ -3533,23 +3122,6 @@ tr.deze-maand td {
 }
 
 .chatlijst li + li form {
-  border-top: 1px solid var(--lijn);
-}
-
-/* De beurten van een onderhoud: de datum links, schrappen rechts. */
-.beurtenlijst {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-}
-
-.beurtenlijst form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 6px 0;
   border-top: 1px solid var(--lijn);
 }
 
@@ -3784,36 +3356,6 @@ details.palet:not([open]) {
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-}
-
-/* Technieken: het voorstel voor de elektriciteit. */
-.technieken-instellingen {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 12px 16px;
-}
-
-.technieken-instellingen .hulp {
-  margin: 4px 0 0;
-}
-
-.technieken-instellingen .knoppenrij {
-  grid-column: 1 / -1;
-}
-
-.technieken-plaatsen {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
-  margin: 0 0 8px;
-}
-
-.technieken-plaatsen dt {
-  font-weight: 600;
-}
-
-.technieken-plaatsen dd {
-  margin: 0;
 }
 
 /* Een schema zoals op papier: wit, en schuiven als het breder is dan het scherm. */

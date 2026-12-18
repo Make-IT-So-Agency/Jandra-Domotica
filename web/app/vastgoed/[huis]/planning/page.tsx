@@ -1,6 +1,14 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tussenkop, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { korteDatum, maandagVan, plusDagen, vandaag } from "@/lib/bouw/kalender";
@@ -22,9 +30,7 @@ import type { Partij } from "@/lib/bouw/types";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
 import { Partijkeuze } from "../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import {
   schuifOpActie,
   verwijderPlanningActie,
@@ -33,10 +39,10 @@ import {
   wijzigPlanningActie,
 } from "./acties";
 import { Tijdlijn } from "@/components/bouw/tijdlijn";
+import { tekstlink } from "../../klapkaart";
 
 export const dynamic = "force-dynamic";
 
-const STANDKLASSE = { klaar: "goed", bezig: "", te_laat: "fout", gepland: "" } as const;
 const STANDNAMEN = { klaar: "klaar", bezig: "bezig", te_laat: "te laat", gepland: "gepland" } as const;
 
 function Itemvelden({
@@ -52,60 +58,55 @@ function Itemvelden({
 }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-soort`}>Soort</label>
-          <select id={`${voorvoegsel}-soort`} name="soort" defaultValue={item?.soort ?? "taak"}>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Soort" voor={`${voorvoegsel}-soort`}>
+          <NativeSelect id={`${voorvoegsel}-soort`} name="soort" defaultValue={item?.soort ?? "taak"}>
             {SOORTEN_PLANNING.map((soort) => (
-              <option key={soort} value={soort}>
+              <NativeSelectOption key={soort} value={soort}>
                 {PLANNINGNAMEN[soort]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-titel`}>Titel</label>
-          <input id={`${voorvoegsel}-titel`} name="titel" defaultValue={item?.titel ?? ""} required placeholder="Metselwerk" />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-fase`}>Hoort bij fase</label>
-          <select id={`${voorvoegsel}-fase`} name="fase_id" defaultValue={item?.fase_id ?? ""}>
-            <option value="">—</option>
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Titel" voor={`${voorvoegsel}-titel`}>
+          <Input id={`${voorvoegsel}-titel`} name="titel" defaultValue={item?.titel ?? ""} required placeholder="Metselwerk" />
+        </Veld>
+        <Veld naam="Hoort bij fase" voor={`${voorvoegsel}-fase`}>
+          <NativeSelect id={`${voorvoegsel}-fase`} name="fase_id" defaultValue={item?.fase_id ?? ""}>
+            <NativeSelectOption value="">—</NativeSelectOption>
             {fasen
               .filter((fase) => fase.id !== item?.id)
               .map((fase) => (
-                <option key={fase.id} value={fase.id}>
+                <NativeSelectOption key={fase.id} value={fase.id}>
                   {fase.titel}
-                </option>
+                </NativeSelectOption>
               ))}
-          </select>
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-begin`}>Van</label>
-          <input id={`${voorvoegsel}-begin`} name="begindatum" type="date" defaultValue={item?.begindatum ?? ""} required />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-einde`}>Tot en met</label>
-          <input id={`${voorvoegsel}-einde`} name="einddatum" type="date" defaultValue={item?.einddatum ?? ""} />
-        </div>
+          </NativeSelect>
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Van" voor={`${voorvoegsel}-begin`}>
+          <Input id={`${voorvoegsel}-begin`} name="begindatum" type="date" defaultValue={item?.begindatum ?? ""} required />
+        </Veld>
+        <Veld naam="Tot en met" voor={`${voorvoegsel}-einde`}>
+          <Input id={`${voorvoegsel}-einde`} name="einddatum" type="date" defaultValue={item?.einddatum ?? ""} />
+        </Veld>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Wie" partijen={partijen} gekozen={item?.partij_id ?? null} />
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-status`}>Status</label>
-          <select id={`${voorvoegsel}-status`} name="status" defaultValue={item?.status ?? "gepland"}>
+      </Veldenrij>
+      <div className="grid items-start gap-3 sm:grid-cols-2 breed:grid-cols-3">
+        <Veld naam="Status" voor={`${voorvoegsel}-status`}>
+          <NativeSelect id={`${voorvoegsel}-status`} name="status" defaultValue={item?.status ?? "gepland"}>
             {STATUSSEN_PLANNING.map((status) => (
-              <option key={status} value={status}>
+              <NativeSelectOption key={status} value={status}>
                 {PLANNINGSTATUSNAMEN[status]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div style={{ gridColumn: "span 2" }}>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={item?.opmerking ?? ""} />
+          </NativeSelect>
+        </Veld>
+        <div className="breed:col-span-2">
+          <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+            <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={item?.opmerking ?? ""} />
+          </Veld>
         </div>
       </div>
     </>
@@ -135,10 +136,10 @@ export default async function Planningspagina({
     deadlines = openDeadlines(keuzes, items, nu);
   } catch (fout) {
     return (
-      <>
-        <h1>Planning</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Planning" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -150,97 +151,106 @@ export default async function Planningspagina({
   const voorstel = plusDagen(maandagVan(nu), 14);
 
   return (
-    <>
-      <h1>Planning</h1>
-      <p className="inleiding">
-        De fasen, taken en mijlpalen van de bouw, per aannemer. De deadlines van de{" "}
-        <Link href={huispad(huis.id, "/keuzes")}>keuzes</Link> staan erbij: hangt een keuze aan een taak, dan volgt haar deadline uit
-        de begindatum van die taak en de levertermijn.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Planning"
+        onder={
+          <span>
+            De fasen, taken en mijlpalen van de bouw, per aannemer. De deadlines van de{" "}
+            <Link href={huispad(huis.id, "/keuzes")} className={tekstlink}>
+              keuzes
+            </Link>{" "}
+            staan erbij: hangt een keuze aan een taak, dan volgt haar deadline uit de begindatum van die taak en de levertermijn.
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {planning.length === 0 ? (
-        <form action={voorbeeldplanningActie.bind(null, huis.id)} className="kaart">
-          <p className="leeg">Nog geen planning.</p>
-          <p>
-            Begin met een voorbeeld voor een nieuwbouw met losse aannemers, van de vergunningsaanvraag tot de
-            voorlopige oplevering: zo&apos;n 15 maanden, met de wachttermijn na de vergunning erin. Elke datum pas je
-            daarna aan.
-          </p>
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="voorbeeld-begin">De vergunningsaanvraag vertrekt op</label>
-              <input id="voorbeeld-begin" name="begindatum" type="date" defaultValue={voorstel} required />
-            </div>
-          </div>
-          <div className="knoppenrij" style={{ marginTop: 12 }}>
-            <button type="submit">Maak een voorbeeldplanning</button>
-          </div>
-        </form>
+        <Paneel>
+          <form action={voorbeeldplanningActie.bind(null, huis.id)} className="flex flex-col gap-3">
+            <Leeg>Nog geen planning.</Leeg>
+            <p className="text-sm">
+              Begin met een voorbeeld voor een nieuwbouw met losse aannemers, van de vergunningsaanvraag tot de
+              voorlopige oplevering: zo&apos;n 15 maanden, met de wachttermijn na de vergunning erin. Elke datum pas je
+              daarna aan.
+            </p>
+            <Veldenrij>
+              <Veld naam="De vergunningsaanvraag vertrekt op" voor="voorbeeld-begin">
+                <Input id="voorbeeld-begin" name="begindatum" type="date" defaultValue={voorstel} required />
+              </Veld>
+            </Veldenrij>
+            <Knoppenrij>
+              <Button type="submit">Maak een voorbeeldplanning</Button>
+            </Knoppenrij>
+          </form>
+        </Paneel>
       ) : (
-        <Tijdlijn
-          items={planning}
-          partijnamen={partijnamen}
-          deadlines={deadlines.map(({ keuze, deadline }) => ({
-            id: keuze.id,
-            titel: keuze.titel,
-            datum: deadline.datum,
-            href: huispad(huis.id, `/keuzes/${keuze.id}`),
-          }))}
-          vandaag={nu}
-          planningpad={huispad(huis.id, "/planning")}
-        />
+        // De tijdlijn tekent zelf en houdt haar eigen opmaak.
+        <div className="oud">
+          <Tijdlijn
+            items={planning}
+            partijnamen={partijnamen}
+            deadlines={deadlines.map(({ keuze, deadline }) => ({
+              id: keuze.id,
+              titel: keuze.titel,
+              datum: deadline.datum,
+              href: huispad(huis.id, `/keuzes/${keuze.id}`),
+            }))}
+            vandaag={nu}
+            planningpad={huispad(huis.id, "/planning")}
+          />
+        </div>
       )}
 
       {gekozen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{gekozen.titel}</h2>
-          <form action={wijzigPlanningActie.bind(null, huis.id)}>
+        <section id="wijzigen" className="scroll-mt-4 rounded-xl border bg-card p-4 shadow-xs breed:p-5">
+          <h2 className="mb-3 font-heading text-lg leading-tight font-semibold">{gekozen.titel}</h2>
+          <form action={wijzigPlanningActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="id" value={gekozen.id} />
             <Itemvelden item={gekozen} fasen={fasen} partijen={partijen} voorvoegsel="wijzig" />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop
-                vraag={`${gekozen.titel} uit de planning halen?`}
-                formAction={verwijderPlanningActie.bind(null, huis.id)}
-              >
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop vraag={`${gekozen.titel} uit de planning halen?`} formAction={verwijderPlanningActie.bind(null, huis.id)}>
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/planning")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/planning")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-          <form action={schuifOpActie.bind(null, huis.id)} className="schuifop">
+          <form action={schuifOpActie.bind(null, huis.id)} className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
             <input type="hidden" name="id" value={gekozen.id} />
             <label htmlFor="schuif-dagen">Loopt het uit? Schuif op met</label>
-            <input id="schuif-dagen" name="dagen" inputMode="numeric" placeholder="14" required />
+            <Input id="schuif-dagen" name="dagen" inputMode="numeric" placeholder="14" required className="w-20" />
             <span>dagen,</span>
-            <select name="bereik" defaultValue="en_later" aria-label="Wat opschuift">
-              <option value="en_later">samen met alles wat later begint</option>
-              <option value="dit">enkel dit</option>
-            </select>
-            <button type="submit" className="stil">
+            <NativeSelect name="bereik" defaultValue="en_later" aria-label="Wat opschuift" className="max-w-full">
+              <NativeSelectOption value="en_later">samen met alles wat later begint</NativeSelectOption>
+              <NativeSelectOption value="dit">enkel dit</NativeSelectOption>
+            </NativeSelect>
+            <Button type="submit" variant="outline">
               Opschuiven
-            </button>
+            </Button>
           </form>
         </section>
       ) : null}
 
       {planning.length > 0 ? (
         <>
-          <h2>Per fase</h2>
+          <Tussenkop>Per fase</Tussenkop>
           {groepeer(planning).map((groep) => (
-            <div key={groep.fase?.id ?? "los"} className="kaart planningsgroep">
-              <h3>
+            <Paneel key={groep.fase?.id ?? "los"}>
+              <h3 className="mb-2 font-heading text-base font-semibold">
                 {groep.fase ? (
-                  <Link href={huispad(huis.id, `/planning?item=${groep.fase.id}#wijzigen`)}>{groep.fase.titel}</Link>
+                  <Link href={huispad(huis.id, `/planning?item=${groep.fase.id}#wijzigen`)} className="underline-offset-4 hover:underline">
+                    {groep.fase.titel}
+                  </Link>
                 ) : (
                   "Zonder fase"
                 )}
                 {groep.fase ? (
-                  <span className="hulp">
+                  <span className="font-sans text-xs font-normal text-muted-foreground">
                     {" "}
                     · {korteDatum(groep.fase.begindatum, nu)}
                     {groep.fase.einddatum ? ` – ${korteDatum(groep.fase.einddatum, nu)}` : ""}
@@ -248,61 +258,64 @@ export default async function Planningspagina({
                 ) : null}
               </h3>
               {groep.items.length === 0 ? (
-                <p className="leeg">Geen taken.</p>
+                <Leeg>Geen taken.</Leeg>
               ) : (
-                <div className="tabel-omhulsel">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Wat</th>
-                        <th>Wanneer</th>
-                        <th>Wie</th>
-                        <th>Stand</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {groep.items.map((item) => {
-                        const stand = standVan(item, nu);
-                        return (
-                          <tr key={item.id}>
-                            <td data-label="Wat">
-                              <Link href={huispad(huis.id, `/planning?item=${item.id}#wijzigen`)}>
-                                {item.soort === "mijlpaal" ? "◆ " : ""}
-                                {item.titel}
-                              </Link>
-                              {item.opmerking ? <div className="hulp">{item.opmerking}</div> : null}
-                            </td>
-                            <td data-label="Wanneer">
-                              {korteDatum(item.begindatum, nu)}
-                              {item.einddatum ? ` – ${korteDatum(item.einddatum, nu)}` : ""}
-                              {item.soort !== "mijlpaal" ? <span className="hulp"> · {duurInDagen(item)} d</span> : null}
-                            </td>
-                            <td data-label="Wie">{item.partij_id ? partijnamen.get(item.partij_id) ?? "—" : "—"}</td>
-                            <td data-label="Stand">
-                              <span className={STANDKLASSE[stand] ? `label-vlag ${STANDKLASSE[stand]}` : "hulp"}>
-                                {STANDNAMEN[stand]}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <Tabel>
+                  <Tabelkop>
+                    <Rij>
+                      <Kopcel>Wat</Kopcel>
+                      <Kopcel>Wanneer</Kopcel>
+                      <Kopcel>Wie</Kopcel>
+                      <Kopcel>Stand</Kopcel>
+                    </Rij>
+                  </Tabelkop>
+                  <Tabelromp>
+                    {groep.items.map((item) => {
+                      const stand = standVan(item, nu);
+                      return (
+                        <Rij key={item.id}>
+                          <Cel loopt className="min-w-44">
+                            <Link href={huispad(huis.id, `/planning?item=${item.id}#wijzigen`)} className={tekstlink}>
+                              {item.soort === "mijlpaal" ? "◆ " : ""}
+                              {item.titel}
+                            </Link>
+                            {item.opmerking ? <div className="text-xs text-muted-foreground">{item.opmerking}</div> : null}
+                          </Cel>
+                          <Cel>
+                            {korteDatum(item.begindatum, nu)}
+                            {item.einddatum ? ` – ${korteDatum(item.einddatum, nu)}` : ""}
+                            {item.soort !== "mijlpaal" ? <span className="text-xs text-muted-foreground"> · {duurInDagen(item)} d</span> : null}
+                          </Cel>
+                          <Cel>{item.partij_id ? partijnamen.get(item.partij_id) ?? "—" : "—"}</Cel>
+                          <Cel>
+                            {stand === "klaar" ? (
+                              <Badge variant="secondary">{STANDNAMEN[stand]}</Badge>
+                            ) : stand === "te_laat" ? (
+                              <Badge variant="destructive">{STANDNAMEN[stand]}</Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">{STANDNAMEN[stand]}</span>
+                            )}
+                          </Cel>
+                        </Rij>
+                      );
+                    })}
+                  </Tabelromp>
+                </Tabel>
               )}
-            </div>
+            </Paneel>
           ))}
         </>
       ) : null}
 
-      <h2>Toevoegen</h2>
-      <form action={voegPlanningToeActie.bind(null, huis.id)} className="kaart">
-        <Itemvelden fasen={fasen} partijen={partijen} voorvoegsel="nieuw" />
-        <p className="hulp">Een mijlpaal heeft enkel een begindatum. Een fase hoort bij geen andere fase.</p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Toevoegen">
+        <form action={voegPlanningToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Itemvelden fasen={fasen} partijen={partijen} voorvoegsel="nieuw" />
+          <Hulp>Een mijlpaal heeft enkel een begindatum. Een fase hoort bij geen andere fase.</Hulp>
+          <Knoppenrij>
+            <Button type="submit">Toevoegen</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

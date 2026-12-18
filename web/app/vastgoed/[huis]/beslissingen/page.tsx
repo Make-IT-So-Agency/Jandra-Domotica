@@ -1,6 +1,12 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { vandaag } from "@/lib/bouw/kalender";
 import { huispad } from "@/lib/bouw/paden";
@@ -9,9 +15,8 @@ import { datum } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderBeslissingActie, voegBeslissingToeActie } from "./acties";
+import { tekstlink } from "../../klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -32,89 +37,98 @@ export default async function Beslissingenpagina({
     beslissingen = await lijstBeslissingen(huis.id);
   } catch (fout) {
     return (
-      <>
-        <h1>Beslissingen</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Beslissingen" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
   return (
-    <>
-      <h1>Beslissingen</h1>
-      <p className="inleiding">
-        Wat we wanneer beslist hebben. Een definitieve <Link href={huispad(huis.id, "/keuzes")}>keuze</Link> schrijft hier zelf een
-        regel bij; andere beslissingen, zoals geen kelder of systeem D, zet je er met de hand bij.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Beslissingen"
+        onder={
+          <span>
+            Wat we wanneer beslist hebben. Een definitieve{" "}
+            <Link href={huispad(huis.id, "/keuzes")} className={tekstlink}>
+              keuze
+            </Link>{" "}
+            schrijft hier zelf een regel bij; andere beslissingen, zoals geen kelder of systeem D, zet je er met de hand bij.
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {beslissingen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen beslissingen.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen beslissingen.</Leeg>
+        </Paneel>
       ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th>Onderwerp</th>
-                <th>Beslissing</th>
-                <th>Door</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Datum</Kopcel>
+                <Kopcel>Onderwerp</Kopcel>
+                <Kopcel>Beslissing</Kopcel>
+                <Kopcel>Door</Kopcel>
+                <Kopcel smal />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {beslissingen.map((beslissing) => (
-                <tr key={beslissing.id}>
-                  <td data-label="Datum">{datum(beslissing.datum)}</td>
-                  <td data-label="Onderwerp">
+                <Rij key={beslissing.id}>
+                  <Cel>{datum(beslissing.datum)}</Cel>
+                  <Cel loopt className="min-w-36">
                     {beslissing.keuze_id ? (
-                      <Link href={huispad(huis.id, `/keuzes/${beslissing.keuze_id}`)}>{beslissing.onderwerp}</Link>
+                      <Link href={huispad(huis.id, `/keuzes/${beslissing.keuze_id}`)} className={tekstlink}>
+                        {beslissing.onderwerp}
+                      </Link>
                     ) : (
                       beslissing.onderwerp
                     )}
-                  </td>
-                  <td data-label="Beslissing">{beslissing.beslissing}</td>
-                  <td data-label="Door">{beslissing.door ?? "—"}</td>
-                  <td>
+                  </Cel>
+                  <Cel loopt className="min-w-56">
+                    {beslissing.beslissing}
+                  </Cel>
+                  <Cel>{beslissing.door ?? "—"}</Cel>
+                  <Cel smal>
                     {beslissing.keuze_id === null ? (
                       <form action={verwijderBeslissingActie.bind(null, huis.id)}>
                         <input type="hidden" name="id" value={beslissing.id} />
-                        <BevestigKnop vraag="Deze beslissing uit het log halen?" className="stil">
+                        <Bevestigknop vraag="Deze beslissing uit het log halen?" variant="outline" size="sm">
                           Verwijderen
-                        </BevestigKnop>
+                        </Bevestigknop>
                       </form>
                     ) : null}
-                  </td>
-                </tr>
+                  </Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       )}
 
-      <h2>Beslissing toevoegen</h2>
-      <form action={voegBeslissingToeActie.bind(null, huis.id)} className="kaart">
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="beslissing-datum">Datum</label>
-            <input id="beslissing-datum" name="datum" type="date" defaultValue={vandaag()} />
-          </div>
-          <div>
-            <label htmlFor="beslissing-onderwerp">Onderwerp</label>
-            <input id="beslissing-onderwerp" name="onderwerp" required placeholder="Kelder" />
-          </div>
-          <div>
-            <label htmlFor="beslissing-tekst">Beslissing</label>
-            <input id="beslissing-tekst" name="beslissing" required placeholder="Geen kelder, wel een berging naast de garage" />
-          </div>
-        </div>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Beslissing toevoegen">
+        <form action={voegBeslissingToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Veldenrij kolommen={3}>
+            <Veld naam="Datum" voor="beslissing-datum">
+              <Input id="beslissing-datum" name="datum" type="date" defaultValue={vandaag()} />
+            </Veld>
+            <Veld naam="Onderwerp" voor="beslissing-onderwerp">
+              <Input id="beslissing-onderwerp" name="onderwerp" required placeholder="Kelder" />
+            </Veld>
+            <Veld naam="Beslissing" voor="beslissing-tekst">
+              <Input id="beslissing-tekst" name="beslissing" required placeholder="Geen kelder, wel een berging naast de garage" />
+            </Veld>
+          </Veldenrij>
+          <Knoppenrij>
+            <Button type="submit">Toevoegen</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

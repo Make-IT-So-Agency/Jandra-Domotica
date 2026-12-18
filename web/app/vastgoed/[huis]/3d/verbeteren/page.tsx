@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Keuzebalk, Leeg, Pagina, Paginakop, Paneel } from "@/components/jandra/paneel";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { bevestigdGrondplan } from "@/lib/bouw/omzetting/referentie";
@@ -40,13 +42,18 @@ export default async function Verbeterpagina({
   const verdiepingen = sorteerVerdiepingen(alleVerdiepingen, gebouwen).filter((v) => bevestigdGrondplan(plannen, v.id, bevestigd));
 
   const kop = (
-    <>
-      <h1>Muren, ramen en deuren verbeteren</h1>
-      <p className="inleiding">
-        Het plan wordt niet altijd perfect omgezet. Wat je hier verbetert, bouwt het{" "}
-        <Link href={huispad(huis.id, "/3d")}>3D-model</Link> mee, en het blijft staan bij een nieuwe versie van het plan.
-      </p>
-    </>
+    <Paginakop
+      titel="Muren, ramen en deuren verbeteren"
+      onder={
+        <span className="max-w-[760px]">
+          Het plan wordt niet altijd perfect omgezet. Wat je hier verbetert, bouwt het{" "}
+          <Link href={huispad(huis.id, "/3d")} className="underline underline-offset-2">
+            3D-model
+          </Link>{" "}
+          mee, en het blijft staan bij een nieuwe versie van het plan.
+        </span>
+      }
+    />
   );
 
   const gekozenId = leesId(gevraagd ?? "");
@@ -54,14 +61,18 @@ export default async function Verbeterpagina({
   const grondplan = verdieping ? bevestigdGrondplan(plannen, verdieping.id, bevestigd) : null;
   if (!verdieping || !grondplan) {
     return (
-      <>
+      <Pagina>
         {kop}
-        <div className="kaart">
-          <p className="leeg">
-            Nog geen omgezet grondplan. Zet eerst een grondplan om bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link>.
-          </p>
-        </div>
-      </>
+        <Paneel>
+          <Leeg>
+            Nog geen omgezet grondplan. Zet eerst een grondplan om bij{" "}
+            <Link href={huispad(huis.id, "/plannen")} className="underline underline-offset-2">
+              Plannen
+            </Link>
+            .
+          </Leeg>
+        </Paneel>
+      </Pagina>
     );
   }
 
@@ -70,47 +81,48 @@ export default async function Verbeterpagina({
   const naam = verdiepingNaam(verdieping, gebouwen);
 
   return (
-    <>
+    // Zonder grens op de breedte: het verbeterplan gebruikt alle plaats die er is.
+    <div className="ui flex flex-col gap-4 pt-4">
       {kop}
 
-      <nav className="tabs" aria-label="Verdiepingen">
-        {verdiepingen.map((v) => (
-          <Link
-            key={v.id}
-            href={huispad(huis.id, `/3d/verbeteren?verdieping=${v.id}`)}
-            className={v.id === verdieping.id ? "actief" : undefined}
-            aria-current={v.id === verdieping.id ? "page" : undefined}
-          >
-            {verdiepingNaam(v, gebouwen)}
-          </Link>
-        ))}
-      </nav>
+      <Keuzebalk
+        wat="Verdiepingen"
+        keuzes={verdiepingen.map((v) => ({
+          href: huispad(huis.id, `/3d/verbeteren?verdieping=${v.id}`),
+          naam: verdiepingNaam(v, gebouwen),
+          actief: v.id === verdieping.id,
+        }))}
+      />
 
       {!omzetting || omzetting.muren.length === 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           {naam} werd omgezet voor de app muren las. Zet het{" "}
-          <Link href={huispad(huis.id, `/plannen/${grondplan.plan.id}/omzetten`)}>opnieuw om</Link> en bevestig: dan komen de muren
-          mee.
-        </div>
+          <Link href={huispad(huis.id, `/plannen/${grondplan.plan.id}/omzetten`)} className="underline underline-offset-2">
+            opnieuw om
+          </Link>{" "}
+          en bevestig: dan komen de muren mee.
+        </Melding>
       ) : (
-        <VerbeterLader
-          huisId={huis.id}
-          gegevens={{
-            verdieping: { id: verdieping.id, naam, plafond: verdieping.plafondhoogte_m ?? STANDAARD_PLAFOND },
-            versie: {
-              id: grondplan.versie.id,
-              bestandId: grondplan.versie.bestand_id,
-              pagina: grondplan.versie.pagina,
-              kalibratie: grondplan.kalibratie,
-            },
-            ruimtes: ruimtes.map((r) => ({ id: r.id, naam: r.naam, ringen: r.veelhoek })),
-            muren: omzetting.muren,
-            openingen: omzetting.openingen,
-            luifels: omzetting.luifels,
-            correcties: verdieping.correcties ?? [],
-          }}
-        />
+        <div className="oud min-w-0">
+          <VerbeterLader
+            huisId={huis.id}
+            gegevens={{
+              verdieping: { id: verdieping.id, naam, plafond: verdieping.plafondhoogte_m ?? STANDAARD_PLAFOND },
+              versie: {
+                id: grondplan.versie.id,
+                bestandId: grondplan.versie.bestand_id,
+                pagina: grondplan.versie.pagina,
+                kalibratie: grondplan.kalibratie,
+              },
+              ruimtes: ruimtes.map((r) => ({ id: r.id, naam: r.naam, ringen: r.veelhoek })),
+              muren: omzetting.muren,
+              openingen: omzetting.openingen,
+              luifels: omzetting.luifels,
+              correcties: verdieping.correcties ?? [],
+            }}
+          />
+        </div>
       )}
-    </>
+    </div>
   );
 }

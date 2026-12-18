@@ -1,3 +1,6 @@
+import { Veld, Veldenrij, Vinkveld } from "@/components/jandra/paneel";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vandaag } from "@/lib/bouw/kalender";
 import { CATEGORIEEN_POST, CATEGORIENAMEN_POST, type Factuur, type Offerte, type Post } from "@/lib/bouw/geld";
 import type { Planningsitem } from "@/lib/bouw/planning";
@@ -25,40 +28,36 @@ export function Postvelden({
 }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-naam`}>Naam</label>
-          <input id={`${voorvoegsel}-naam`} name="naam" defaultValue={post?.naam ?? ""} required placeholder="Ruwbouw" />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-categorie`}>Categorie</label>
-          <select id={`${voorvoegsel}-categorie`} name="categorie" defaultValue={post?.categorie ?? "werken"}>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Naam" voor={`${voorvoegsel}-naam`}>
+          <Input id={`${voorvoegsel}-naam`} name="naam" defaultValue={post?.naam ?? ""} required placeholder="Ruwbouw" />
+        </Veld>
+        <Veld naam="Categorie" voor={`${voorvoegsel}-categorie`}>
+          <NativeSelect id={`${voorvoegsel}-categorie`} name="categorie" defaultValue={post?.categorie ?? "werken"}>
             {CATEGORIEEN_POST.map((categorie) => (
-              <option key={categorie} value={categorie}>
+              <NativeSelectOption key={categorie} value={categorie}>
                 {CATEGORIENAMEN_POST[categorie]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-raming`}>Raming (€, incl. btw)</label>
-          <input
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Raming (€, incl. btw)" voor={`${voorvoegsel}-raming`}>
+          <Input
             id={`${voorvoegsel}-raming`}
             name="raming"
             inputMode="decimal"
             defaultValue={bedragVeld(post?.raming)}
             placeholder="85.000"
           />
-        </div>
-      </div>
-      <div className="veldenrij">
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Wie het uitvoert" partijen={partijen} gekozen={post?.partij_id} />
         <Planningskeuze voorvoegsel={voorvoegsel} planning={planning} gekozen={post?.planning_id} label="Taak in de planning" />
-        <div>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={post?.opmerking ?? ""} />
-        </div>
-      </div>
+        <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+          <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={post?.opmerking ?? ""} />
+        </Veld>
+      </Veldenrij>
     </>
   );
 }
@@ -78,11 +77,10 @@ export function Offertevelden({
 }) {
   return (
     <>
-      <div className="veldenrij">
+      <Veldenrij kolommen={3}>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Van" partijen={partijen} gekozen={offerte?.partij_id} />
-        <div>
-          <label htmlFor={`${voorvoegsel}-bedrag`}>Bedrag (€, incl. btw)</label>
-          <input
+        <Veld naam="Bedrag (€, incl. btw)" voor={`${voorvoegsel}-bedrag`}>
+          <Input
             id={`${voorvoegsel}-bedrag`}
             name="bedrag"
             inputMode="decimal"
@@ -90,31 +88,23 @@ export function Offertevelden({
             required
             placeholder="92.400,00"
           />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-omschrijving`}>Omschrijving</label>
-          <input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={offerte?.omschrijving ?? ""} />
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-datum`}>Datum</label>
-          <input id={`${voorvoegsel}-datum`} name="datum" type="date" defaultValue={offerte?.datum ?? ""} />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-geldig`}>Geldig tot</label>
-          <input id={`${voorvoegsel}-geldig`} name="geldig_tot" type="date" defaultValue={offerte?.geldig_tot ?? ""} />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={offerte?.opmerking ?? ""} />
-        </div>
-      </div>
-      {metDocument ? (
-        <div className="veldenrij">
-          <Documentveld huisId={huisId} id={`${voorvoegsel}-pdf`} label="PDF van de offerte" />
-        </div>
-      ) : null}
+        </Veld>
+        <Veld naam="Omschrijving" voor={`${voorvoegsel}-omschrijving`}>
+          <Input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={offerte?.omschrijving ?? ""} />
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Datum" voor={`${voorvoegsel}-datum`}>
+          <Input id={`${voorvoegsel}-datum`} name="datum" type="date" defaultValue={offerte?.datum ?? ""} />
+        </Veld>
+        <Veld naam="Geldig tot" voor={`${voorvoegsel}-geldig`}>
+          <Input id={`${voorvoegsel}-geldig`} name="geldig_tot" type="date" defaultValue={offerte?.geldig_tot ?? ""} />
+        </Veld>
+        <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+          <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={offerte?.opmerking ?? ""} />
+        </Veld>
+      </Veldenrij>
+      {metDocument ? <Documentveld huisId={huisId} id={`${voorvoegsel}-pdf`} label="PDF van de offerte" /> : null}
     </>
   );
 }
@@ -140,32 +130,29 @@ export function Factuurvelden({
   const creditnota = (factuur?.bedrag ?? 0) < 0;
   return (
     <>
-      <div className="veldenrij">
+      <Veldenrij kolommen={3}>
         {vastePost ? (
           <input type="hidden" name="post_id" value={vastePost.id} />
         ) : (
-          <div>
-            <label htmlFor={`${voorvoegsel}-post`}>Post</label>
-            <select id={`${voorvoegsel}-post`} name="post_id" defaultValue={factuur?.post_id ?? ""}>
-              <option value="">— geen post —</option>
+          <Veld naam="Post" voor={`${voorvoegsel}-post`}>
+            <NativeSelect id={`${voorvoegsel}-post`} name="post_id" defaultValue={factuur?.post_id ?? ""}>
+              <NativeSelectOption value="">— geen post —</NativeSelectOption>
               {posten.map((post) => (
-                <option key={post.id} value={post.id}>
+                <NativeSelectOption key={post.id} value={post.id}>
                   {post.naam}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
         )}
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Van" partijen={partijen} gekozen={factuur?.partij_id ?? vastePost?.partij_id} />
-        <div>
-          <label htmlFor={`${voorvoegsel}-nummer`}>Factuurnummer</label>
-          <input id={`${voorvoegsel}-nummer`} name="nummer" defaultValue={factuur?.nummer ?? ""} placeholder="2026-031" />
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-bedrag`}>Bedrag (€, incl. btw)</label>
-          <input
+        <Veld naam="Factuurnummer" voor={`${voorvoegsel}-nummer`}>
+          <Input id={`${voorvoegsel}-nummer`} name="nummer" defaultValue={factuur?.nummer ?? ""} placeholder="2026-031" />
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Bedrag (€, incl. btw)" voor={`${voorvoegsel}-bedrag`}>
+          <Input
             id={`${voorvoegsel}-bedrag`}
             name="bedrag"
             inputMode="decimal"
@@ -173,55 +160,49 @@ export function Factuurvelden({
             required
             placeholder="12.100,00"
           />
-          <label className="keuzevak">
-            <input type="checkbox" name="creditnota" value="ja" defaultChecked={creditnota} /> Creditnota
-          </label>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-factuurdatum`}>Factuurdatum</label>
-          <input
+          <Vinkveld name="creditnota" value="ja" defaultChecked={creditnota}>
+            Creditnota
+          </Vinkveld>
+        </Veld>
+        <Veld naam="Factuurdatum" voor={`${voorvoegsel}-factuurdatum`}>
+          <Input
             id={`${voorvoegsel}-factuurdatum`}
             name="factuurdatum"
             type="date"
             defaultValue={factuur?.factuurdatum ?? vandaag()}
             required
           />
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-vervaldag`}>Vervaldag</label>
-          <input id={`${voorvoegsel}-vervaldag`} name="vervaldag" type="date" defaultValue={factuur?.vervaldag ?? ""} />
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-betaald`}>Betaald op</label>
-          <input id={`${voorvoegsel}-betaald`} name="betaald_op" type="date" defaultValue={factuur?.betaald_op ?? ""} />
-        </div>
+        </Veld>
+        <Veld naam="Vervaldag" voor={`${voorvoegsel}-vervaldag`}>
+          <Input id={`${voorvoegsel}-vervaldag`} name="vervaldag" type="date" defaultValue={factuur?.vervaldag ?? ""} />
+        </Veld>
+      </Veldenrij>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Betaald op" voor={`${voorvoegsel}-betaald`}>
+          <Input id={`${voorvoegsel}-betaald`} name="betaald_op" type="date" defaultValue={factuur?.betaald_op ?? ""} />
+        </Veld>
         {vennootschappen.length > 0 ? (
-          <div>
-            <label htmlFor={`${voorvoegsel}-vennootschap`}>Ten laste van</label>
-            <select id={`${voorvoegsel}-vennootschap`} name="vennootschap_id" defaultValue={factuur?.vennootschap_id ?? ""}>
-              <option value="">wijzelf</option>
+          <Veld naam="Ten laste van" voor={`${voorvoegsel}-vennootschap`}>
+            <NativeSelect id={`${voorvoegsel}-vennootschap`} name="vennootschap_id" defaultValue={factuur?.vennootschap_id ?? ""}>
+              <NativeSelectOption value="">wijzelf</NativeSelectOption>
               {vennootschappen.map((vennootschap) => (
-                <option key={vennootschap.id} value={vennootschap.id}>
+                <NativeSelectOption key={vennootschap.id} value={vennootschap.id}>
                   {vennootschap.naam}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
         ) : null}
-        <div>
-          <label htmlFor={`${voorvoegsel}-omschrijving`}>Omschrijving</label>
-          <input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={factuur?.omschrijving ?? ""} placeholder="Voorschot 2" />
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-opmerking`}>Opmerking</label>
-          <input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={factuur?.opmerking ?? ""} />
-        </div>
+        <Veld naam="Omschrijving" voor={`${voorvoegsel}-omschrijving`}>
+          <Input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={factuur?.omschrijving ?? ""} placeholder="Voorschot 2" />
+        </Veld>
+      </Veldenrij>
+      <Veldenrij>
+        <Veld naam="Opmerking" voor={`${voorvoegsel}-opmerking`}>
+          <Input id={`${voorvoegsel}-opmerking`} name="opmerking" defaultValue={factuur?.opmerking ?? ""} />
+        </Veld>
         {factuur ? null : <Documentveld huisId={huisId} id={`${voorvoegsel}-pdf`} label="PDF van de factuur" />}
-      </div>
+      </Veldenrij>
     </>
   );
 }

@@ -3,9 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Veld, Veldenrij } from "@/components/jandra/paneel";
+import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { exifDatum } from "@/lib/bouw/exif";
 import { verkleinFoto } from "@/lib/bouw/verklein";
 import { zetOp } from "@/lib/bouw/zet-op";
+import { cn } from "@/lib/utils";
 
 import { bewaarWerffotoActie, vraagWerffotoUploadAan } from "./acties";
 
@@ -113,7 +119,15 @@ export function Werffotoknop({
   }
 
   const knop = (
-    <label className={`knop${compact ? " stil" : " groot"}${stand ? " bezig" : ""}`}>
+    // De grote knop is er voor de werf: ook met handschoenen te raken.
+    <label
+      className={cn(
+        buttonVariants({ variant: compact ? "outline" : "default" }),
+        "cursor-pointer",
+        !compact && "h-14 px-5 text-base",
+        stand && "cursor-progress opacity-75",
+      )}
+    >
       {stand ?? label}
       <input
         type="file"
@@ -131,34 +145,32 @@ export function Werffotoknop({
   );
 
   return (
-    <div className={compact ? "werffotoknop compact" : "werffotoknop kaart"}>
+    <div className={compact ? "inline-flex max-w-full flex-col items-start gap-2" : "flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs breed:p-5"}>
       {compact ? null : (
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="werffoto-ruimte">Ruimte</label>
-            <select
+        <Veldenrij>
+          <Veld naam="Ruimte" voor="werffoto-ruimte">
+            <NativeSelect
               id="werffoto-ruimte"
               value={ruimteId ?? ""}
               disabled={stand !== null}
               onChange={(g) => setRuimteId(g.currentTarget.value ? Number(g.currentTarget.value) : null)}
             >
-              <option value="">— geen bepaalde ruimte —</option>
+              <NativeSelectOption value="">— geen bepaalde ruimte —</NativeSelectOption>
               {groepen
                 .filter((groep) => groep.ruimtes.length > 0)
                 .map((groep) => (
-                  <optgroup key={groep.id} label={groep.naam}>
+                  <NativeSelectOptGroup key={groep.id} label={groep.naam}>
                     {groep.ruimtes.map((ruimte) => (
-                      <option key={ruimte.id} value={ruimte.id}>
+                      <NativeSelectOption key={ruimte.id} value={ruimte.id}>
                         {ruimte.naam}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </optgroup>
+                  </NativeSelectOptGroup>
                 ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="werffoto-onderschrift">Onderschrift</label>
-            <input
+            </NativeSelect>
+          </Veld>
+          <Veld naam="Onderschrift" voor="werffoto-onderschrift">
+            <Input
               id="werffoto-onderschrift"
               value={onderschrift}
               maxLength={500}
@@ -166,19 +178,17 @@ export function Werffotoknop({
               placeholder="Leidingen in de muur naast het raam"
               onChange={(g) => setOnderschrift(g.currentTarget.value)}
             />
-          </div>
-        </div>
+          </Veld>
+        </Veldenrij>
       )}
-      <div className="knoppenrij" style={compact ? undefined : { marginTop: 12 }}>
-        {knop}
-      </div>
-      {klaar ? <p className="melding goed">{klaar}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">{knop}</div>
+      {klaar ? <Melding soort="goed">{klaar}</Melding> : null}
       {fouten.length > 0 ? (
-        <div className="melding fout">
+        <Melding soort="fout">
           {fouten.map((fout) => (
             <p key={fout}>{fout}</p>
           ))}
-        </div>
+        </Melding>
       ) : null}
     </div>
   );

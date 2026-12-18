@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { Melding } from "@/components/jandra/melding";
+import { Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
 import { richtprijsVoorSessie, verdeelKwh, type DoorrekenContext } from "@/lib/billing";
 import { datumTijd, euro, kwh } from "@/lib/format";
 import { kwartaalPeriode, kwartaalVan, lokaleOnderdelen, maandPeriode } from "@/lib/periods";
@@ -20,6 +23,18 @@ import { MeldingAllesKlaar } from "./melding-klaar";
 import { VerdelingPerLaadpaal } from "./verdeling-laadpalen";
 
 export const dynamic = "force-dynamic";
+
+/** Het ronde label van een toestand: de kleur per klasse uit TOESTANDEN. */
+const ROND_LABEL = "inline-grid size-5 shrink-0 cursor-default place-items-center rounded-full text-xs leading-none font-bold";
+const LABELKLEUR: Record<string, string> = {
+  goed: "bg-secondary text-primary",
+  bezig: "bg-secondary text-primary",
+  "let-op": "bg-let-op-zacht text-let-op",
+  fout: "bg-fout-zacht text-destructive",
+};
+const labelklasse = (klasse: string) => `${ROND_LABEL} ${LABELKLEUR[klasse] ?? "bg-muted text-muted-foreground"}`;
+
+const LINK = "font-medium underline underline-offset-2";
 
 interface Overzicht {
   laatsteSynchronisatie: string | null;
@@ -151,13 +166,13 @@ export default async function Overzichtspagina() {
     overzicht = await haalOverzicht(ik);
   } catch (fout) {
     return (
-      <>
-        <h1>Overzicht</h1>
-        <div className="melding fout">
+      <Pagina breed>
+        <Paginakop titel="Overzicht" />
+        <Melding soort="fout">
           <p>De databank is niet bereikbaar.</p>
           <p>{fout instanceof Error ? fout.message : "Onbekende fout."}</p>
-        </div>
-      </>
+        </Melding>
+      </Pagina>
     );
   }
 
@@ -224,112 +239,122 @@ export default async function Overzichtspagina() {
       : overzicht.vennootschappen[0].name;
 
   return (
-    <>
-      <h1>Overzicht</h1>
-      <p className="inleiding">
-        {eigenaarschap
-          ? `De laadsessies op de laadpalen van ${eigenaarschap}.`
-          : "Alle laadsessies die evcc kent, klaar om per vennootschap door te rekenen."}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Overzicht"
+        onder={
+          eigenaarschap
+            ? `De laadsessies op de laadpalen van ${eigenaarschap}.`
+            : "Alle laadsessies die evcc kent, klaar om per vennootschap door te rekenen."
+        }
+      />
 
       {beheerder ? (
         takenTeDoen.length > 0 ? (
-          <div className="melding let-op">
+          <Melding soort="let-op">
             <p>
               <strong>Nog te doen voor je een rapport kan maken</strong>
             </p>
-            <ul>
+            <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
               {takenTeDoen.map((taak) => (
                 <li key={taak.link + taak.tekst}>
-                  {taak.tekst} <Link href={taak.link}>{taak.knop}</Link>
+                  {taak.tekst}{" "}
+                  <Link href={taak.link} className={LINK}>
+                    {taak.knop}
+                  </Link>
                 </li>
               ))}
             </ul>
-          </div>
+          </Melding>
         ) : (
           <MeldingAllesKlaar />
         )
       ) : null}
 
       {!beheerder && overzicht.eigenLaadpalen.length === 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           Er is nog geen laadpaal aan je vennootschap gekoppeld, dus er valt hier nog niets
           te zien. Vraag dat aan de hoofdbeheerder.
-        </div>
+        </Melding>
       ) : null}
 
-      <div className="tegels">
+      {/* Met de tegel van de synchronisatie erbij zijn het er vier naast elkaar:
+          de verdeling neemt er twee in. */}
+      <Tegels kolommen={beheerder ? 4 : 3}>
         {beheerder ? (
-          <div className="tegel">
-            <div className="label">Laatste synchronisatie</div>
-            <div className="waarde" style={{ fontSize: 17 }}>
-              {overzicht.laatsteSynchronisatie
+          <Tegel
+            naam="Laatste synchronisatie"
+            klein
+            waarde={
+              overzicht.laatsteSynchronisatie
                 ? datumTijd(overzicht.laatsteSynchronisatie)
-                : "nog nooit"}
-            </div>
-            <div className="bij">vanuit Home Assistant</div>
-          </div>
+                : "nog nooit"
+            }
+          >
+            <span>vanuit Home Assistant</span>
+          </Tegel>
         ) : null}
-        <div className="tegel">
-          <div className="label">Deze maand geladen</div>
-          <div className="waarde">{kwh(maandVerdeling.totaal)}</div>
-          <div className="tegel-onder">
-            <dl className="tegel-metrics">
-              <dt className="tegel-icoon net" title="Van het net" aria-label="Van het net" role="img">
+        <Tegel
+          naam="Deze maand geladen"
+          waarde={kwh(maandVerdeling.totaal)}
+          className={beheerder ? undefined : "col-span-2 breed:col-span-1"}
+        >
+          {/* Het aantal sessies staat naast de kWh-cijfers en niet eronder: het
+              is een ander soort getal. */}
+          <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3.5 gap-y-1">
+            <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-1.5 gap-y-0.5">
+              <dt className="cursor-default text-primary" title="Van het net" aria-label="Van het net" role="img">
                 ⚡
               </dt>
               <dd>{kwh(maandVerdeling.net)}</dd>
 
-              <dt className="tegel-icoon zon" title="Van de zon" aria-label="Van de zon" role="img">
+              <dt className="cursor-default text-let-op" title="Van de zon" aria-label="Van de zon" role="img">
                 ☀
               </dt>
               <dd>{kwh(maandVerdeling.zon)}</dd>
             </dl>
-            <div className="bij">{afgerondDezeMaand.length} sessies</div>
+            <span className="whitespace-nowrap">{afgerondDezeMaand.length} sessies</span>
           </div>
-        </div>
+        </Tegel>
         <VerdelingPerLaadpaal sessies={overzicht.sessiesDezeMaand} />
-      </div>
+      </Tegels>
 
-      <h2>Laatste laadsessies</h2>
-      {overzicht.laatsteSessies.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
+      <Paneel titel="Laatste laadsessies" id="laatste-sessies">
+        {overzicht.laatsteSessies.length === 0 ? (
+          <Leeg>
             {beheerder
               ? "Nog geen sessies ontvangen. Druk in Home Assistant op de knop «Nu synchroniseren»."
               : "Nog geen sessies op jullie laadpalen."}
-          </p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Gestart</th>
-                <th>Laadpaal</th>
-                <th className="getal">kWh (net)</th>
-                <th className="getal">kWh (zon)</th>
-                <th className="getal">kWh (totaal)</th>
-                <th className="getal">Kostprijs incl. btw</th>
-                <th className="smal">Status</th>
-              </tr>
-            </thead>
-            <tbody>
+          </Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Gestart</Kopcel>
+                <Kopcel>Laadpaal</Kopcel>
+                <Kopcel getal>kWh (net)</Kopcel>
+                <Kopcel getal>kWh (zon)</Kopcel>
+                <Kopcel getal>kWh (totaal)</Kopcel>
+                <Kopcel getal>Kostprijs incl. btw</Kopcel>
+                <Kopcel smal>Status</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {overzicht.laatsteSessies.map((sessie) => {
                 const deel = verdeelKwh(sessie.energy_kwh, sessie.solar_percentage);
                 const prijs = richtprijsVoorSessie(sessie, overzicht.prijscontext);
                 const toestand = TOESTANDEN[sessieToestand(sessie)];
 
                 return (
-                  <tr key={sessie.id}>
-                    <td data-label="Gestart">{datumTijd(sessie.started_at)}</td>
-                    <td data-label="Laadpaal">{sessie.loadpoint_name ?? "—"}</td>
-                    <td data-label="kWh (net)" className="getal">{kwh(deel.net)}</td>
-                    <td data-label="kWh (zon)" className="getal">{kwh(deel.zon)}</td>
-                    <td data-label="kWh (totaal)" className="getal">{kwh(deel.totaal)}</td>
-                    <td data-label="Kostprijs incl. btw" className="getal">
+                  <Rij key={sessie.id}>
+                    <Cel>{datumTijd(sessie.started_at)}</Cel>
+                    <Cel>{sessie.loadpoint_name ?? "—"}</Cel>
+                    <Cel getal>{kwh(deel.net)}</Cel>
+                    <Cel getal>{kwh(deel.zon)}</Cel>
+                    <Cel getal>{kwh(deel.totaal)}</Cel>
+                    <Cel getal>
                       {prijs.bedrag_incl_btw === null ? (
-                        <span className="ontbreekt" title={prijs.reden ?? undefined}>
+                        <span className="cursor-help text-muted-foreground" title={prijs.reden ?? undefined}>
                           —
                         </span>
                       ) : prijs.bevestigd ? (
@@ -337,58 +362,59 @@ export default async function Overzichtspagina() {
                       ) : (
                         <span title="Richtprijs: het tarief van dit kwartaal is nog niet bevestigd.">
                           {euro(prijs.bedrag_incl_btw)}
-                          <span className="ster">*</span>
+                          <span className={`${ROND_LABEL} ml-1 bg-let-op-zacht align-middle text-let-op`}>*</span>
                         </span>
                       )}
-                    </td>
-                    <td data-label="Status" className="smal">
+                    </Cel>
+                    <Cel smal>
                       <span
-                        className={`vlag-icoon ${toestand.klasse}`}
+                        className={labelklasse(toestand.klasse)}
                         title={toestand.label}
                         aria-label={toestand.label}
                         role="img"
                       >
                         {toestand.icoon}
                       </span>
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
       {/* De drie toestanden staan er alle drie bij, ook die niet in de lijst
           voorkomen: anders weet je niet dat ze bestaan tot je er een tegenkomt. */}
-      <dl className="legende">
+      <dl className="grid gap-1.5 px-1 text-[0.8rem] text-muted-foreground">
         {(Object.keys(TOESTANDEN) as SessieToestand[]).map((naam) => {
           const toestand = TOESTANDEN[naam];
           return (
-            <div key={naam}>
-              <dt>
-                <span className={`vlag-icoon ${toestand.klasse}`} aria-hidden="true">
+            <div key={naam} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {/* Een vaste breedte, zodat de uitleg van alle regels op dezelfde hoogte begint. */}
+              <dt className="flex min-w-[150px] items-center gap-1.5 font-semibold text-foreground">
+                <span className={labelklasse(toestand.klasse)} aria-hidden="true">
                   {toestand.icoon}
                 </span>
                 {toestand.label}
               </dt>
-              <dd>{toestand.uitleg}</dd>
+              <dd className="flex-[1_1_260px]">{toestand.uitleg}</dd>
             </div>
           );
         })}
-        <div>
-          <dt>
-            <span className="ster" aria-hidden="true">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <dt className="flex min-w-[150px] items-center gap-1.5 font-semibold text-foreground">
+            <span className={`${ROND_LABEL} bg-let-op-zacht text-let-op`} aria-hidden="true">
               *
             </span>
             Richtprijs
           </dt>
-          <dd>
+          <dd className="flex-[1_1_260px]">
             berekend met een tarief dat nog niet bevestigd is. Een rapport vertrekt pas
             met een bevestigd tarief, dus daar kan het bedrag nog van afwijken.
           </dd>
         </div>
       </dl>
-    </>
+    </Pagina>
   );
 }

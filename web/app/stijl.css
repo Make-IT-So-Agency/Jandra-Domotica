@@ -145,6 +145,11 @@
     text-indent: 0;
   }
 
+  /* Het attribuut hidden moet blijven werken: "all: revert" hierboven zet het anders buiten spel. */
+  :where(.ui, .ui *, [data-slot], [data-slot] *)[hidden]:not([hidden="until-found"]) {
+    display: none !important;
+  }
+
   :where(.ui, [data-slot]) ::placeholder {
     color: var(--zacht);
     opacity: 1;

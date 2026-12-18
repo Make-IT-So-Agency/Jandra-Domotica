@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Keuzebalk, Leeg, Pagina, Paginakop, Paneel, Tussenkop } from "@/components/jandra/paneel";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { bevestigdGrondplan } from "@/lib/bouw/omzetting/referentie";
@@ -18,7 +20,6 @@ import { sorteerVerdiepingen, verdiepingNaam } from "@/lib/bouw/weergave";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { Melding } from "@/components/bouw/melding";
 import { PuntenLader } from "./punten-lader";
 import { Wenstabel } from "@/components/bouw/wenstabel";
 
@@ -52,14 +53,18 @@ export default async function Puntenpagina({
 
   if (!verdieping) {
     return (
-      <>
-        <h1>Punten</h1>
-        <div className="kaart">
-          <p className="leeg">
-            Nog geen verdiepingen. Lees eerst het dossier in bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link>.
-          </p>
-        </div>
-      </>
+      <Pagina>
+        <Paginakop titel="Punten" />
+        <Paneel>
+          <Leeg>
+            Nog geen verdiepingen. Lees eerst het dossier in bij{" "}
+            <Link href={huispad(huis.id, "/plannen")} className="underline underline-offset-2">
+              Plannen
+            </Link>
+            .
+          </Leeg>
+        </Paneel>
+      </Pagina>
     );
   }
 
@@ -73,60 +78,77 @@ export default async function Puntenpagina({
   );
 
   return (
-    <>
-      <h1>Punten</h1>
-      <p className="inleiding">
-        Lichtpunten, schakelaars, stopcontacten, netwerk, sensoren en zo verder, op het plan. Daaruit volgt de{" "}
-        <Link href={huispad(huis.id, "/punten/wensenlijst")}>wensenlijst</Link> voor de elektricien en de domotica-installateur.
-        De leidingen teken je bij <Link href={huispad(huis.id, `/punten/leidingen?verdieping=${verdieping.id}`)}>Leidingen</Link>. Bij{" "}
-        <Link href={huispad(huis.id, "/technieken")}>Technieken</Link> staat een voorstel voor de kringen, de kasten en het eendraadschema.
-      </p>
+    // Zonder grens op de breedte: het puntenplan gebruikt alle plaats die er is.
+    <div className="ui flex flex-col gap-4 pt-4">
+      <Paginakop
+        titel="Punten"
+        onder={
+          <span className="max-w-[760px]">
+            Lichtpunten, schakelaars, stopcontacten, netwerk, sensoren en zo verder, op het plan. Daaruit volgt de{" "}
+            <Link href={huispad(huis.id, "/punten/wensenlijst")} className="underline underline-offset-2">
+              wensenlijst
+            </Link>{" "}
+            voor de elektricien en de domotica-installateur. De leidingen teken je bij{" "}
+            <Link href={huispad(huis.id, `/punten/leidingen?verdieping=${verdieping.id}`)} className="underline underline-offset-2">
+              Leidingen
+            </Link>
+            . Bij{" "}
+            <Link href={huispad(huis.id, "/technieken")} className="underline underline-offset-2">
+              Technieken
+            </Link>{" "}
+            staat een voorstel voor de kringen, de kasten en het eendraadschema.
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
-      <nav className="tabs" aria-label="Verdiepingen">
-        {verdiepingen.map((v) => (
-          <Link
-            key={v.id}
-            href={huispad(huis.id, `/punten?verdieping=${v.id}`)}
-            className={v.id === verdieping.id ? "actief" : undefined}
-            aria-current={v.id === verdieping.id ? "page" : undefined}
-          >
-            {verdiepingNaam(v, gebouwen)}
-          </Link>
-        ))}
-      </nav>
+      <Keuzebalk
+        wat="Verdiepingen"
+        keuzes={verdiepingen.map((v) => ({
+          href: huispad(huis.id, `/punten?verdieping=${v.id}`),
+          naam: verdiepingNaam(v, gebouwen),
+          actief: v.id === verdieping.id,
+        }))}
+      />
 
       {grondplan ? (
-        <PuntenLader
-          huisId={huis.id}
-          gegevens={{
-            verdieping: { id: verdieping.id, naam, plafondhoogte_m: verdieping.plafondhoogte_m },
-            versie: {
-              id: grondplan.versie.id,
-              bestandId: grondplan.versie.bestand_id,
-              pagina: grondplan.versie.pagina,
-              kalibratie: grondplan.kalibratie,
-            },
-            ruimtes: ruimtes.map((r) => ({ id: r.id, naam: r.naam, veelhoek: r.veelhoek })),
-            punten,
-          }}
-        />
-      ) : (
-        <div className="melding let-op">
-          {naam} heeft nog geen omgezet grondplan. Zet het eerst om bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link>:
-          de punten komen op dat plan, en de ruimtes zeggen waar ze liggen.
+        <div className="oud min-w-0">
+          <PuntenLader
+            huisId={huis.id}
+            gegevens={{
+              verdieping: { id: verdieping.id, naam, plafondhoogte_m: verdieping.plafondhoogte_m },
+              versie: {
+                id: grondplan.versie.id,
+                bestandId: grondplan.versie.bestand_id,
+                pagina: grondplan.versie.pagina,
+                kalibratie: grondplan.kalibratie,
+              },
+              ruimtes: ruimtes.map((r) => ({ id: r.id, naam: r.naam, veelhoek: r.veelhoek })),
+              punten,
+            }}
+          />
         </div>
+      ) : (
+        <Melding soort="let-op">
+          {naam} heeft nog geen omgezet grondplan. Zet het eerst om bij{" "}
+          <Link href={huispad(huis.id, "/plannen")} className="underline underline-offset-2">
+            Plannen
+          </Link>
+          : de punten komen op dat plan, en de ruimtes zeggen waar ze liggen.
+        </Melding>
       )}
 
-      <h2>Op {naam.toLowerCase()}</h2>
+      <Tussenkop>Op {naam.toLowerCase()}</Tussenkop>
       {lijst.verdiepingen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen punten.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen punten.</Leeg>
+        </Paneel>
       ) : (
-        <Wenstabel lijst={lijst} />
+        <div className="oud min-w-0">
+          <Wenstabel lijst={lijst} />
+        </div>
       )}
-    </>
+    </div>
   );
 }

@@ -2,6 +2,9 @@
 
 import { useState, type MouseEvent } from "react";
 
+import { Hulp, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Xy } from "@/lib/bouw/omzetting/types";
 import { ruimteVan } from "@/lib/bouw/punten";
 
@@ -55,14 +58,13 @@ export function Plaatskeuze({
   const marge = 0.6;
   const k = verdieping?.kader;
   return (
-    <div className="plaatskeuze">
+    <div className="flex flex-col gap-3">
       <input type="hidden" name="verdieping_id" value={verdiepingId ?? ""} />
       <input type="hidden" name="x_m" value={punt ? String(punt[0]) : ""} />
       <input type="hidden" name="y_m" value={punt ? String(punt[1]) : ""} />
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-verdieping`}>Verdieping</label>
-          <select
+      <Veldenrij>
+        <Veld naam="Verdieping" voor={`${voorvoegsel}-verdieping`}>
+          <NativeSelect
             id={`${voorvoegsel}-verdieping`}
             value={verdiepingId ?? ""}
             onChange={(g) => {
@@ -72,63 +74,68 @@ export function Plaatskeuze({
               if (verdiepingVanRuimte(ruimteId) !== nieuw) setRuimteId(null);
             }}
           >
-            <option value="">—</option>
+            <NativeSelectOption value="">—</NativeSelectOption>
             {plaatsen.map((plaats) => (
-              <option key={plaats.id} value={plaats.id}>
+              <NativeSelectOption key={plaats.id} value={plaats.id}>
                 {plaats.naam}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voorvoegsel}-ruimte`}>Ruimte</label>
-          <select
+          </NativeSelect>
+        </Veld>
+        <Veld naam="Ruimte" voor={`${voorvoegsel}-ruimte`}>
+          <NativeSelect
             id={`${voorvoegsel}-ruimte`}
             name="ruimte_id"
             value={ruimteId ?? ""}
             onChange={(g) => setRuimteId(g.currentTarget.value ? Number(g.currentTarget.value) : null)}
           >
-            <option value="">—</option>
+            <NativeSelectOption value="">—</NativeSelectOption>
             {(verdieping?.ruimtes ?? []).map((ruimte) => (
-              <option key={ruimte.id} value={ruimte.id}>
+              <NativeSelectOption key={ruimte.id} value={ruimte.id}>
                 {ruimte.naam}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-      </div>
+          </NativeSelect>
+        </Veld>
+      </Veldenrij>
       {verdieping && k ? (
         <>
+          {/* De tekening is in meter: de lijndiktes dus ook. */}
           <svg
-            className="prikplan"
+            className="block max-h-[60vh] w-full cursor-crosshair touch-manipulation rounded-lg border bg-background"
             viewBox={`${k.x0 - marge} ${k.y0 - marge} ${k.x1 - k.x0 + 2 * marge} ${k.y1 - k.y0 + 2 * marge}`}
             onClick={prik}
             role="img"
             aria-label={`Tekening van ${verdieping.naam}: tik om te prikken`}
           >
             {verdieping.ruimtes.map((ruimte) => (
-              <path key={ruimte.id} d={pad(ruimte.veelhoek)} fillRule="evenodd" className={ruimte.id === ruimteId ? "gekozen" : undefined}>
+              <path
+                key={ruimte.id}
+                d={pad(ruimte.veelhoek)}
+                fillRule="evenodd"
+                className={ruimte.id === ruimteId ? "fill-secondary stroke-primary [stroke-width:0.04]" : "fill-vlak stroke-muted-foreground [stroke-width:0.04]"}
+              >
                 <title>{ruimte.naam}</title>
               </path>
             ))}
             {punt ? (
-              <g className="prik" transform={`translate(${punt[0]} ${punt[1]})`}>
-                <circle r={0.32} className="prik-halo" />
-                <circle r={0.14} />
+              <g transform={`translate(${punt[0]} ${punt[1]})`}>
+                <circle r={0.32} className="fill-destructive opacity-25" />
+                <circle r={0.14} className="fill-destructive stroke-white [stroke-width:0.05]" />
               </g>
             ) : null}
           </svg>
-          <p className="hulp">
+          <Hulp>
             {uitleg}{" "}
             {punt ? (
-              <button type="button" className="link" onClick={() => setPunt(null)}>
+              <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={() => setPunt(null)}>
                 Prik wissen
-              </button>
+              </Button>
             ) : null}
-          </p>
+          </Hulp>
         </>
       ) : verdieping ? (
-        <p className="hulp">Deze verdieping heeft nog geen ruimtes: zet eerst haar grondplan om. Kies dan maar enkel de ruimte.</p>
+        <Hulp>Deze verdieping heeft nog geen ruimtes: zet eerst haar grondplan om. Kies dan maar enkel de ruimte.</Hulp>
       ) : null}
     </div>
   );

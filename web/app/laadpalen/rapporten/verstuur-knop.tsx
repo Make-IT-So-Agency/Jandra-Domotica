@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { verzendKnop } from "@/lib/verzending";
 
 /**
@@ -29,14 +30,16 @@ export function VerstuurKnop({
 
   if (knop.uit) {
     return (
-      <button type="button" className="stil" disabled title={knop.reden}>
+      // De reden staat in title: die moet ook op een knop die uit staat te lezen blijven.
+      <Button type="button" variant="outline" size="sm" className="disabled:pointer-events-auto disabled:cursor-not-allowed" disabled title={knop.reden}>
         {knop.label}
-      </button>
+      </Button>
     );
   }
 
   return (
     <form
+      className="flex flex-col"
       action={actie}
       onSubmit={(gebeurtenis) => {
         const vraag = verstuurdOp
@@ -46,9 +49,9 @@ export function VerstuurKnop({
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="stil" title={knop.reden}>
+      <Button type="submit" variant="outline" size="sm" title={knop.reden}>
         {knop.label}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { Veld } from "@/components/jandra/paneel";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import type { PeriodeOptie } from "@/lib/periods";
 
 /**
@@ -27,38 +30,35 @@ export function PeriodeKiezer({
 
   return (
     <>
-      <div>
-        <label htmlFor="periode">Periode</label>
-        <select
+      <Veld naam="Periode" voor="periode">
+        <NativeSelect
           id="periode"
           name="periode"
           value={waarde}
           onChange={(gebeurtenis) => setWaarde(gebeurtenis.target.value)}
         >
           {groepen.map((groep) => (
-            <optgroup key={groep} label={groep}>
+            <NativeSelectOptGroup key={groep} label={groep}>
               {opties
                 .filter((optie) => optie.groep === groep)
                 .map((optie) => (
-                  <option key={optie.waarde} value={optie.waarde}>
+                  <NativeSelectOption key={optie.waarde} value={optie.waarde}>
                     {optie.label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </optgroup>
+            </NativeSelectOptGroup>
           ))}
-        </select>
-      </div>
+        </NativeSelect>
+      </Veld>
 
       {waarde === "vrij" ? (
         <>
-          <div>
-            <label htmlFor="van">Van</label>
-            <input id="van" name="van" type="date" defaultValue={van} required />
-          </div>
-          <div>
-            <label htmlFor="tot">Tot en met</label>
-            <input id="tot" name="tot" type="date" defaultValue={tot} required />
-          </div>
+          <Veld naam="Van" voor="van">
+            <Input id="van" name="van" type="date" defaultValue={van} required />
+          </Veld>
+          <Veld naam="Tot en met" voor="tot">
+            <Input id="tot" name="tot" type="date" defaultValue={tot} required />
+          </Veld>
         </>
       ) : (
         // Onthouden wat er ingevuld stond, zodat terugschakelen niets wist.

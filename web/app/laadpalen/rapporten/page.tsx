@@ -1,5 +1,10 @@
 import Link from "next/link";
 
+import { Melding } from "@/components/jandra/melding";
+import { Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels, Tussenkop, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp, Tabelvoet } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { datum, datumTijd, euro, kwh, tariefPerKwh } from "@/lib/format";
 import { mailStaatAan } from "@/lib/mail";
 import { periodeKeuzes } from "@/lib/periods";
@@ -19,6 +24,9 @@ import { VerstuurKnop } from "./verstuur-knop";
 import { periodeUitFormulier } from "./periode";
 
 export const dynamic = "force-dynamic";
+
+/** Een opsomming in een melding. */
+const OPSOMMING = "mt-1 flex list-disc flex-col gap-1 pl-5";
 
 interface BewaardRapportRij {
   id: string;
@@ -64,12 +72,12 @@ export default async function Rapportenpagina({
   if (beperking !== null) {
     if (beperking.length === 0) {
       return (
-        <>
-          <h1>Rapporten</h1>
-          <div className="melding let-op">
+        <Pagina breed>
+          <Paginakop titel="Rapporten" />
+          <Melding soort="let-op">
             Je bent nog aan geen vennootschap gekoppeld. Vraag dat aan de hoofdbeheerder.
-          </div>
-        </>
+          </Melding>
+        </Pagina>
       );
     }
     vennQuery = vennQuery.in("id", beperking);
@@ -111,123 +119,121 @@ export default async function Rapportenpagina({
   }
 
   return (
-    <>
-      <h1>Rapporten</h1>
-      <p className="inleiding">
-        {magMaken
-          ? "Kies een vennootschap en een periode. Je ziet meteen wat er doorgerekend wordt; pas als je op bewaren klikt, wordt het rapport definitief vastgelegd met PDF en Excel."
-          : "De rapporten van je vennootschap, met de PDF en de Excel om te downloaden. Nieuwe rapporten worden door de hoofdbeheerder opgemaakt."}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Rapporten"
+        onder={
+          magMaken
+            ? "Kies een vennootschap en een periode. Je ziet meteen wat er doorgerekend wordt; pas als je op bewaren klikt, wordt het rapport definitief vastgelegd met PDF en Excel."
+            : "De rapporten van je vennootschap, met de PDF en de Excel om te downloaden. Nieuwe rapporten worden door de hoofdbeheerder opgemaakt."
+        }
+      />
 
       {params.melding ? (
-        <div
-          className={`melding ${
-            params.soort === "fout" ? "fout" : params.soort === "goed" ? "goed" : "info"
-          }`}
-        >
+        <Melding soort={params.soort === "fout" ? "fout" : params.soort === "goed" ? "goed" : "info"}>
           {params.melding}
-        </div>
+        </Melding>
       ) : null}
 
       {magMaken && vennootschappen.length === 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           Voeg eerst een vennootschap toe bij{" "}
-          <Link href="/laadpalen/vennootschappen">Vennootschappen</Link>.
-        </div>
+          <Link href="/laadpalen/vennootschappen" className="font-medium underline underline-offset-2">
+            Vennootschappen
+          </Link>
+          .
+        </Melding>
       ) : null}
 
       {magMaken ? (
         /* Een gewoon GET-formulier: de keuze staat in het adres, dus je kan een
            voorbeeld gerust delen of opslaan als favoriet. */
-        <form method="get" className="kaart">
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="vennootschap">Vennootschap</label>
-              <select
-                id="vennootschap"
-                name="vennootschap"
-                defaultValue={gekozenVennootschap}
-              >
-                <option value="">— kies —</option>
-                {vennootschappen.map((vennootschap) => (
-                  <option key={vennootschap.id} value={vennootschap.id}>
-                    {vennootschap.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <PeriodeKiezer
-              opties={keuzes}
-              gekozen={gekozenPeriode}
-              van={params.van ?? ""}
-              tot={params.tot ?? ""}
-            />
-          </div>
+        <Paneel>
+          <form method="get" className="flex flex-col gap-3">
+            <Veldenrij>
+              <Veld naam="Vennootschap" voor="vennootschap">
+                <NativeSelect
+                  id="vennootschap"
+                  name="vennootschap"
+                  defaultValue={gekozenVennootschap}
+                >
+                  <NativeSelectOption value="">— kies —</NativeSelectOption>
+                  {vennootschappen.map((vennootschap) => (
+                    <NativeSelectOption key={vennootschap.id} value={vennootschap.id}>
+                      {vennootschap.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+              <PeriodeKiezer
+                opties={keuzes}
+                gekozen={gekozenPeriode}
+                van={params.van ?? ""}
+                tot={params.tot ?? ""}
+              />
+            </Veldenrij>
 
-          <button type="submit" style={{ marginTop: 12 }}>
-            Voorbeeld tonen
-          </button>
-        </form>
+            <Button type="submit" className="self-start">
+              Voorbeeld tonen
+            </Button>
+          </form>
+        </Paneel>
       ) : null}
 
-      {voorbeeldFout ? <div className="melding fout">{voorbeeldFout}</div> : null}
+      {voorbeeldFout ? <Melding soort="fout">{voorbeeldFout}</Melding> : null}
 
       {voorbeeld ? <Voorbeeld voorbereiding={voorbeeld} params={params} /> : null}
 
-      {magMaken ? <hr className="scheiding" /> : null}
-
-      <h2>Bewaarde rapporten</h2>
-      {archief.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen rapporten bewaard.</p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Referentie</th>
-                <th>Vennootschap</th>
-                <th>Periode</th>
-                <th className="getal">Sessies</th>
-                <th className="getal">kWh</th>
-                <th className="getal">Totaal</th>
-                <th>Downloaden</th>
-                {magMaken ? <th /> : null}
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Bewaarde rapporten" id="bewaard">
+        {archief.length === 0 ? (
+          <Leeg>Nog geen rapporten bewaard.</Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Referentie</Kopcel>
+                <Kopcel>Vennootschap</Kopcel>
+                <Kopcel>Periode</Kopcel>
+                <Kopcel getal>Sessies</Kopcel>
+                <Kopcel getal>kWh</Kopcel>
+                <Kopcel getal>Totaal</Kopcel>
+                <Kopcel>Downloaden</Kopcel>
+                {magMaken ? <Kopcel /> : null}
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {archief.map((rapport) => (
-                <tr key={rapport.id}>
-                  <td data-label="Referentie">
+                <Rij key={rapport.id}>
+                  <Cel>
                     <strong>{rapport.reference}</strong>
-                    <div className="hulp">{datumTijd(rapport.generated_at)}</div>
+                    <div className="text-xs text-muted-foreground">{datumTijd(rapport.generated_at)}</div>
                     <Verzending
                       verstuurdOp={rapport.emailed_at}
                       verstuurdNaar={rapport.emailed_to}
                       soort={rapport.period_kind}
                     />
-                  </td>
-                  <td data-label="Vennootschap">{rapport.companies?.name ?? "—"}</td>
-                  <td data-label="Periode">
+                  </Cel>
+                  <Cel>{rapport.companies?.name ?? "—"}</Cel>
+                  <Cel>
                     {datum(rapport.period_start)} – {datum(rapport.period_end)}
-                  </td>
-                  <td data-label="Sessies" className="getal">{rapport.session_count}</td>
-                  <td data-label="kWh" className="getal">{kwh(rapport.total_kwh)}</td>
-                  <td data-label="Totaal" className="getal">{euro(rapport.total_incl_vat)}</td>
-                  <td data-label="Downloaden">
-                    <div className="knoppenrij">
-                      <a className="knop stil" href={`/api/rapporten/${rapport.id}/pdf`}>
+                  </Cel>
+                  <Cel getal>{rapport.session_count}</Cel>
+                  <Cel getal>{kwh(rapport.total_kwh)}</Cel>
+                  <Cel getal>{euro(rapport.total_incl_vat)}</Cel>
+                  <Cel>
+                    <div className="flex items-center gap-2">
+                      <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/rapporten/${rapport.id}/pdf`}>
                         PDF
                       </a>
-                      <a className="knop stil" href={`/api/rapporten/${rapport.id}/excel`}>
+                      <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/rapporten/${rapport.id}/excel`}>
                         Excel
                       </a>
                     </div>
-                  </td>
+                  </Cel>
                   {magMaken ? (
-                    <td>
-                      <div className="knoppenrij onder-elkaar">
+                    <Cel>
+                      {/* Onder elkaar: zo blijft de cel zo smal als de breedste knop. */}
+                      <div className="flex flex-col items-stretch gap-1.5">
                         <VerstuurKnop
                           id={rapport.id}
                           referentie={rapport.reference}
@@ -236,22 +242,22 @@ export default async function Rapportenpagina({
                           mailStaatAan={mailAan}
                           actie={verstuurRapportNu}
                         />
-                        <form action={verwijderRapport}>
+                        <form action={verwijderRapport} className="flex flex-col">
                           <input type="hidden" name="id" value={rapport.id} />
-                          <button className="gevaar" type="submit">
+                          <Button variant="destructive" size="sm" type="submit">
                             Verwijderen
-                          </button>
+                          </Button>
                         </form>
                       </div>
-                    </td>
+                    </Cel>
                   ) : null}
-                </tr>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
+    </Pagina>
   );
 }
 
@@ -265,123 +271,104 @@ function Voorbeeld({
   const klaar = voorbereiding.blokkades.length === 0;
 
   return (
-    <section>
-      <h2>
+    <section className="flex flex-col gap-4">
+      <Tussenkop>
         Voorbeeld · {voorbereiding.vennootschap.name} · {voorbereiding.periode.label}
-      </h2>
+      </Tussenkop>
 
       {voorbereiding.blokkades.length > 0 ? (
-        <div className="melding fout">
+        <Melding soort="fout">
           <p>
             <strong>Dit rapport kan nog niet gemaakt worden</strong>
           </p>
-          <ul>
+          <ul className={OPSOMMING}>
             {voorbereiding.blokkades.map((blokkade) => (
               <li key={blokkade}>{blokkade}</li>
             ))}
           </ul>
-        </div>
+        </Melding>
       ) : null}
 
       {voorbereiding.waarschuwingen.length > 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           <p>
             <strong>Even nakijken</strong>
           </p>
-          <ul>
+          <ul className={OPSOMMING}>
             {voorbereiding.waarschuwingen.map((waarschuwing) => (
               <li key={waarschuwing}>{waarschuwing}</li>
             ))}
           </ul>
-        </div>
+        </Melding>
       ) : null}
 
-      <div className="tegels">
-        <div className="tegel">
-          <div className="label">Sessies</div>
-          <div className="waarde">{voorbereiding.totalen.aantal_sessies}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Geladen</div>
-          <div className="waarde">{kwh(voorbereiding.totalen.kwh)}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Excl. btw</div>
-          <div className="waarde">{euro(voorbereiding.totalen.excl_btw)}</div>
-          <div className="bij">btw {euro(voorbereiding.totalen.btw)}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Terug te betalen</div>
-          <div className="waarde">{euro(voorbereiding.totalen.incl_btw)}</div>
-        </div>
-      </div>
+      <Tegels kolommen={4}>
+        <Tegel naam="Sessies" waarde={voorbereiding.totalen.aantal_sessies} />
+        <Tegel naam="Geladen" waarde={kwh(voorbereiding.totalen.kwh)} />
+        <Tegel naam="Excl. btw" waarde={euro(voorbereiding.totalen.excl_btw)}>
+          <span>btw {euro(voorbereiding.totalen.btw)}</span>
+        </Tegel>
+        <Tegel naam="Terug te betalen" waarde={euro(voorbereiding.totalen.incl_btw)} />
+      </Tegels>
 
       {voorbereiding.regels.length > 0 ? (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Gestart</th>
-                <th>Laadpaal</th>
-                <th className="getal">kWh</th>
-                <th className="getal">Tarief</th>
-                <th className="getal">Excl. btw</th>
-                <th className="getal">Btw</th>
-                <th className="getal">Incl. btw</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Gestart</Kopcel>
+                <Kopcel>Laadpaal</Kopcel>
+                <Kopcel getal>kWh</Kopcel>
+                <Kopcel getal>Tarief</Kopcel>
+                <Kopcel getal>Excl. btw</Kopcel>
+                <Kopcel getal>Btw</Kopcel>
+                <Kopcel getal>Incl. btw</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {voorbereiding.regels.map((regel) => (
-                <tr key={regel.sessie_id}>
-                  <td data-label="Gestart">{datumTijd(regel.gestart)}</td>
-                  <td data-label="Laadpaal">{regel.laadpaal}</td>
-                  <td data-label="kWh" className="getal">{kwh(regel.kwh)}</td>
-                  <td data-label="Tarief" className="getal">{tariefPerKwh(regel.tarief_per_kwh)}</td>
-                  <td data-label="Excl. btw" className="getal">{euro(regel.bedrag_excl_btw)}</td>
-                  <td data-label="Btw" className="getal">{euro(regel.btw_bedrag)}</td>
-                  <td data-label="Incl. btw" className="getal">{euro(regel.bedrag_incl_btw)}</td>
-                </tr>
+                <Rij key={regel.sessie_id}>
+                  <Cel>{datumTijd(regel.gestart)}</Cel>
+                  <Cel>{regel.laadpaal}</Cel>
+                  <Cel getal>{kwh(regel.kwh)}</Cel>
+                  <Cel getal>{tariefPerKwh(regel.tarief_per_kwh)}</Cel>
+                  <Cel getal>{euro(regel.bedrag_excl_btw)}</Cel>
+                  <Cel getal>{euro(regel.btw_bedrag)}</Cel>
+                  <Cel getal>{euro(regel.bedrag_incl_btw)}</Cel>
+                </Rij>
               ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={3}>Totaal</td>
-                <td data-label="kWh" className="getal">
-                  {kwh(voorbereiding.totalen.kwh)}
-                </td>
-                <td />
-                <td data-label="Excl. btw" className="getal">
-                  {euro(voorbereiding.totalen.excl_btw)}
-                </td>
-                <td data-label="Btw" className="getal">
-                  {euro(voorbereiding.totalen.btw)}
-                </td>
-                <td data-label="Incl. btw" className="getal">
-                  {euro(voorbereiding.totalen.incl_btw)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+            </Tabelromp>
+            <Tabelvoet>
+              <Rij>
+                {/* Twee kolommen breed, zodat elk totaal onder zijn eigen kolom staat. */}
+                <Cel colSpan={2}>Totaal</Cel>
+                <Cel getal>{kwh(voorbereiding.totalen.kwh)}</Cel>
+                <Cel />
+                <Cel getal>{euro(voorbereiding.totalen.excl_btw)}</Cel>
+                <Cel getal>{euro(voorbereiding.totalen.btw)}</Cel>
+                <Cel getal>{euro(voorbereiding.totalen.incl_btw)}</Cel>
+              </Rij>
+            </Tabelvoet>
+          </Tabel>
+        </Paneel>
       ) : null}
 
       {voorbereiding.overgeslagen.length > 0 ? (
-        <details className="kaart" style={{ marginTop: 16 }}>
-          <summary>
-            {voorbereiding.overgeslagen.length} sessie(s) niet meegeteld — waarom?
-          </summary>
-          <ul>
-            {voorbereiding.overgeslagen.map((item) => (
-              <li key={item.omschrijving + item.reden}>
-                {item.omschrijving}: {item.reden}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <Paneel>
+          <Uitklap titel={<>{voorbereiding.overgeslagen.length} sessie(s) niet meegeteld — waarom?</>}>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+              {voorbereiding.overgeslagen.map((item) => (
+                <li key={item.omschrijving + item.reden}>
+                  {item.omschrijving}: {item.reden}
+                </li>
+              ))}
+            </ul>
+          </Uitklap>
+        </Paneel>
       ) : null}
 
       {klaar ? (
-        <form action={maakRapport} style={{ marginTop: 20 }}>
+        <form action={maakRapport}>
           <input type="hidden" name="vennootschap" value={voorbereiding.vennootschap.id} />
           <input type="hidden" name="periode" value={params.periode ?? ""} />
           <input type="hidden" name="periodesoort" value={params.periodesoort ?? ""} />
@@ -390,7 +377,7 @@ function Voorbeeld({
           <input type="hidden" name="kwartaal" value={params.kwartaal ?? ""} />
           <input type="hidden" name="van" value={params.van ?? ""} />
           <input type="hidden" name="tot" value={params.tot ?? ""} />
-          <button type="submit">Rapport bewaren</button>
+          <Button type="submit">Rapport bewaren</Button>
         </form>
       ) : null}
     </section>
@@ -416,13 +403,14 @@ function Verzending({
 }) {
   if (verstuurdOp) {
     return (
-      <div className="hulp verstuurd">
+      // Mag afbreken: een e-mailadres en een datum op één regel rekken anders de tabel uit.
+      <div className="max-w-[30ch] text-xs whitespace-normal text-primary">
         Verstuurd naar {verstuurdNaar ?? "onbekend adres"} op {datum(verstuurdOp)}
       </div>
     );
   }
   if (soort === "quarter") {
-    return <div className="hulp niet-verstuurd">Niet verstuurd</div>;
+    return <div className="max-w-[30ch] text-xs whitespace-normal text-let-op">Niet verstuurd</div>;
   }
   return null;
 }
