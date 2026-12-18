@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CalendarClock, TriangleAlert } from "lucide-react";
+
 import { GeenToegang } from "@/components/geen-toegang";
+import { Ballonkop } from "@/components/jandra/ballon";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Paginakop, Paneel } from "@/components/jandra/paneel";
+import { Dragerlabel } from "@/components/jandra/persoonsteken";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { bezetOp, botstMet } from "@/lib/gezin/agenda";
 import { bezetVan, lijstKoppelingen } from "@/lib/gezin/agenda-opslag";
@@ -44,127 +52,138 @@ export default async function Weekpagina({ searchParams }: { searchParams: Promi
   const bezetVoor = (drager: string) => bezet.find((rij) => rij.naam === drager)?.blokken ?? [];
 
   const punt = ({ signaal, kaart, voor }: Overlegpunt) => (
-    <li key={signaal.id} className="signaal">
-      <div>
-        <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
-          <strong>{kaart.titel}</strong>
-        </Link>
-        <span className="hulp">
-          {signaal.reactie ? `${naam(voor)}: ${REACTIENAMEN[signaal.reactie].toLowerCase()}` : `staat sinds ${dagTekst(signaal.tonen_vanaf)} bij ${naam(voor)}`}
-        </span>
-      </div>
-    </li>
+    <Kaartrij
+      plat
+      key={signaal.id}
+      titel={kaart.titel}
+      href={`${GEHEUGEN}/kaart/${kaart.id}`}
+      onder={signaal.reactie ? `${naam(voor)}: ${REACTIENAMEN[signaal.reactie].toLowerCase()}` : `staat sinds ${dagTekst(signaal.tonen_vanaf)} bij ${naam(voor)}`}
+    />
   );
 
   return (
-    <>
-      <h1>De week</h1>
-      <p className="inleiding">
-        {dagTekst(maandag)} tot {dagTekst(plus(maandag, 6))}. De week van het hele gezin, met wie wat draagt.
-      </p>
-      <div className="knoppenrij" style={{ marginBottom: 16 }}>
-        <Link className={volgende ? "knop stil" : "knop"} href={WEEK}>
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop titel="De week" onder={`${dagTekst(maandag)} tot ${dagTekst(plus(maandag, 6))}. De week van het hele gezin, met wie wat draagt.`} />
+      <nav className="inline-flex gap-1 self-start rounded-xl border bg-card p-1" aria-label="Welke week">
+        <Link className={buttonVariants({ variant: volgende ? "ghost" : "default", size: "sm" })} href={WEEK} aria-current={volgende ? undefined : "page"}>
           Deze week
         </Link>
-        <Link className={volgende ? "knop" : "knop stil"} href={`${WEEK}?week=volgende`}>
+        <Link className={buttonVariants({ variant: volgende ? "default" : "ghost", size: "sm" })} href={`${WEEK}?week=volgende`} aria-current={volgende ? "page" : undefined}>
           Volgende week
         </Link>
-      </div>
+      </nav>
 
-      <section className="kaart vandaagblok" aria-labelledby="agenda">
-        <h2 id="agenda">Agenda</h2>
-        <ul className="weekdagen">
+      <Paneel titel="Agenda" id="agenda">
+        <ul className="flex flex-col divide-y">
           {dagen.map((weekdag) => (
-            <li key={weekdag.dag} className={weekdag.dag === dag ? "vandaag" : undefined}>
-              <span className="dagkop">
-                {dagnaam(weekdag.dag)} <span className="hulp">{dagTekst(weekdag.dag).slice(0, 5)}</span>
-              </span>
-              {weekdag.items.length === 0 ? (
-                <span className="hulp">niets</span>
-              ) : (
-                <ul>
-                  {weekdag.items.map((item) => (
-                    <li key={item.kaart.id}>
-                      <Link href={`${GEHEUGEN}/kaart/${item.kaart.id}`}>{item.kaart.titel}</Link>
-                      {item.kaart.tijdstip ? <span className="hulp"> {item.kaart.tijdstip.slice(0, 5)}</span> : null}{" "}
-                      <span className={`dragerchip ${item.samen ? "samen" : (kleur(item.drager) ?? "geen")}`}>{item.drager || "niemand"}</span>
-                      {extraTekst(item.kaart, personen) ? <span className="hulp"> · {extraTekst(item.kaart, personen)}</span> : null}
-                      {!item.samen && botstMet(bezetVoor(item.drager), weekdag.dag, item.kaart.tijdstip) ? <span className="botst"> botst: {item.drager} is dan bezet</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {bezet.map((rij) => {
-                const blokken = bezetOp(rij.blokken, weekdag.dag);
-                return blokken.length > 0 ? (
-                  <span key={rij.naam} className="hulp bezet">
-                    {rij.naam} bezet: {blokken.join(", ")}
-                  </span>
-                ) : null;
-              })}
+            <li key={weekdag.dag} className={cn("grid gap-1.5 py-3 first:pt-0 last:pb-0 breed:grid-cols-[8.5rem_1fr] breed:gap-4", weekdag.dag === dag && "-mx-2 rounded-lg border-transparent bg-secondary/60 px-2 first:pt-3 last:pb-3")}>
+              <div className="flex items-baseline gap-2 breed:flex-col breed:gap-0">
+                <span className="font-heading text-sm font-semibold first-letter:uppercase">{dagnaam(weekdag.dag)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {dagTekst(weekdag.dag).slice(0, 5)}
+                  {weekdag.dag === dag ? " · vandaag" : ""}
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                {weekdag.items.length === 0 ? (
+                  <span className="text-sm text-muted-foreground">niets</span>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {weekdag.items.map((item) => {
+                      const extra = extraTekst(item.kaart, personen);
+                      const botst = !item.samen && botstMet(bezetVoor(item.drager), weekdag.dag, item.kaart.tijdstip);
+                      return (
+                        <li key={item.kaart.id} className="flex flex-col gap-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {item.kaart.tijdstip ? <span className="text-sm font-semibold tabular-nums">{item.kaart.tijdstip.slice(0, 5)}</span> : null}
+                            <Link href={`${GEHEUGEN}/kaart/${item.kaart.id}`} className="text-sm font-medium underline-offset-4 hover:underline">
+                              {item.kaart.titel}
+                            </Link>
+                            <Dragerlabel naam={item.drager || "niemand"} kleur={item.samen ? null : kleur(item.drager)} niemand={!item.drager} />
+                          </div>
+                          {extra ? <span className="text-xs text-muted-foreground">{extra}</span> : null}
+                          {botst ? (
+                            <span className="flex items-center gap-1 text-xs font-semibold text-let-op">
+                              <TriangleAlert className="size-3.5" aria-hidden="true" />
+                              botst: {item.drager} is dan bezet
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {bezet.map((rij) => {
+                  const blokken = bezetOp(rij.blokken, weekdag.dag);
+                  return blokken.length > 0 ? (
+                    <span key={rij.naam} className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <CalendarClock className="size-3.5" aria-hidden="true" />
+                      {rij.naam} bezet: {blokken.join(", ")}
+                    </span>
+                  ) : null;
+                })}
+              </div>
             </li>
           ))}
         </ul>
-      </section>
+      </Paneel>
 
-      <section className="kaart vandaagblok" aria-labelledby="overleg">
-        <h2 id="overleg">Voor jullie weekoverleg</h2>
+      <Paneel titel="Voor jullie weekoverleg" id="overleg">
         {samen.length + overleg.bleefLiggen.length + overleg.kanNiet.length === 0 ? (
-          <p className="leeg">Niets te bespreken. Een kwartier gewonnen.</p>
+          <p className="text-sm text-muted-foreground">Niets te bespreken. Een kwartier gewonnen.</p>
         ) : (
-          <>
+          <div className="flex flex-col gap-3">
             {samen.length > 0 ? (
               <>
-                <h3>Wie neemt dit?</h3>
-                <ul className="signalen">
+                <Ballonkop>Wie neemt dit?</Ballonkop>
+                <Kaartlijst plat>
                   {samen.map((item) => (
-                    <li key={`${item.kaart.id}-${item.dag}`} className="signaal">
-                      <div>
-                        <Link href={`${GEHEUGEN}/kaart/${item.kaart.id}`}>
-                          <strong>{item.kaart.titel}</strong>
-                        </Link>
-                        <span className="hulp">
-                          {dagnaam(item.dag)} · {item.samen ? "samen gedragen" : "niemand draagt het"}
-                        </span>
-                      </div>
-                    </li>
+                    <Kaartrij plat key={`${item.kaart.id}-${item.dag}`} titel={item.kaart.titel} href={`${GEHEUGEN}/kaart/${item.kaart.id}`} onder={`${dagnaam(item.dag)} · ${item.samen ? "samen gedragen" : "niemand draagt het"}`} />
                   ))}
-                </ul>
+                </Kaartlijst>
               </>
             ) : null}
             {overleg.bleefLiggen.length > 0 ? (
               <>
-                <h3>Bleef liggen</h3>
-                <ul className="signalen">{overleg.bleefLiggen.map(punt)}</ul>
+                <Ballonkop>Bleef liggen</Ballonkop>
+                <Kaartlijst plat>{overleg.bleefLiggen.map(punt)}</Kaartlijst>
               </>
             ) : null}
             {overleg.kanNiet.length > 0 ? (
               <>
-                <h3>Kon niet</h3>
-                <ul className="signalen">{overleg.kanNiet.map(punt)}</ul>
+                <Ballonkop>Kon niet</Ballonkop>
+                <Kaartlijst plat>{overleg.kanNiet.map(punt)}</Kaartlijst>
               </>
             ) : null}
-          </>
+          </div>
         )}
-      </section>
+      </Paneel>
 
-      <section className="kaart vandaagblok" aria-labelledby="gedragen">
-        <h2 id="gedragen">Gedragen deze week</h2>
-        <p className="hulp">Wat elk afvinkte sinds maandag. Informatie voor jullie twee, geen score.</p>
-        <div className="gedragen">
+      <Paneel titel="Gedragen deze week" id="gedragen" uitleg="Wat elk afvinkte sinds maandag. Informatie voor jullie twee, geen score.">
+        <div className="grid gap-4 sm:grid-cols-2">
           {volwassenen.map((persoon) => {
             const lijst = gedragen.get(persoon.id) ?? [];
             return (
-              <div key={persoon.id}>
+              <div key={persoon.id} className="flex flex-col gap-2">
                 <h3>
-                  <span className={`dragerchip ${persoon.kleur ?? "geen"}`}>{persoon.naam}</span>
+                  <Dragerlabel naam={persoon.naam} kleur={persoon.kleur} />
                 </h3>
-                {lijst.length === 0 ? <p className="hulp">Nog niets afgevinkt.</p> : <ul>{lijst.map((titel) => <li key={titel}>{titel}</li>)}</ul>}
+                {lijst.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nog niets afgevinkt.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {lijst.map((titel) => (
+                      <li key={titel} className="flex gap-2 before:text-primary before:content-['✓']">
+                        {titel}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             );
           })}
         </div>
-      </section>
-    </>
+      </Paneel>
+    </div>
   );
 }

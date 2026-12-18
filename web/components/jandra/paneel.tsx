@@ -62,3 +62,31 @@ export function Feiten({ rijen }: { rijen: [string, string][] }) {
     </dl>
   );
 }
+
+/** Iets dat dichtgeklapt begint: de titel is de knop, de inhoud verschijnt eronder. */
+export function Uitklap({ titel, children }: { titel: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group/uitklap">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <span className="transition-transform group-open/uitklap:rotate-90" aria-hidden="true">
+          ›
+        </span>
+        {titel}
+      </summary>
+      <div className="mt-2 flex flex-col gap-3">{children}</div>
+    </details>
+  );
+}
+
+/** Een veld met zijn naam erboven, voor een gewoon formulier. */
+export function Veld({ naam, voor, uitleg, children }: { naam: string; voor: string; uitleg?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={voor} className="text-sm font-semibold">
+        {naam}
+      </label>
+      {children}
+      {uitleg ? <p className="text-xs text-muted-foreground">{uitleg}</p> : null}
+    </div>
+  );
+}

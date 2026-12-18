@@ -9,7 +9,7 @@ import { Icoonknop } from "@/components/jandra/icoonknop";
 import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
 import { Melding } from "@/components/jandra/melding";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { heeftDrager, magWeigeren } from "@/lib/gezin/aanpassen";
+import { magWeigeren } from "@/lib/gezin/aanpassen";
 import { FASENAMEN, dagTekst, dragernaam, vandaag, type Persoon, type Taak } from "@/lib/gezin/afspraak";
 import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
@@ -29,7 +29,7 @@ import { gezinslid } from "@/lib/toegang";
 import { Bijblijven } from "./bijblijven";
 import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, wisItemActie, zetItemZichtbaarActie } from "./chat/acties";
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
-import { Drager } from "./drager";
+import { Dragerknop } from "./dragerknop";
 import { Invoer } from "./invoer";
 import { Lade } from "./lade";
 import { weigerToewijzingActie } from "./kaart-acties";
@@ -132,16 +132,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const aantalOpen = openPunten.length + aanMij.length + beantwoordeVragen.length;
 
   const kleur = (id: string | null) => personen.find((persoon) => persoon.id === id)?.kleur ?? null;
-  const dragerkeuzes = [
-    ...personen.filter((persoon) => persoon.soort === "volwassene").map((persoon) => ({ waarde: persoon.id, naam: persoon.naam, kleur: persoon.kleur })),
-    { waarde: "samen", naam: "Samen" },
-    { waarde: "", naam: "Niemand" },
-  ];
   /** Het knopje met wie een kaart draagt: tik en kies iemand anders. */
-  const drager = (rij: Kaart) =>
-    heeftDrager(rij.soort) && !rij.opgevolgd_door ? (
-      <Drager kaart={rij.id} naar="stroom" keuzes={dragerkeuzes} nu={rij.draagt_soort === "samen" ? "samen" : rij.draagt_soort === "persoon" ? (rij.draagt_persoon_id ?? "") : ""} />
-    ) : null;
+  const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" />;
   const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
 
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
