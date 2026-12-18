@@ -6,7 +6,7 @@ import { ArrowLeft, ExternalLink, Lock, Sparkles, Undo2, X } from "lucide-react"
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { Melding } from "@/components/jandra/melding";
-import { Feiten, Paginakop, Paneel, Veldrij } from "@/components/jandra/paneel";
+import { Feiten, Paginakop, Paneel, Veld, Veldrij } from "@/components/jandra/paneel";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -348,31 +348,26 @@ export default async function Kaartpagina({
           </Paneel>
 
           {!kaart.opgevolgd_door ? (
-            <div className="oud">
-              {/* Nog niet omgezet: het grote formulier deelt zijn velden met "Nieuwe kaart". */}
-          <h2>Alles tegelijk aanpassen</h2>
-          <form action={verbeterKaartActie} className="kaart">
-            <input type="hidden" name="id" value={kaart.id} />
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="beter-zin">Waarom pas je dit aan</label>
-              <textarea id="beter-zin" name="zin" required maxLength={4000} placeholder="Het is woensdag, niet dinsdag" />
-              <p className="hulp">Voor als je veel tegelijk wil wijzigen. Je uitleg blijft bewaard, en de kaart van nu ook.</p>
-            </div>
-            <div className="veldenrij">
-              <div>
-                <label htmlFor="beter-titel">Titel</label>
-                <input id="beter-titel" name="titel" required maxLength={200} defaultValue={kaart.titel} />
-              </div>
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="beter-tekst">Meer uitleg</label>
-              <textarea id="beter-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} />
-            </div>
-            <Kaartvelden voor="beter" kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
-            <button type="submit">Bewaren</button>
-          </form>
-        </div>
+            <Paneel titel="Alles tegelijk aanpassen" id="allestegelijk" uitleg="Voor als je veel tegelijk wil wijzigen. Je uitleg blijft bewaard, en de kaart van nu ook.">
+              <form action={verbeterKaartActie} className="flex flex-col gap-3">
+                <input type="hidden" name="id" value={kaart.id} />
+                <Veld naam="Waarom pas je dit aan" voor="beter-zin">
+                  <Textarea id="beter-zin" name="zin" required maxLength={4000} placeholder="Het is woensdag, niet dinsdag" />
+                </Veld>
+                <Veld naam="Titel" voor="beter-titel">
+                  <Input id="beter-titel" name="titel" required maxLength={200} defaultValue={kaart.titel} />
+                </Veld>
+                <Veld naam="Meer uitleg" voor="beter-tekst">
+                  <Textarea id="beter-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} />
+                </Veld>
+                <Kaartvelden voor="beter" kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
+                <Button type="submit" className="self-start">
+                  Bewaren
+                </Button>
+              </form>
+            </Paneel>
           ) : null}
+
           {versies.length > 0 ? (
             <Paneel titel="Hoe het vroeger was" id="vroeger">
               <ul className="divide-y">

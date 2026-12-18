@@ -38,7 +38,7 @@ async function verklein(bestand: File): Promise<Blob> {
  * Zolang een foto onderweg is, laat het veld het formulier niet vertrekken:
  * anders zou de kaart er staan zonder haar foto.
  */
-export function Fotoveld({ aanbod, compact, ui }: { aanbod?: File[]; compact?: boolean; ui?: boolean } = {}) {
+export function Fotoveld({ aanbod, compact, ui, uiVeld }: { aanbod?: File[]; compact?: boolean; ui?: boolean; uiVeld?: boolean } = {}) {
   const [klaar, setKlaar] = useState<Klaar[]>([]);
   const [stand, setStand] = useState<string | null>(null);
   const [fouten, setFouten] = useState<string[]>([]);
@@ -156,6 +156,48 @@ export function Fotoveld({ aanbod, compact, ui }: { aanbod?: File[]; compact?: b
               </ul>
             ) : null}
           </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Het volledige veld, gemaakt met de bouwstenen.
+  if (uiVeld) {
+    const vol = stand !== null || klaar.length >= MAX_BIJLAGEN;
+    return (
+      <div ref={anker} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer focus-within:ring-3 focus-within:ring-ring/50", vol && "pointer-events-none opacity-50")}>
+            <Camera aria-hidden="true" />
+            Foto&apos;s erbij
+            <input type="file" accept="image/*" multiple className="sr-only" disabled={vol} onChange={kies} />
+          </label>
+          <p className="min-w-48 flex-1 text-xs text-muted-foreground">Een briefje of een affiche. De foto wordt op je toestel verkleind en volgt “enkel voor mij”.</p>
+        </div>
+        {stand ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            {stand}
+          </p>
+        ) : null}
+        {fouten.map((fout) => (
+          <Melding key={fout} soort="fout">
+            {fout}
+          </Melding>
+        ))}
+        {klaar.length > 0 ? (
+          <ul className="flex flex-wrap gap-3">
+            {klaar.map((foto, index) => (
+              <li key={foto.id} className="relative flex flex-col items-center gap-1">
+                <input type="hidden" name="bijlage" value={foto.id} />
+                {/* eslint-disable-next-line @next/next/no-img-element -- een voorbeeld uit het geheugen van de browser */}
+                <img src={foto.voorbeeld} alt={`Foto ${index + 1}`} className="size-24 rounded-lg border object-cover" />
+                <span className="text-xs text-muted-foreground">{grootteTekst(foto.grootte)}</span>
+                <button type="button" onClick={() => haalWeg(foto)} aria-label={`Foto ${index + 1} weghalen`} className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border bg-vlak text-muted-foreground shadow-xs">
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
     );

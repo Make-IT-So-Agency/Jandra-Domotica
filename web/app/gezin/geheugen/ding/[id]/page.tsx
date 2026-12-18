@@ -3,6 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Lock, X } from "lucide-react";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Fiche, Paginakop, Paneel, Teruglink, Veld } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { GEHEUGEN, magSamenvoegen, ondertitel, verbandGeldt } from "@/lib/gezin/geheugen";
 import { lijstDingen, lijstKaarten, opgeganeDingen, priveKaarten, verbandenVan, zoekDing } from "@/lib/gezin/geheugen-opslag";
@@ -55,212 +64,230 @@ export default async function Dingpagina({
   const anderen = alleDingen.filter((ander) => ander.id !== ding.id);
   const doelen = anderen.filter((ander) => magSamenvoegen(ding, ander) === null);
 
-  return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={`${GEHEUGEN}?toon=dingen`}>← Dingen</Link>
-      </p>
-      <h1>{ding.naam}</h1>
-      <p className="inleiding">
-        {ding.prive ? <span className="label-vlag let-op">enkel voor jou</span> : null} ding{ding.soort ? `: ${ding.soort}` : ""}
-      </p>
+  const hulp = "text-sm text-muted-foreground";
+  const link = "font-semibold underline underline-offset-2";
+  const kruis = (wat: string) => (
+    <Button type="submit" variant="ghost" size="icon-xs" className="rounded-full" aria-label={wat} title={wat}>
+      <X aria-hidden="true" />
+    </Button>
+  );
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+  return (
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop
+        terug={<Teruglink href={`${GEHEUGEN}?toon=dingen`}>Dingen</Teruglink>}
+        titel={ding.naam}
+        onder={
+          <>
+            {ding.prive ? (
+              <Badge variant="outline" className="border-let-op/40 bg-let-op-zacht text-let-op">
+                <Lock aria-hidden="true" />
+                enkel voor jou
+              </Badge>
+            ) : null}
+            <span>ding{ding.soort ? `: ${ding.soort}` : ""}</span>
+          </>
+        }
+      />
+
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 
       {doel ? (
-        <div className="melding fout">
-          Dit ding is opgegaan in <Link href={`${GEHEUGEN}/ding/${doel.id}`}>{doel.naam}</Link>: zijn kaarten tellen daar mee.
-          <form action={maakLosActie} style={{ marginTop: 8 }}>
-            <input type="hidden" name="id" value={ding.id} />
-            <button type="submit" className="stil">
-              Weer losmaken
-            </button>
-          </form>
-        </div>
+        <form action={maakLosActie}>
+          <input type="hidden" name="id" value={ding.id} />
+          <Melding
+            soort="let-op"
+            actie={
+              <Button type="submit" variant="outline" size="sm">
+                Weer losmaken
+              </Button>
+            }
+          >
+            Dit ding is opgegaan in{" "}
+            <Link href={`${GEHEUGEN}/ding/${doel.id}`} className={link}>
+              {doel.naam}
+            </Link>
+            : zijn kaarten tellen daar mee.
+          </Melding>
+        </form>
       ) : null}
 
       {doel ? null : <Dossierblok kijker={lid.persoon.id} soort="ding" id={ding.id} />}
 
-      <h2>Kaarten</h2>
-      {kaarten.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Geen enkele kaart gaat hierover.</p>
-        </div>
-      ) : (
-        <ul className="geheugenlijst">
-          {kaarten.map((kaart) => (
-            <li key={kaart.id}>
-              <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
-                <strong>{kaart.titel}</strong>
-                <span>
-                  {ondertitel(kaart, personen, dag)}
-                  {prive.has(kaart.id) ? " · enkel voor jou" : ""}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2>Naam en bijnamen</h2>
-      <div className="kaart">
-        <form action={bewaarDingActie}>
-          <input type="hidden" name="id" value={ding.id} />
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="naam">Naam</label>
-              <input id="naam" name="naam" required maxLength={80} defaultValue={ding.naam} />
-            </div>
-            <div>
-              <label htmlFor="soort">Soort</label>
-              <input id="soort" name="soort" maxLength={40} defaultValue={ding.soort ?? ""} placeholder="kind, school, auto, dokter…" />
-            </div>
-            <div>
-              <button type="submit">Bewaren</button>
-            </div>
-          </div>
-        </form>
-        <ul className="dingenrij">
-          {ding.bijnamen.map((bijnaam) => (
-            <li key={bijnaam}>
-              <span>{bijnaam}</span>
-              <form action={wisBijnaamActie}>
-                <input type="hidden" name="id" value={ding.id} />
-                <input type="hidden" name="naam" value={bijnaam} />
-                <button type="submit" className="stil klein" aria-label={`Bijnaam ${bijnaam} wissen`}>
-                  ×
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-        <form action={voegBijnaamToeActie} className="knoppenrij filter">
-          <input type="hidden" name="id" value={ding.id} />
-          <input name="naam" maxLength={80} placeholder="Een andere naam voor hetzelfde" aria-label="Bijnaam" required />
-          <button type="submit" className="stil">
-            Bijnaam toevoegen
-          </button>
-        </form>
-      </div>
-
-      <h2>Verbanden</h2>
-      <div className="kaart">
-        {verbanden.length === 0 ? <p className="leeg">Nog geen verband met een ander ding.</p> : null}
-        <ul className="dingenrij onder-elkaar">
-          {verbanden.map(({ verband, ander, richting }) => (
-            <li key={verband.id} className={verbandGeldt(verband, dag) ? undefined : "gestopt"}>
-              <span>
-                {richting === "naar" ? (
-                  <>
-                    {ding.naam} is {verband.soort} <Link href={`${GEHEUGEN}/ding/${ander.id}`}>{ander.naam}</Link>
-                  </>
-                ) : (
-                  <>
-                    <Link href={`${GEHEUGEN}/ding/${ander.id}`}>{ander.naam}</Link> is {verband.soort} {ding.naam}
-                  </>
-                )}
-                {verband.geldig_van ? ` · vanaf ${dagTekst(verband.geldig_van)}` : ""}
-                {verband.geldig_tot ? ` · tot en met ${dagTekst(verband.geldig_tot)}` : ""}
-              </span>
-              <form action={wisVerbandActie}>
-                <input type="hidden" name="id" value={ding.id} />
-                <input type="hidden" name="verband" value={verband.id} />
-                <button type="submit" className="stil klein" aria-label="Verband wissen">
-                  ×
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-        {anderen.length > 0 ? (
-          <form action={voegVerbandToeActie}>
-            <input type="hidden" name="id" value={ding.id} />
-            <div className="veldenrij">
-              <div>
-                <label htmlFor="verband">{ding.naam} is</label>
-                <input id="verband" name="verband" required maxLength={60} placeholder="juf van" />
-              </div>
-              <div>
-                <label htmlFor="naar">Van wie of wat</label>
-                <select id="naar" name="naar" required defaultValue="">
-                  <option value="" disabled>
-                    kies een ding
-                  </option>
-                  {anderen.map((ander) => (
-                    <option key={ander.id} value={ander.id}>
-                      {ander.naam}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="geldig_van">Vanaf</label>
-                <input id="geldig_van" name="geldig_van" type="date" />
-              </div>
-              <div>
-                <label htmlFor="geldig_tot">Tot en met</label>
-                <input id="geldig_tot" name="geldig_tot" type="date" />
-              </div>
-            </div>
-            <button type="submit" className="stil">
-              Verband toevoegen
-            </button>
-          </form>
-        ) : null}
-      </div>
-
-      <h2>Samenvoegen</h2>
-      <div className="kaart">
-        {opgegaan.length > 0 ? (
-          <ul className="dingenrij onder-elkaar">
-            {opgegaan.map((deel) => (
-              <li key={deel.id}>
-                <span>{deel.naam} is hierin opgegaan</span>
-                <form action={maakLosActie}>
-                  <input type="hidden" name="id" value={deel.id} />
-                  <button type="submit" className="stil klein">
-                    Losmaken
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {ding.samengevoegd_met ? (
-          <p className="leeg">Dit ding is zelf al samengevoegd.</p>
-        ) : doelen.length === 0 ? (
-          <p className="leeg">Er is geen ander ding waarin dit kan opgaan.</p>
+      <Paneel titel="Kaarten" id="kaarten">
+        {kaarten.length === 0 ? (
+          <p className={hulp}>Geen enkele kaart gaat hierover.</p>
         ) : (
-          <form action={voegSamenActie} className="knoppenrij filter">
-            <input type="hidden" name="id" value={ding.id} />
-            <select name="doel" required defaultValue="" aria-label="Het ding waarin dit opgaat">
-              <option value="" disabled>
-                {ding.naam} is hetzelfde als…
-              </option>
-              {doelen.map((ander) => (
-                <option key={ander.id} value={ander.id}>
-                  {ander.naam}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="stil">
-              Samenvoegen
-            </button>
-            <span className="hulp">De kaarten tellen dan bij het andere ding. Je kan het altijd terugdraaien.</span>
-          </form>
+          <Kaartlijst plat>
+            {kaarten.map((kaart) => (
+              <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
+            ))}
+          </Kaartlijst>
         )}
-      </div>
+      </Paneel>
 
-      <h2>Wissen</h2>
-      <form action={wisDingActie} className="kaart">
-        <input type="hidden" name="id" value={ding.id} />
-        <p className="hulp" style={{ marginTop: 0 }}>
-          Een ding wissen kan enkel als er geen kaart meer over gaat. De kaarten zelf wis je op hun eigen pagina.
-        </p>
-        <button type="submit" className="gevaar">
-          Ding wissen
-        </button>
-      </form>
-    </>
+      <Paneel titel="Naam en bijnamen" id="naam-kop">
+        <div className="flex flex-col gap-4">
+          <form action={bewaarDingActie} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <input type="hidden" name="id" value={ding.id} />
+            <Veld naam="Naam" voor="naam">
+              <Input id="naam" name="naam" required maxLength={80} defaultValue={ding.naam} />
+            </Veld>
+            <Veld naam="Soort" voor="soort">
+              <Input id="soort" name="soort" maxLength={40} defaultValue={ding.soort ?? ""} placeholder="kind, school, auto, dokter…" />
+            </Veld>
+            <Button type="submit">Bewaren</Button>
+          </form>
+          {ding.bijnamen.length > 0 ? (
+            <ul className="flex flex-wrap gap-1.5">
+              {ding.bijnamen.map((bijnaam) => (
+                <Fiche
+                  key={bijnaam}
+                  weg={
+                    <form action={wisBijnaamActie} className="flex">
+                      <input type="hidden" name="id" value={ding.id} />
+                      <input type="hidden" name="naam" value={bijnaam} />
+                      {kruis(`Bijnaam ${bijnaam} wissen`)}
+                    </form>
+                  }
+                >
+                  {bijnaam}
+                </Fiche>
+              ))}
+            </ul>
+          ) : null}
+          <form action={voegBijnaamToeActie} className="flex flex-wrap gap-2">
+            <input type="hidden" name="id" value={ding.id} />
+            <Input name="naam" maxLength={80} placeholder="Een andere naam voor hetzelfde" aria-label="Bijnaam" required className="min-w-40 flex-1" />
+            <Button type="submit" variant="outline">
+              Bijnaam toevoegen
+            </Button>
+          </form>
+        </div>
+      </Paneel>
+
+      <Paneel titel="Verbanden" id="verbanden">
+        <div className="flex flex-col gap-4">
+          {verbanden.length === 0 ? <p className={hulp}>Nog geen verband met een ander ding.</p> : null}
+          {verbanden.length > 0 ? (
+            <ul className="flex flex-col divide-y">
+              {verbanden.map(({ verband, ander, richting }) => (
+                <li key={verband.id} className={cn("flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0", !verbandGeldt(verband, dag) && "text-muted-foreground line-through")}>
+                  <span>
+                    {richting === "naar" ? (
+                      <>
+                        {ding.naam} is {verband.soort}{" "}
+                        <Link href={`${GEHEUGEN}/ding/${ander.id}`} className={link}>
+                          {ander.naam}
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link href={`${GEHEUGEN}/ding/${ander.id}`} className={link}>
+                          {ander.naam}
+                        </Link>{" "}
+                        is {verband.soort} {ding.naam}
+                      </>
+                    )}
+                    {verband.geldig_van ? ` · vanaf ${dagTekst(verband.geldig_van)}` : ""}
+                    {verband.geldig_tot ? ` · tot en met ${dagTekst(verband.geldig_tot)}` : ""}
+                  </span>
+                  <form action={wisVerbandActie} className="flex">
+                    <input type="hidden" name="id" value={ding.id} />
+                    <input type="hidden" name="verband" value={verband.id} />
+                    {kruis("Verband wissen")}
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {anderen.length > 0 ? (
+            <form action={voegVerbandToeActie} className="flex flex-col gap-3">
+              <input type="hidden" name="id" value={ding.id} />
+              <div className="grid grid-cols-2 gap-3 breed:grid-cols-4">
+                <Veld naam={`${ding.naam} is`} voor="verband">
+                  <Input id="verband" name="verband" required maxLength={60} placeholder="juf van" />
+                </Veld>
+                <Veld naam="Van wie of wat" voor="naar">
+                  <NativeSelect id="naar" name="naar" required defaultValue="">
+                    <NativeSelectOption value="" disabled>
+                      kies een ding
+                    </NativeSelectOption>
+                    {anderen.map((ander) => (
+                      <NativeSelectOption key={ander.id} value={ander.id}>
+                        {ander.naam}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Veld>
+                <Veld naam="Vanaf" voor="geldig_van">
+                  <Input id="geldig_van" name="geldig_van" type="date" />
+                </Veld>
+                <Veld naam="Tot en met" voor="geldig_tot">
+                  <Input id="geldig_tot" name="geldig_tot" type="date" />
+                </Veld>
+              </div>
+              <Button type="submit" variant="outline" className="self-start">
+                Verband toevoegen
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      </Paneel>
+
+      <Paneel titel="Samenvoegen" id="samenvoegen">
+        <div className="flex flex-col gap-3">
+          {opgegaan.length > 0 ? (
+            <ul className="flex flex-col divide-y">
+              {opgegaan.map((deel) => (
+                <li key={deel.id} className="flex items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0">
+                  <span>{deel.naam} is hierin opgegaan</span>
+                  <form action={maakLosActie}>
+                    <input type="hidden" name="id" value={deel.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      Losmaken
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {ding.samengevoegd_met ? (
+            <p className={hulp}>Dit ding is zelf al samengevoegd.</p>
+          ) : doelen.length === 0 ? (
+            <p className={hulp}>Er is geen ander ding waarin dit kan opgaan.</p>
+          ) : (
+            <form action={voegSamenActie} className="flex flex-col gap-2">
+              <input type="hidden" name="id" value={ding.id} />
+              <div className="flex flex-wrap gap-2">
+                <NativeSelect name="doel" required defaultValue="" aria-label="Het ding waarin dit opgaat" className="min-w-48 flex-1">
+                  <NativeSelectOption value="" disabled>
+                    {ding.naam} is hetzelfde als…
+                  </NativeSelectOption>
+                  {doelen.map((ander) => (
+                    <NativeSelectOption key={ander.id} value={ander.id}>
+                      {ander.naam}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Button type="submit" variant="outline">
+                  Samenvoegen
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">De kaarten tellen dan bij het andere ding. Je kan het altijd terugdraaien.</p>
+            </form>
+          )}
+        </div>
+      </Paneel>
+
+      <Paneel titel="Wissen" id="wissen" uitleg="Een ding wissen kan enkel als er geen kaart meer over gaat. De kaarten zelf wis je op hun eigen pagina.">
+        <form action={wisDingActie}>
+          <input type="hidden" name="id" value={ding.id} />
+          <Button type="submit" variant="destructive">
+            Ding wissen
+          </Button>
+        </form>
+      </Paneel>
+    </div>
   );
 }
