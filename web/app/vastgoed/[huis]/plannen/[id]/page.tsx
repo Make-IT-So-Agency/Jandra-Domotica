@@ -113,15 +113,13 @@ export default async function Plandetail({
               </Link>
             ) : null}
           </div>
-          <div className="oud min-w-0">
-            <ViewerLader
-              key={getoond.id}
-              huisId={huis.id}
-              versieId={getoond.id}
-              bestandId={getoond.bestand_id}
-              pagina={getoond.pagina}
-            />
-          </div>
+          <ViewerLader
+            key={getoond.id}
+            huisId={huis.id}
+            versieId={getoond.id}
+            bestandId={getoond.bestand_id}
+            pagina={getoond.pagina}
+          />
         </section>
       ) : (
         <Paneel>

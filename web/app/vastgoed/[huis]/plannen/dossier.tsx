@@ -3,6 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { controleerUpload } from "@/lib/bouw/bestanden";
 import { controleerAanvraag, koppelBladen, type Bestaandplan, type Dossierblad } from "@/lib/bouw/dossierregels";
 import { getal, sleutelVan } from "@/lib/bouw/invoer";
@@ -15,6 +21,9 @@ import { volgendLabel } from "@/lib/bouw/weergave";
 import { zetOp } from "@/lib/bouw/zet-op";
 
 import { leesDossierInActie, leesInzendingInActie, vraagDossierUploadAan, vraagInzendingUrl } from "./acties";
+
+/** Een veld in een cel van de tabel: breed genoeg om in te typen, ook als de tabel smal wordt. */
+const CELVELD = "min-w-[8em]";
 
 export interface Bestaand {
   plannen: Bestaandplan[];
@@ -258,57 +267,55 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
 
   if ((fase.soort === "kiezen" || fase.soort === "lezen") && inzending) {
     return (
-      <div className="kaart">
-        <p style={{ marginTop: 0 }}>
+      <Paneel className="flex flex-col gap-3">
+        <p className="text-sm">
           Ingestuurd door <strong>{inzending.door}</strong>: {inzending.naam}
         </p>
-        <div className="knoppenrij">
-          <button type="button" disabled={bezig} onClick={() => void leesInzending(inzending)}>
+        <Knoppenrij>
+          <Button type="button" disabled={bezig} onClick={() => void leesInzending(inzending)}>
             Lezen en voorstellen
-          </button>
-          <a className="knop stil" href={huispad(huisId, "/plannen#dossier")}>
+          </Button>
+          <a className={buttonVariants({ variant: "outline" })} href={huispad(huisId, "/plannen#dossier")}>
             Een andere PDF kiezen
           </a>
-        </div>
-        <p className="hulp">
+        </Knoppenrij>
+        <Hulp>
           De app leest wat op elk blad staat en stelt per blad een plan voor, zoals bij een dossier dat je zelf kiest.
           De PDF staat al in onze privé-opslag.
-        </p>
-        {fase.soort === "lezen" ? (
-          <div className="melding info" role="status">
-            {fase.tekst}
-          </div>
-        ) : null}
-        {fout ? <div className="melding fout">{fout}</div> : null}
-      </div>
+        </Hulp>
+        {fase.soort === "lezen" ? <Melding soort="info">{fase.tekst}</Melding> : null}
+        {fout ? <Melding soort="fout">{fout}</Melding> : null}
+      </Paneel>
     );
   }
 
   if (fase.soort === "kiezen" || fase.soort === "lezen") {
     return (
-      <div className="kaart">
-        <label htmlFor="dossier">PDF met alle bladen</label>
-        <input
-          id="dossier"
-          type="file"
-          accept="application/pdf,.pdf"
-          disabled={bezig}
-          onChange={(gebeurtenis) => {
-            const gekozen = gebeurtenis.currentTarget.files?.[0];
-            if (gekozen) void lees(gekozen);
-          }}
-        />
-        <p className="hulp">
-          De app leest eerst in de browser wat op elk blad staat, en stelt per blad een plan voor. Pas als jullie
-          dat nagekeken hebben, gaat de PDF naar onze privé-opslag.
-        </p>
-        {fase.soort === "lezen" ? (
-          <div className="melding info" role="status">
-            {fase.tekst}
-          </div>
-        ) : null}
-        {fout ? <div className="melding fout">{fout}</div> : null}
-      </div>
+      <Paneel className="flex flex-col gap-3">
+        <Veld
+          naam="PDF met alle bladen"
+          voor="dossier"
+          uitleg={
+            <>
+              De app leest eerst in de browser wat op elk blad staat, en stelt per blad een plan voor. Pas als jullie
+              dat nagekeken hebben, gaat de PDF naar onze privé-opslag.
+            </>
+          }
+        >
+          <Input
+            id="dossier"
+            type="file"
+            accept="application/pdf,.pdf"
+            disabled={bezig}
+            onChange={(gebeurtenis) => {
+              const gekozen = gebeurtenis.currentTarget.files?.[0];
+              if (gekozen) void lees(gekozen);
+            }}
+          />
+        </Veld>
+        {fase.soort === "lezen" ? <Melding soort="info">{fase.tekst}</Melding> : null}
+        {fout ? <Melding soort="fout">{fout}</Melding> : null}
+      </Paneel>
     );
   }
 
@@ -318,11 +325,11 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
   const verdiepingnamen = [...new Set([...bestaand.verdiepingen.map((v) => v.naam), ...rijen.map((r) => r.verdieping ?? "").filter(Boolean)])];
 
   return (
-    <div className="kaart dossier">
-      <p className="hulp" style={{ marginTop: 0 }}>
+    <Paneel className="flex min-w-0 flex-col gap-3">
+      <Hulp>
         {bron?.naam} · {rijen.length} {rijen.length === 1 ? "blad" : "bladen"}. Kijk na wat de app voorstelt en
         pas aan wat niet klopt.
-      </p>
+      </Hulp>
 
       <datalist id="dossier-gebouwen">
         {gebouwnamen.map((naam) => (
@@ -335,48 +342,49 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
         ))}
       </datalist>
 
-      <div className="tabel-omhulsel">
-        <table>
-          <thead>
-            <tr>
-              <th aria-label="Meenemen" />
-              <th className="getal">Blad</th>
-              <th>Titel</th>
-              <th>Soort</th>
-              <th>Gebouw</th>
-              <th>Verdieping</th>
-              <th>Wordt</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Tabel>
+          <Tabelkop>
+            <Rij>
+              <Kopcel aria-label="Meenemen" />
+              <Kopcel getal>Blad</Kopcel>
+              <Kopcel>Titel</Kopcel>
+              <Kopcel>Soort</Kopcel>
+              <Kopcel>Gebouw</Kopcel>
+              <Kopcel>Verdieping</Kopcel>
+              <Kopcel>Wordt</Kopcel>
+            </Rij>
+          </Tabelkop>
+          <Tabelromp>
             {rijen.map((rij) => {
               const plan = koppeling.bladen.find((b) => b.pagina === rij.pagina)?.plan ?? null;
               return (
-                <tr key={rij.pagina} className={rij.mee ? undefined : "uit"}>
-                  <td data-label="Meenemen">
+                <Rij key={rij.pagina} className={rij.mee ? undefined : "[&>td]:opacity-50"}>
+                  <Cel className="align-middle">
                     <input
                       type="checkbox"
+                      className="size-4.5 shrink-0 accent-(--accent)"
                       checked={rij.mee}
                       disabled={bezig}
                       onChange={(g) => wijzig(rij.pagina, { mee: g.currentTarget.checked })}
                       aria-label={`Blad ${rij.pagina} meenemen`}
                     />
-                  </td>
-                  <td data-label="Blad" className="getal">
+                  </Cel>
+                  <Cel getal className="align-middle">
                     {rij.pagina}
-                  </td>
-                  <td data-label="Titel">
-                    <input
+                  </Cel>
+                  <Cel>
+                    <Input
+                      className={CELVELD}
                       value={rij.titel}
                       maxLength={120}
                       disabled={bezig || !rij.mee}
                       onChange={(g) => wijzig(rij.pagina, { titel: g.currentTarget.value })}
                       aria-label={`Titel van blad ${rij.pagina}`}
                     />
-                    {rij.bladcode ? <div className="hulp">{rij.bladcode}</div> : null}
-                  </td>
-                  <td data-label="Soort">
-                    <select
+                    {rij.bladcode ? <div className="mt-0.5 text-xs text-muted-foreground">{rij.bladcode}</div> : null}
+                  </Cel>
+                  <Cel>
+                    <NativeSelect
                       value={rij.soort}
                       disabled={bezig || !rij.mee}
                       onChange={(g) => {
@@ -386,14 +394,15 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
                       aria-label={`Soort van blad ${rij.pagina}`}
                     >
                       {SOORTEN_PLAN.map((soort) => (
-                        <option key={soort} value={soort}>
+                        <NativeSelectOption key={soort} value={soort}>
                           {PLANNAMEN[soort]}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </td>
-                  <td data-label="Gebouw">
-                    <input
+                    </NativeSelect>
+                  </Cel>
+                  <Cel>
+                    <Input
+                      className={CELVELD}
                       value={rij.gebouw ?? ""}
                       list="dossier-gebouwen"
                       placeholder="hele project"
@@ -402,10 +411,11 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
                       onChange={(g) => wijzig(rij.pagina, { gebouw: g.currentTarget.value || null })}
                       aria-label={`Gebouw van blad ${rij.pagina}`}
                     />
-                  </td>
-                  <td data-label="Verdieping">
+                  </Cel>
+                  <Cel>
                     {hoortBijVerdieping(rij.soort) ? (
-                      <input
+                      <Input
+                        className={CELVELD}
                         value={rij.verdieping ?? ""}
                         list="dossier-verdiepingen"
                         maxLength={60}
@@ -414,42 +424,41 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
                         aria-label={`Verdieping van blad ${rij.pagina}`}
                       />
                     ) : (
-                      <span className="hulp">—</span>
+                      <span className="text-xs text-muted-foreground">—</span>
                     )}
-                  </td>
-                  <td data-label="Wordt">{!rij.mee ? "overgeslagen" : plan ? `nieuwe versie van ${plan.titel}` : "nieuw plan"}</td>
-                </tr>
+                  </Cel>
+                  <Cel className="align-middle">{!rij.mee ? "overgeslagen" : plan ? `nieuwe versie van ${plan.titel}` : "nieuw plan"}</Cel>
+                </Rij>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </Tabelromp>
+      </Tabel>
 
       {verdiepingen.length > 0 ? (
         <>
-          <h3>Verdiepingen</h3>
-          <p className="hulp">
+          <h3 className="mt-2 font-heading text-base font-semibold">Verdiepingen</h3>
+          <Hulp>
             Uit de grondplannen: het vloerpeil uit NIVO, de plafondhoogte uit PH, en de verdiepingshoogte tot het
             peil erboven. Van een verdieping die er al is, vult de app enkel aan wat nog leeg is.
-          </p>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Gebouw</th>
-                  <th>Verdieping</th>
-                  <th>Vloerpeil (m)</th>
-                  <th>Plafondhoogte (m)</th>
-                  <th>Verdiepingshoogte (m)</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
+          </Hulp>
+          <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Gebouw</Kopcel>
+                  <Kopcel>Verdieping</Kopcel>
+                  <Kopcel>Vloerpeil (m)</Kopcel>
+                  <Kopcel>Plafondhoogte (m)</Kopcel>
+                  <Kopcel>Verdiepingshoogte (m)</Kopcel>
+                  <Kopcel />
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {verdiepingen.map((verdieping) => {
                   const k = verdiepingsleutel(verdieping.gebouw, verdieping.naam);
                   const eigen = hoogtes[k] ?? {};
                   const veld = (naam: keyof Hoogtes, standaard: number | null, wat: string) => (
-                    <input
+                    <Input
+                      className={CELVELD}
                       inputMode="decimal"
                       value={eigen[naam] ?? komma(standaard)}
                       disabled={bezig}
@@ -461,74 +470,73 @@ export default function Dossier({ huisId, bestaand, inzending }: { huisId: numbe
                     />
                   );
                   return (
-                    <tr key={k}>
-                      <td data-label="Gebouw">{verdieping.gebouw}</td>
-                      <td data-label="Verdieping">{verdieping.naam}</td>
-                      <td data-label="Vloerpeil (m)">{veld("vloerpeil", verdieping.vloerpeil, "Vloerpeil")}</td>
-                      <td data-label="Plafondhoogte (m)">{veld("plafondhoogte", verdieping.plafondhoogte, "Plafondhoogte")}</td>
-                      <td data-label="Verdiepingshoogte (m)">
+                    <Rij key={k}>
+                      <Cel className="align-middle">{verdieping.gebouw}</Cel>
+                      <Cel className="align-middle">{verdieping.naam}</Cel>
+                      <Cel>{veld("vloerpeil", verdieping.vloerpeil, "Vloerpeil")}</Cel>
+                      <Cel>{veld("plafondhoogte", verdieping.plafondhoogte, "Plafondhoogte")}</Cel>
+                      <Cel>
                         {veld("verdiepingshoogte", verdieping.verdiepingshoogte, "Verdiepingshoogte")}
-                      </td>
-                      <td data-label="Stand">{bestaandeVerdieping(verdieping.gebouw, verdieping.naam) ? "bestaat al" : "nieuw"}</td>
-                    </tr>
+                      </Cel>
+                      <Cel className="align-middle">{bestaandeVerdieping(verdieping.gebouw, verdieping.naam) ? "bestaat al" : "nieuw"}</Cel>
+                    </Rij>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+              </Tabelromp>
+          </Tabel>
         </>
       ) : null}
 
-      <div className="veldenrij" style={{ marginTop: 16 }}>
-        <div>
-          <label htmlFor="dossier-label">Label van de versie</label>
-          <input
+      <Veldenrij>
+        <Veld naam="Label van de versie" voor="dossier-label">
+          <Input
             id="dossier-label"
             value={label}
             maxLength={40}
             disabled={bezig}
             onChange={(g) => setLabel(g.currentTarget.value)}
           />
-        </div>
-        <div>
-          <label htmlFor="dossier-datum">Datum van de plannen</label>
-          <input
+        </Veld>
+        <Veld naam="Datum van de plannen" voor="dossier-datum">
+          <Input
             id="dossier-datum"
             type="date"
             value={datum}
             disabled={bezig}
             onChange={(g) => setDatum(g.currentTarget.value)}
           />
-        </div>
-      </div>
+        </Veld>
+      </Veldenrij>
 
       {koppeling.fouten.length > 0 ? (
-        <div className="melding fout">
-          {koppeling.fouten.map((tekst) => (
-            <p key={tekst}>{tekst}</p>
-          ))}
-        </div>
+        <Melding soort="fout">
+          <div className="flex flex-col gap-1">
+            {koppeling.fouten.map((tekst) => (
+              <p key={tekst}>{tekst}</p>
+            ))}
+          </div>
+        </Melding>
       ) : null}
-      {fout ? <div className="melding fout">{fout}</div> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
       {fase.soort === "bezig" ? (
-        <div className="melding info" role="status">
+        <Melding soort="info">
           {fase.tekst}
           {fase.voortgang !== undefined ? (
-            <progress className="voortgang" max={1} value={fase.voortgang}>
+            <progress className="mt-2 block w-full accent-(--accent)" max={1} value={fase.voortgang}>
               {Math.round(fase.voortgang * 100)} %
             </progress>
           ) : null}
-        </div>
+        </Melding>
       ) : null}
 
-      <div className="knoppenrij">
-        <button type="button" onClick={() => void inlezen()} disabled={bezig || bladen.length === 0 || koppeling.fouten.length > 0}>
+      <Knoppenrij>
+        <Button type="button" onClick={() => void inlezen()} disabled={bezig || bladen.length === 0 || koppeling.fouten.length > 0}>
           {bezig ? "Even geduld…" : `${bladen.length} ${bladen.length === 1 ? "blad" : "bladen"} inlezen`}
-        </button>
-        <button type="button" className="stil" onClick={opnieuw} disabled={bezig}>
+        </Button>
+        <Button type="button" variant="outline" onClick={opnieuw} disabled={bezig}>
           Ander bestand
-        </button>
-      </div>
-    </div>
+        </Button>
+      </Knoppenrij>
+    </Paneel>
   );
 }

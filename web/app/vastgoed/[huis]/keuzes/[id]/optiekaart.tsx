@@ -70,13 +70,10 @@ export function Optiekaart({
         </a>
       ) : optie.kleur || optie.patroon ? (
         // Het patroon zoals in 3D, op schaal: een baksteen met zijn voeg, een parketvloer.
-        // Het staal heeft zijn eigen opmaak: daarbinnen geldt de oude stijl.
-        <div className="oud">
-          <Staalbeeld
-            materiaal={{ kleur: optie.kleur ?? "#cccccc", foto: null, patroon: optie.patroon, voegkleur: optie.voegkleur }}
-            className="optie-foto kleurstaal"
-          />
-        </div>
+        <Staalbeeld
+          materiaal={{ kleur: optie.kleur ?? "#cccccc", foto: null, patroon: optie.patroon, voegkleur: optie.voegkleur }}
+          className="block h-10 overflow-hidden rounded-md border bg-vlak"
+        />
       ) : null}
       {referentie ? (
         <a href={referentie} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-[0.85rem] underline-offset-2 hover:underline">

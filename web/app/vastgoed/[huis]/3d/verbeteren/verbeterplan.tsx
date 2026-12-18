@@ -29,10 +29,17 @@ import { getal } from "@/lib/bouw/invoer";
 import { kaderVan, naarHuis, naarPagina, type Kalibratie } from "@/lib/bouw/omzetting/geometrie";
 import type { Xy } from "@/lib/bouw/omzetting/types";
 import { huispad } from "@/lib/bouw/paden";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Paneel, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 import { usePlanblad } from "../../plannen/[id]/planblad";
 import { Planvlak } from "../../plannen/[id]/planvlak";
 import { bewaarCorrectiesActie } from "../acties";
+import { BIJTEKST, KAART, KAARTKOP } from "../inrichten-opmaak";
 
 export interface Verbetergegevens {
   verdieping: { id: number; naam: string; plafond: number };
@@ -44,6 +51,39 @@ export interface Verbetergegevens {
   /** De luifels die de omzetting op het plan vond, in meter. */
   luifels: Gekendeluifel[];
   correcties: Correctie[];
+}
+
+/* De tekenlaag over het plan. Het blad is altijd wit, dus de kleuren liggen vast; de lijnen blijven even dik bij het zoomen. */
+const VAST = "[vector-effect:non-scaling-stroke]";
+const LAAG_RUIMTE = `[fill:rgba(29,78,216,0.04)] [stroke:rgba(29,78,216,0.35)] [stroke-width:1.5px] ${VAST}`;
+const LAAG_MUUR = `[fill:rgba(109,40,217,0.32)] [fill-opacity:0.28] stroke-[#6d28d9] [stroke-width:1px] ${VAST}`;
+const LAAG_MUURWEG = `[fill:rgba(220,38,38,0.16)] stroke-[#dc2626] [stroke-width:1px] [stroke-dasharray:3_2] ${VAST}`;
+const LAAG_LUIFEL = `fill-[#0d9488] [fill-opacity:0.22] ${VAST}`;
+const LAAG_GAT = `[fill-opacity:0.6] ${VAST}`;
+const LAAG_DEURBOOG = `pointer-events-none fill-none stroke-[#b45309] [stroke-width:1.2px] ${VAST}`;
+const LAAG_BEGIN = `fill-[#16a34a] stroke-white [stroke-width:1.5px] ${VAST}`;
+/** Wat gekozen is: een dikke blauwe rand. */
+const LAAG_GEKOZEN = "stroke-[#1d4ed8] [stroke-width:3px]";
+const GATVULLING: Record<Gatsoort, string> = { raam: "fill-[#0284c7]", buitendeur: "fill-[#047857]", deur: "fill-[#d97706]", doorgang: "fill-[#9ca3af]" };
+const GATRAND: Record<Gatsoort, string> = {
+  raam: "stroke-[#0369a1] [stroke-width:1px]",
+  buitendeur: "stroke-[#065f46] [stroke-width:1px]",
+  deur: "stroke-[#b45309] [stroke-width:1px]",
+  doorgang: "stroke-[#6b7280] [stroke-width:1px]",
+};
+const LEGENDEKLEUR = "h-2.5 w-3.5 rounded-[2px]";
+const GATLEGENDE: Record<Gatsoort, string> = { raam: "bg-[#0284c7]", buitendeur: "bg-[#047857]", deur: "bg-[#d97706]", doorgang: "bg-[#9ca3af]" };
+
+/** Een verbetering op het plan: een groene streeplijn, rood waar een muur weg is, een bol op een punt; grijs als ze niets meer raakt. */
+function correctieklasse(soort: Correctie["soort"], uit: boolean): string {
+  const punt = soort === "gat" || soort === "dicht" || soort === "luifelmaat" || soort === "luifelweg";
+  return cn(
+    VAST,
+    soort === "weg" ? "[stroke-width:3px]" : "[stroke-width:2px]",
+    punt ? "[stroke-dasharray:none]" : "fill-none [stroke-dasharray:5_3]",
+    uit ? "stroke-[#9ca3af]" : punt ? "stroke-white" : soort === "weg" ? "stroke-[#dc2626]" : "stroke-[#16a34a]",
+    punt ? (uit ? "fill-[#9ca3af]" : "fill-[#16a34a]") : "",
+  );
 }
 
 type Gereedschap = "kijken" | "muur" | "weg" | "opening" | "luifel";
@@ -431,11 +471,11 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
     setMelding({ soort: "goed", tekst: "Bewaard. Het 3D-model bouwt nu met deze verbeteringen." });
   }
 
-  if (fout) return <div className="melding fout">{fout}</div>;
+  if (fout) return <Melding soort="fout">{fout}</Melding>;
   if (!blad) {
     return (
-      <div className="viewer">
-        <div className="viewer-leeg">Plan laden…</div>
+      <div className="relative h-[70dvh] min-h-[320px] cursor-grab touch-none overflow-hidden rounded-md border bg-vlak select-none active:cursor-grabbing max-[680.98px]:h-[60dvh]">
+        <div className="flex h-full items-center justify-center text-muted-foreground">Plan laden…</div>
       </div>
     );
   }
@@ -443,26 +483,26 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
   const laag = (zoom: number) => (
     <>
       {ruimtes.map((ruimte) => (
-        <path key={ruimte.id} d={pad([ruimte.ringen], k)} fillRule="evenodd" className="laag-ruimte licht" />
+        <path key={ruimte.id} d={pad([ruimte.ringen], k)} fillRule="evenodd" className={LAAG_RUIMTE} />
       ))}
       {uitkomst.luifels.map((luifel, i) => (
         <path
           key={`l${i}`}
           d={pad(luifel.veelhoeken, k)}
           fillRule="evenodd"
-          className={`laag-luifelvlak${luifel === gekozenLuifelVlak ? " gekozen" : ""}`}
+          className={cn(LAAG_LUIFEL, luifel === gekozenLuifelVlak ? LAAG_GEKOZEN : "stroke-[#0f766e] [stroke-width:1px]")}
         />
       ))}
-      <path d={pad(uitkomst.muren, k)} fillRule="evenodd" className="laag-muur" />
-      {uitkomst.open.length > 0 ? <path d={pad(uitkomst.open, k)} fillRule="evenodd" className="laag-muurweg" /> : null}
+      <path d={pad(uitkomst.muren, k)} fillRule="evenodd" className={LAAG_MUUR} />
+      {uitkomst.open.length > 0 ? <path d={pad(uitkomst.open, k)} fillRule="evenodd" className={LAAG_MUURWEG} /> : null}
       {uitkomst.gaten.map((gat, i) => (
-        <path key={i} d={pad([vlakVanGat(gat)], k)} className={`laag-gat ${gat.soort}${gat === gekozenGat ? " gekozen" : ""}`} />
+        <path key={i} d={pad([vlakVanGat(gat)], k)} className={cn(LAAG_GAT, GATVULLING[gat.soort], gat === gekozenGat ? LAAG_GEKOZEN : GATRAND[gat.soort])} />
       ))}
       {uitkomst.gaten.map((gat, i) =>
-        gat.bladen && (gat.soort === "deur" || gat.soort === "buitendeur") ? <path key={`d${i}`} d={deurpad(gat, k)} className="laag-deurboog" /> : null,
+        gat.bladen && (gat.soort === "deur" || gat.soort === "buitendeur") ? <path key={`d${i}`} d={deurpad(gat, k)} className={LAAG_DEURBOOG} /> : null,
       )}
       {correcties.map((c, i) => {
-        const klasse = `laag-correctie ${c.soort}${uitkomst.verslag[i] ? "" : " uit"}`;
+        const klasse = correctieklasse(c.soort, !uitkomst.verslag[i]);
         if (c.soort === "muur") return <path key={i} d={pad([strook(c.a, c.b, c.dikte)], k)} className={klasse} />;
         if (c.soort === "weg" || c.soort === "opening" || c.soort === "luifel") {
           const [a, b] = [naarPagina(c.a, k), naarPagina(c.b, k)];
@@ -474,7 +514,7 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
       {begin
         ? (() => {
             const [x, y] = naarPagina(begin.punt, k);
-            return <circle cx={x} cy={y} r={5 / zoom} className="laag-begin" />;
+            return <circle cx={x} cy={y} r={5 / zoom} className={LAAG_BEGIN} />;
           })()
         : null}
     </>
@@ -499,42 +539,43 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
             : "Tik op een raam, deur, doorgang of luifel om ze aan te passen.";
 
   return (
-    <div className="omzetten">
-      <div>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_360px] items-start gap-4 max-[1240.98px]:grid-cols-1">
+      {/* Het plan krijgt hier de hoogte van het venster, naast de zijbalk. */}
+      <div className="min-w-0 [&>[role=region]]:h-[calc(100dvh-200px)] [&>[role=region]]:min-h-[460px]">
         <Planvlak
           blad={blad}
           laag={laag}
           opTik={klein ? undefined : opTik}
-          klasse={gereedschap === "kijken" ? undefined : "tikken"}
+          klasse={gereedschap === "kijken" ? undefined : "cursor-crosshair active:cursor-crosshair"}
           start={start}
           info={uitleg}
           label="Het plan met de muren, ramen en deuren"
         />
-        <ul className="verbeterlegende" aria-label="Legende">
-          <li>
-            <span className="legende-kleur muur" /> Muur
+        <ul className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-muted-foreground" aria-label="Legende">
+          <li className="flex items-center gap-1.5">
+            <span className={cn(LEGENDEKLEUR, "bg-[rgba(109,40,217,0.5)]")} /> Muur
           </li>
           {GATSOORTEN.map((soort) => (
-            <li key={soort}>
-              <span className={`legende-kleur ${soort}`} /> {GATNAMEN[soort]}
+            <li key={soort} className="flex items-center gap-1.5">
+              <span className={cn(LEGENDEKLEUR, GATLEGENDE[soort])} /> {GATNAMEN[soort]}
             </li>
           ))}
-          <li>
-            <span className="legende-kleur luifel" /> Luifel
+          <li className="flex items-center gap-1.5">
+            <span className={cn(LEGENDEKLEUR, "bg-[rgba(13,148,136,0.45)]")} /> Luifel
           </li>
-          <li>
-            <span className="legende-kleur correctie" /> Verbeterd
+          <li className="flex items-center gap-1.5">
+            <span className={cn(LEGENDEKLEUR, "border-2 border-dashed border-[#16a34a]")} /> Verbeterd
           </li>
         </ul>
       </div>
 
-      <div className="omzetten-zijbalk">
-        {melding ? <div className={`melding ${melding.soort}`}>{melding.tekst}</div> : null}
+      <div className="grid max-h-[calc(100dvh-200px)] min-w-0 gap-3 overflow-y-auto pr-0.5 max-[1240.98px]:max-h-none max-[1240.98px]:overflow-visible">
+        {melding ? <Melding soort={melding.soort}>{melding.tekst}</Melding> : null}
 
         {!klein ? (
-          <section className="kaart">
-            <h3>Verbeteren</h3>
-            <div className="knoppenrij">
+          <Paneel className={KAART}>
+            <h3 className={KAARTKOP}>Verbeteren</h3>
+            <Knoppenrij>
               {(
                 [
                   ["muur", "Muur erbij"],
@@ -543,29 +584,28 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
                   ["luifel", "Luifel erbij"],
                 ] as const
               ).map(([welk, tekst]) => (
-                <button key={welk} type="button" className={gereedschap === welk ? "" : "stil"} aria-pressed={gereedschap === welk} onClick={() => kies(welk)}>
+                <Button key={welk} type="button" variant={gereedschap === welk ? "default" : "outline"} aria-pressed={gereedschap === welk} onClick={() => kies(welk)}>
                   {tekst}
-                </button>
+                </Button>
               ))}
-            </div>
+            </Knoppenrij>
             {gereedschap === "muur" ? (
-              <div style={{ marginTop: 10 }}>
-                <label htmlFor="muur-dikte">Dikte</label>
-                <select id="muur-dikte" value={dikte} onChange={(g) => setDikte(Number(g.currentTarget.value))}>
+              <Veld naam="Dikte" voor="muur-dikte">
+                <NativeSelect id="muur-dikte" value={dikte} onChange={(g) => setDikte(Number(g.currentTarget.value))}>
                   {DIKTES.map((d) => (
-                    <option key={d} value={d}>
+                    <NativeSelectOption key={d} value={d}>
                       {Math.round(d * 100)} cm
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
+                </NativeSelect>
+              </Veld>
             ) : null}
             {gereedschap === "weg" && begin?.plek ? (
-              <div className="knoppenrij" style={{ marginTop: 10 }}>
-                <button type="button" className="stil" onClick={heelStuk}>
+              <Knoppenrij>
+                <Button type="button" variant="outline" className="h-auto min-h-10 py-1.5 whitespace-normal" onClick={heelStuk}>
                   Heel dit stuk, tot de volgende muur
-                </button>
-              </div>
+                </Button>
+              </Knoppenrij>
             ) : null}
             {gereedschap === "opening" ? (
               <Openingvelden maat={nieuw} plafond={verdieping.plafond} opWijzig={setNieuw} fout={(tekst) => setMelding({ soort: "fout", tekst })} />
@@ -574,13 +614,13 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
               <Luifelvelden maat={nieuweLuifel} opWijzig={setNieuweLuifel} fout={(tekst) => setMelding({ soort: "fout", tekst })} />
             ) : null}
             {gereedschap !== "kijken" ? (
-              <div className="knoppenrij" style={{ marginTop: 10 }}>
-                <button type="button" className="stil" onClick={() => kies("kijken")}>
+              <Knoppenrij>
+                <Button type="button" variant="outline" onClick={() => kies("kijken")}>
                   Klaar
-                </button>
-              </div>
+                </Button>
+              </Knoppenrij>
             ) : null}
-          </section>
+          </Paneel>
         ) : null}
 
         {gekozenLuifel && gekozenLuifelVlak && !klein ? (
@@ -607,21 +647,21 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
           />
         ) : null}
 
-        <section className="kaart">
-          <h3>Verbeteringen op {verdieping.naam.toLowerCase()}</h3>
+        <Paneel className={KAART}>
+          <h3 className={KAARTKOP}>Verbeteringen op {verdieping.naam.toLowerCase()}</h3>
           {correcties.length === 0 ? (
-            <p className="hulp">Nog niets verbeterd. Het plan toont de muren, ramen en deuren zoals de app ze las.</p>
+            <Hulp>Nog niets verbeterd. Het plan toont de muren, ramen en deuren zoals de app ze las.</Hulp>
           ) : (
-            <ol className="correcties">
+            <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
               {correcties.map((c, i) => (
-                <li key={i} className={uitkomst.verslag[i] ? undefined : "uit"}>
-                  <span>
+                <li key={i}>
+                  <span className={cn("mr-2", uitkomst.verslag[i] ? "" : "text-muted-foreground")}>
                     {beschrijving(c)}
-                    {uitkomst.verslag[i] ? null : <span className="hulp"> · raakt niets meer: {nietsMeer(c)}</span>}
+                    {uitkomst.verslag[i] ? null : <span className={BIJTEKST}> · raakt niets meer: {nietsMeer(c)}</span>}
                   </span>
                   <button
                     type="button"
-                    className="link"
+                    className="font-semibold text-primary underline"
                     onClick={() => {
                       setCorrecties(correcties.filter((_, j) => j !== i));
                       setGekozenLuifel(null);
@@ -634,13 +674,13 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
             </ol>
           )}
           {veranderd ? (
-            <div className="knoppenrij" style={{ marginTop: 10 }}>
-              <button type="button" disabled={bezig || klein} onClick={() => void bewaar()}>
+            <Knoppenrij>
+              <Button type="button" disabled={bezig || klein} onClick={() => void bewaar()}>
                 Bewaren
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="stil"
+                variant="outline"
                 onClick={() => {
                   setCorrecties(bewaard);
                   setBegin(null);
@@ -649,15 +689,15 @@ export default function Verbeterplan({ huisId, gegevens }: { huisId: number; geg
                 }}
               >
                 Herbeginnen
-              </button>
-            </div>
+              </Button>
+            </Knoppenrij>
           ) : null}
-          <div className="knoppenrij" style={{ marginTop: 10 }}>
-            <a className="knop stil" href={huispad(huisId, "/3d")}>
+          <Knoppenrij>
+            <a className={buttonVariants({ variant: "outline" })} href={huispad(huisId, "/3d")}>
               Naar 3D
             </a>
-          </div>
-        </section>
+          </Knoppenrij>
+        </Paneel>
       </div>
     </div>
   );
@@ -688,9 +728,8 @@ function Openingvelden({
     opWijzig(nieuw);
   };
   const veld = (naam: "breedte" | "hoogte" | "borstwering", label: string) => (
-    <div>
-      <label htmlFor={`opening-${naam}`}>{label}</label>
-      <input
+    <Veld naam={label} voor={`opening-${naam}`}>
+      <Input
         id={`opening-${naam}`}
         inputMode="decimal"
         value={teksten[naam]}
@@ -700,36 +739,33 @@ function Openingvelden({
           if (g.key === "Enter") g.currentTarget.blur();
         }}
       />
-    </div>
+    </Veld>
   );
   return (
     <>
-      <div className="veldenrij" style={{ marginTop: 10 }}>
-        <div>
-          <label htmlFor="opening-soort">Soort</label>
-          <select
-            id="opening-soort"
-            value={maat.gat}
-            onChange={(g) => {
-              const soort = g.currentTarget.value as Gatsoort;
-              const standaard = STANDAARD[soort];
-              setTeksten({ breedte: komma(standaard.breedte), hoogte: komma(standaard.hoogte), borstwering: komma(standaard.borstwering) });
-              opWijzig(standaard);
-            }}
-          >
-            {GATSOORTEN.map((soort) => (
-              <option key={soort} value={soort}>
-                {GATNAMEN[soort]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="veldenrij">
+      <Veld naam="Soort" voor="opening-soort">
+        <NativeSelect
+          id="opening-soort"
+          value={maat.gat}
+          onChange={(g) => {
+            const soort = g.currentTarget.value as Gatsoort;
+            const standaard = STANDAARD[soort];
+            setTeksten({ breedte: komma(standaard.breedte), hoogte: komma(standaard.hoogte), borstwering: komma(standaard.borstwering) });
+            opWijzig(standaard);
+          }}
+        >
+          {GATSOORTEN.map((soort) => (
+            <NativeSelectOption key={soort} value={soort}>
+              {GATNAMEN[soort]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Veld>
+      <Veldenrij>
         {veld("breedte", "Breedte (m)")}
         {veld("hoogte", "Hoogte (m)")}
         {maat.gat === "raam" ? veld("borstwering", "Borstwering (m)") : null}
-      </div>
+      </Veldenrij>
     </>
   );
 }
@@ -760,37 +796,37 @@ function Gatkaart({
     borstwering: Math.round(gat.onder * 100) / 100,
   });
   return (
-    <section className="kaart">
-      <h3>
+    <Paneel className={KAART}>
+      <h3 className={KAARTKOP}>
         {GATNAMEN[gat.soort]}, {meter(breedteVan(gat))} breed
       </h3>
-      <p className="hulp">
+      <Hulp>
         {hoogtetekst(gat)}.
         {deur ? (gat.bladen ? " Op het plan staat hoe ze draait." : " Op het plan staat geen boog: kies hoe ze draait.") : null}
-      </p>
+      </Hulp>
       {deur ? (
-        <div className="knoppenrij">
-          <button type="button" className="stil" onClick={() => opDraai("scharnier")}>
+        <Knoppenrij>
+          <Button type="button" variant="outline" onClick={() => opDraai("scharnier")}>
             Scharnier andere kant
-          </button>
-          <button type="button" className="stil" onClick={() => opDraai("kant")}>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => opDraai("kant")}>
             Draait naar de andere kant
-          </button>
-        </div>
+          </Button>
+        </Knoppenrij>
       ) : null}
       <Openingvelden maat={maat} plafond={plafond} opWijzig={setMaat} fout={fout} />
-      <div className="knoppenrij">
-        <button type="button" onClick={() => opToepassen(maat)}>
+      <Knoppenrij>
+        <Button type="button" onClick={() => opToepassen(maat)}>
           Toepassen
-        </button>
-        <button type="button" className="stil" onClick={opDicht}>
+        </Button>
+        <Button type="button" variant="outline" onClick={opDicht}>
           Dichtmaken
-        </button>
-        <button type="button" className="stil" onClick={opSluiten}>
+        </Button>
+        <Button type="button" variant="outline" onClick={opSluiten}>
           Sluiten
-        </button>
-      </div>
-    </section>
+        </Button>
+      </Knoppenrij>
+    </Paneel>
   );
 }
 
@@ -822,9 +858,8 @@ function Luifelvelden({
     opWijzig({ ...maat, [veld]: uit.waarde });
   };
   const veld = (naam: "diepte" | "dikte", label: string) => (
-    <div>
-      <label htmlFor={`luifel-${naam}`}>{label}</label>
-      <input
+    <Veld naam={label} voor={`luifel-${naam}`}>
+      <Input
         id={`luifel-${naam}`}
         inputMode="decimal"
         value={teksten[naam]}
@@ -834,15 +869,15 @@ function Luifelvelden({
           if (g.key === "Enter") g.currentTarget.blur();
         }}
       />
-    </div>
+    </Veld>
   );
   return (
     <>
-      <div className="veldenrij" style={{ marginTop: 10 }}>
+      <Veldenrij>
         {veld("diepte", "Diepte (m)")}
         {veld("dikte", "Dikte (m)")}
-      </div>
-      <p className="hulp">De onderkant kiest de app: tegen de bovenkant van de ramen eronder. Daarna pas je ze aan.</p>
+      </Veldenrij>
+      <Hulp>De onderkant kiest de app: tegen de bovenkant van de ramen eronder. Daarna pas je ze aan.</Hulp>
     </>
   );
 }
@@ -877,9 +912,8 @@ function Luifelkaart({
     opToepassen({ diepte: diepte.waarde ?? luifel.diepte, onder: onder.waarde, dikte: dikte.waarde ?? luifel.dikte });
   }
   const veld = (naam: "diepte" | "onder" | "dikte", label: string, placeholder?: string) => (
-    <div>
-      <label htmlFor={`luifelkaart-${naam}`}>{label}</label>
-      <input
+    <Veld naam={label} voor={`luifelkaart-${naam}`}>
+      <Input
         id={`luifelkaart-${naam}`}
         inputMode="decimal"
         value={teksten[naam]}
@@ -889,34 +923,34 @@ function Luifelkaart({
           if (g.key === "Enter") toepassen();
         }}
       />
-    </div>
+    </Veld>
   );
   return (
-    <section className="kaart">
-      <h3>
+    <Paneel className={KAART}>
+      <h3 className={KAARTKOP}>
         {eigen ? "Luifel die je zette" : "Luifel van het plan"}, {meter(luifel.diepte)} diep
       </h3>
-      <p className="hulp">
+      <Hulp>
         Van {meter(luifel.onder)} tot {meter(luifel.onder + luifel.dikte)} boven de vloer.
         {luifel.vanzelf ? " De onderkant koos de app: tegen de bovenkant van de ramen eronder." : null}
-      </p>
-      <div className="veldenrij">
+      </Hulp>
+      <Veldenrij>
         {eigen ? veld("diepte", "Diepte (m)") : null}
         {veld("onder", "Onderkant (m)", `${komma(luifel.onder)}, vanzelf`)}
         {veld("dikte", "Dikte (m)")}
-      </div>
-      <p className="hulp">Laat de onderkant leeg, dan kiest de app ze.</p>
-      <div className="knoppenrij">
-        <button type="button" onClick={toepassen}>
+      </Veldenrij>
+      <Hulp>Laat de onderkant leeg, dan kiest de app ze.</Hulp>
+      <Knoppenrij>
+        <Button type="button" onClick={toepassen}>
           Toepassen
-        </button>
-        <button type="button" className="stil" onClick={opWeg}>
+        </Button>
+        <Button type="button" variant="outline" onClick={opWeg}>
           Weg
-        </button>
-        <button type="button" className="stil" onClick={opSluiten}>
+        </Button>
+        <Button type="button" variant="outline" onClick={opSluiten}>
           Sluiten
-        </button>
-      </div>
-    </section>
+        </Button>
+      </Knoppenrij>
+    </Paneel>
   );
 }

@@ -167,24 +167,21 @@ export default async function Ruimtespagina({
                   ) : (
                     <>
                       {kader ? (
-                        // De tekening houdt haar eigen opmaak.
-                        <div className="oud">
-                          <Ruimteplan
-                            ruimtes={lijst}
-                            kader={kader}
-                            trappen={trappen.get(verdieping.id)}
-                            punten={eigenPunten.map((punt) => {
-                              const soort = soortVan(punt.soort);
-                              return {
-                                id: punt.id,
-                                x_m: punt.x_m,
-                                y_m: punt.y_m,
-                                kleur: CATEGORIEKLEUREN[soort?.categorie ?? "andere"],
-                                naam: soort?.naam ?? punt.soort,
-                              };
-                            })}
-                          />
-                        </div>
+                        <Ruimteplan
+                          ruimtes={lijst}
+                          kader={kader}
+                          trappen={trappen.get(verdieping.id)}
+                          punten={eigenPunten.map((punt) => {
+                            const soort = soortVan(punt.soort);
+                            return {
+                              id: punt.id,
+                              x_m: punt.x_m,
+                              y_m: punt.y_m,
+                              kleur: CATEGORIEKLEUREN[soort?.categorie ?? "andere"],
+                              naam: soort?.naam ?? punt.soort,
+                            };
+                          })}
+                        />
                       ) : null}
                       <Tabel>
                         <Tabelkop>

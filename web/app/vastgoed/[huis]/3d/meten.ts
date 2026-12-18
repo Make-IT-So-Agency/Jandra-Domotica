@@ -21,6 +21,10 @@ interface Maat {
   delen: THREE.Object3D[];
 }
 
+// De opmaak van een maat en haar eindpunten in het 3D-beeld. Volledig uitgeschreven: Tailwind ziet enkel klassen die letterlijk in de code staan.
+const MAAT = "rounded border border-[#dc2626] bg-[rgb(255_255_255/0.94)] px-1.5 py-px text-center text-[13px] leading-[1.35] font-semibold whitespace-nowrap text-[#111827] [&_small]:block [&_small]:text-[11px] [&_small]:font-normal [&_small]:text-[#4b5563]";
+const MAATPUNT = "size-2.5 rounded-full border-2 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]";
+
 export interface Meetlint {
   /** Hoeveel maten er staan. */
   aantal: number;
@@ -37,7 +41,7 @@ const p3 = (v: THREE.Vector3): P3 => [v.x, v.y, v.z];
 
 function stip(punt: THREE.Vector3, zweven = false): CSS2DObject {
   const element = document.createElement("div");
-  element.className = zweven ? "drie-maatpunt zweef" : "drie-maatpunt";
+  element.className = zweven ? `${MAATPUNT} border-[#dc2626] bg-[rgb(255_255_255/0.6)]` : `${MAATPUNT} border-white bg-[#dc2626]`;
   const object = new CSS2DObject(element);
   object.position.copy(punt);
   return object;
@@ -55,7 +59,7 @@ function vulLabel(element: HTMLElement, a: THREE.Vector3, b: THREE.Vector3) {
 
 function label(a: THREE.Vector3, b: THREE.Vector3): CSS2DObject {
   const element = document.createElement("div");
-  element.className = "drie-maat";
+  element.className = MAAT;
   vulLabel(element, a, b);
   const object = new CSS2DObject(element);
   object.position.copy(a).add(b).multiplyScalar(0.5);

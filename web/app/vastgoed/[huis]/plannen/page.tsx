@@ -179,26 +179,24 @@ export default async function Plannenpagina({
       <h2 id="dossier" className="mt-2 font-heading text-lg leading-tight font-semibold">
         Dossier inlezen
       </h2>
-      <div className="oud min-w-0">
-        <DossierLader
-          key={gekozen?.id ?? "eigen"}
-          huisId={huis.id}
-          inzending={
-            gekozen
-              ? {
-                  id: gekozen.id,
-                  naam: bestandVan.get(gekozen.bestand_id)?.oorspronkelijke_naam ?? "dossier.pdf",
-                  door: partijnaam(gekozen.partij_id),
-                }
-              : undefined
-          }
-          bestaand={{
-            plannen: alsBestaand(plannen, gebouwen),
-            gebouwen: gebouwen.map((g) => g.naam),
-            verdiepingen: verdiepingen.map((v) => ({ gebouw: gebouwVan.get(v.gebouw_id) ?? "", naam: v.naam })),
-          }}
-        />
-      </div>
+      <DossierLader
+        key={gekozen?.id ?? "eigen"}
+        huisId={huis.id}
+        inzending={
+          gekozen
+            ? {
+                id: gekozen.id,
+                naam: bestandVan.get(gekozen.bestand_id)?.oorspronkelijke_naam ?? "dossier.pdf",
+                door: partijnaam(gekozen.partij_id),
+              }
+            : undefined
+        }
+        bestaand={{
+          plannen: alsBestaand(plannen, gebouwen),
+          gebouwen: gebouwen.map((g) => g.naam),
+          verdiepingen: verdiepingen.map((v) => ({ gebouw: gebouwVan.get(v.gebouw_id) ?? "", naam: v.naam })),
+        }}
+      />
 
       <Paneel titel="Eén plan toevoegen" id="toevoegen">
         <form action={voegPlanToeActie.bind(null, huis.id)} className="flex flex-col gap-3">

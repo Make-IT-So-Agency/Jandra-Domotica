@@ -15,6 +15,11 @@ import {
   type Toestel,
 } from "@/lib/bouw/drie/maatwerk";
 import { soortStuk, type Stuk } from "@/lib/bouw/inrichting";
+import { Hulp, Veld, Veldenrij, Vinkveld } from "@/components/jandra/paneel";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+
+import { PALET, PALETKOP } from "./inrichten-opmaak";
 
 /**
  * De indeling van maatwerk bij Inrichten (zie lib/bouw/drie/maatwerk.ts): de
@@ -34,9 +39,8 @@ export const heeftIndeling = (soort: string) => MET_INDELING.has(soort);
 function Cmveld({ id, label, meter, min, max, zet }: { id: string; label: string; meter: number; min: number; max: number; zet: (meter: number) => void }) {
   const [tekst, setTekst] = useState<string | null>(null);
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <input
+    <Veld naam={label} voor={id}>
+      <Input
         id={id}
         inputMode="decimal"
         value={tekst ?? String(Math.round(meter * 1000) / 10).replace(".", ",")}
@@ -50,23 +54,22 @@ function Cmveld({ id, label, meter, min, max, zet }: { id: string; label: string
           if (g.key === "Enter") g.currentTarget.blur();
         }}
       />
-    </div>
+    </Veld>
   );
 }
 
 /** Een aantal, van min tot max. */
 function Aantalkeuze({ id, label, waarde, min, max, zet, namen }: { id: string; label: string; waarde: number; min: number; max: number; zet: (n: number) => void; namen?: Record<number, string> }) {
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={waarde} onChange={(g) => zet(Number(g.currentTarget.value))}>
+    <Veld naam={label} voor={id}>
+      <NativeSelect id={id} value={waarde} onChange={(g) => zet(Number(g.currentTarget.value))}>
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
-          <option key={n} value={n}>
+          <NativeSelectOption key={n} value={n}>
             {namen?.[n] ?? n}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-    </div>
+      </NativeSelect>
+    </Veld>
   );
 }
 
@@ -81,17 +84,16 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
   const ind: Indeling = stuk.indeling ?? (vorm === "keuken" && stuk.breedte >= 1.2 ? { kookplaat: "links" } : {});
   const zet = (deel: Partial<Indeling>) => wijzig(schoneIndeling({ ...ind, ...deel }));
   const plek = (id: string, label: string, waarde: Plek | null | undefined, kies: (p: Plek | null) => void) => (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={waarde ?? ""} onChange={(g) => kies((g.currentTarget.value || null) as Plek | null)}>
-        <option value="">Geen</option>
+    <Veld naam={label} voor={id}>
+      <NativeSelect id={id} value={waarde ?? ""} onChange={(g) => kies((g.currentTarget.value || null) as Plek | null)}>
+        <NativeSelectOption value="">Geen</NativeSelectOption>
         {PLEKKEN.map((p) => (
-          <option key={p} value={p}>
+          <NativeSelectOption key={p} value={p}>
             {PLEKNAMEN[p]}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-    </div>
+      </NativeSelect>
+    </Veld>
   );
 
   if (vorm === "kast") {
@@ -99,13 +101,12 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
     const fronten = ind.fronten ?? frontenVan(breedteDicht, 0.5);
     const nis = ind.nis ?? null;
     return (
-      <details className="palet indeling" open>
-        <summary className="palet-kop">Indeling</summary>
-        <div className="veldenrij">
+      <details className={PALET} open>
+        <summary className={PALETKOP}>Indeling</summary>
+        <Veldenrij>
           <Aantalkeuze id="ind-fronten" label="Fronten" waarde={fronten} min={1} max={20} zet={(n) => zet({ fronten: n })} />
-          <div>
-            <label htmlFor="ind-open">Open vak</label>
-            <select
+          <Veld naam="Open vak" voor="ind-open">
+            <NativeSelect
               id="ind-open"
               value={ind.open?.kant ?? ""}
               onChange={(g) => {
@@ -113,11 +114,11 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
                 zet({ open: kant === "links" || kant === "rechts" ? { kant, breedte: ind.open?.breedte ?? 0.4, planken: ind.open?.planken ?? 4 } : null });
               }}
             >
-              <option value="">Geen</option>
-              <option value="links">Links</option>
-              <option value="rechts">Rechts</option>
-            </select>
-          </div>
+              <NativeSelectOption value="">Geen</NativeSelectOption>
+              <NativeSelectOption value="links">Links</NativeSelectOption>
+              <NativeSelectOption value="rechts">Rechts</NativeSelectOption>
+            </NativeSelect>
+          </Veld>
           {ind.open ? (
             <>
               <Cmveld key={`ob${stuk.id}`} id="ind-open-breedte" label="Breedte open vak (cm)" meter={ind.open.breedte} min={0.15} max={2} zet={(breedte) => zet({ open: { ...ind.open!, breedte } })} />
@@ -125,56 +126,51 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
             </>
           ) : null}
           <Cmveld key={`pl${stuk.id}`} id="ind-plint" label="Plint (cm)" meter={ind.plint ?? 0} min={0} max={0.3} zet={(plint) => zet({ plint })} />
-        </div>
-        <label className="keuzevak" style={{ marginTop: 8 }}>
-          <input
-            type="checkbox"
-            checked={nis !== null}
-            onChange={(g) =>
-              zet({ nis: g.currentTarget.checked ? { van: 1, tot: Math.min(2, fronten), onder: 0.9, boven: Math.min(1.5, stuk.hoogte - 0.3), legger: true } : null })
-            }
-          />
+        </Veldenrij>
+        <Vinkveld
+          checked={nis !== null}
+          onChange={(g) =>
+            zet({ nis: g.currentTarget.checked ? { van: 1, tot: Math.min(2, fronten), onder: 0.9, boven: Math.min(1.5, stuk.hoogte - 0.3), legger: true } : null })
+          }
+        >
           Een nis, zoals een koffiehoek, met licht
-        </label>
+        </Vinkveld>
         {nis ? (
-          <div className="veldenrij">
+          <Veldenrij>
             <Aantalkeuze id="ind-nis-van" label="Van front" waarde={nis.van} min={1} max={fronten} zet={(van) => zet({ nis: { ...nis, van, tot: Math.max(van, nis.tot) } })} />
             <Aantalkeuze id="ind-nis-tot" label="Tot front" waarde={Math.max(nis.van, nis.tot)} min={nis.van} max={fronten} zet={(tot) => zet({ nis: { ...nis, tot } })} />
             <Cmveld key={`no${stuk.id}`} id="ind-nis-onder" label="Onderkant (cm)" meter={nis.onder} min={0} max={3} zet={(onder) => zet({ nis: { ...nis, onder } })} />
             <Cmveld key={`nb${stuk.id}`} id="ind-nis-boven" label="Bovenkant (cm)" meter={nis.boven} min={0} max={3.5} zet={(boven) => zet({ nis: { ...nis, boven } })} />
-            <label className="keuzevak">
-              <input type="checkbox" checked={nis.legger} onChange={(g) => zet({ nis: { ...nis, legger: g.currentTarget.checked } })} />
+            <Vinkveld checked={nis.legger} onChange={(g) => zet({ nis: { ...nis, legger: g.currentTarget.checked } })}>
               Met een legger
-            </label>
-          </div>
+            </Vinkveld>
+          </Veldenrij>
         ) : null}
-        <p className="hulp">De achterkant en de bodem van de nis krijgen het materiaal van het blad, hieronder.</p>
+        <Hulp>De achterkant en de bodem van de nis krijgen het materiaal van het blad, hieronder.</Hulp>
       </details>
     );
   }
 
   if (vorm === "keuken") {
     return (
-      <details className="palet indeling" open>
-        <summary className="palet-kop">Indeling</summary>
-        <div className="veldenrij">
+      <details className={PALET} open>
+        <summary className={PALETKOP}>Indeling</summary>
+        <Veldenrij>
           <Aantalkeuze id="ind-fronten" label="Fronten" waarde={ind.fronten ?? frontenVan(stuk.breedte, 0.6)} min={1} max={20} zet={(n) => zet({ fronten: n })} />
           <Aantalkeuze id="ind-lades" label="Lades" waarde={Math.max(1, ind.lades ?? 1)} min={1} max={4} namen={{ 1: "Deuren", 2: "2 rijen", 3: "3 rijen", 4: "4 rijen" }} zet={(lades) => zet({ lades })} />
           {plek("ind-kookplaat", "Kookplaat", ind.kookplaat, (kookplaat) => zet({ kookplaat }))}
           {plek("ind-spoelbak", "Spoelbak", ind.spoelbak, (spoelbak) => zet({ spoelbak }))}
           <Cmveld key={`bl${stuk.id}`} id="ind-blad" label="Werkblad (cm)" meter={ind.blad ?? 0.04} min={0.006} max={0.1} zet={(blad) => zet({ blad })} />
           {!eiland ? <Cmveld key={`sp${stuk.id}`} id="ind-spatwand" label="Spatwand (cm)" meter={ind.spatwand ?? 0} min={0} max={1.5} zet={(spatwand) => zet({ spatwand })} /> : null}
-        </div>
-        <label className="keuzevak" style={{ marginTop: 8 }}>
-          <input type="checkbox" checked={ind.vaatwasser === true} onChange={(g) => zet({ vaatwasser: g.currentTarget.checked })} />
+        </Veldenrij>
+        <Vinkveld checked={ind.vaatwasser === true} onChange={(g) => zet({ vaatwasser: g.currentTarget.checked })}>
           Met een vaatwasser
-        </label>
+        </Vinkveld>
         {eiland ? (
           <>
-            <div className="veldenrij" style={{ marginTop: 8 }}>
-              <div>
-                <label htmlFor="ind-overstek">Overstek</label>
-                <select
+            <Veldenrij>
+              <Veld naam="Overstek" voor="ind-overstek">
+                <NativeSelect
                   id="ind-overstek"
                   value={ind.overstek?.kant ?? ""}
                   onChange={(g) => {
@@ -182,25 +178,24 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
                     zet({ overstek: kant ? { kant, lengte: ind.overstek?.lengte ?? 0.6 } : null });
                   }}
                 >
-                  <option value="">Geen</option>
+                  <NativeSelectOption value="">Geen</NativeSelectOption>
                   {(Object.keys(OVERSTEKNAMEN) as Overstekkant[]).map((kant) => (
-                    <option key={kant} value={kant}>
+                    <NativeSelectOption key={kant} value={kant}>
                       {OVERSTEKNAMEN[kant]}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
+                </NativeSelect>
+              </Veld>
               {ind.overstek ? (
                 <Cmveld key={`ov${stuk.id}`} id="ind-overstek-lengte" label="Overstek (cm)" meter={ind.overstek.lengte} min={0.1} max={1.5} zet={(lengte) => zet({ overstek: { ...ind.overstek!, lengte } })} />
               ) : null}
-            </div>
-            <label className="keuzevak" style={{ marginTop: 8 }}>
-              <input type="checkbox" checked={ind.wangen === true} onChange={(g) => zet({ wangen: g.currentTarget.checked })} />
+            </Veldenrij>
+            <Vinkveld checked={ind.wangen === true} onChange={(g) => zet({ wangen: g.currentTarget.checked })}>
               Het werkblad loopt aan de uiteinden door tot op de vloer
-            </label>
+            </Vinkveld>
           </>
         ) : null}
-        <p className="hulp">Onder een overstek komen geen kasten: daar staan de barkrukken. Het werkblad en de spatwand krijgen het materiaal van het blad, hieronder.</p>
+        <Hulp>Onder een overstek komen geen kasten: daar staan de barkrukken. Het werkblad en de spatwand krijgen het materiaal van het blad, hieronder.</Hulp>
       </details>
     );
   }
@@ -208,25 +203,24 @@ export function Stukindeling({ stuk, wijzig }: { stuk: Stuk; wijzig: (indeling: 
   if (vorm === "kolom") {
     const toestel = ind.toestel ?? null;
     return (
-      <details className="palet indeling" open>
-        <summary className="palet-kop">Indeling</summary>
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="ind-toestel">Toestel</label>
-            <select id="ind-toestel" value={toestel ?? ""} onChange={(g) => zet({ toestel: (g.currentTarget.value || null) as Toestel | null })}>
-              <option value="">Geen: enkel kast</option>
+      <details className={PALET} open>
+        <summary className={PALETKOP}>Indeling</summary>
+        <Veldenrij>
+          <Veld naam="Toestel" voor="ind-toestel">
+            <NativeSelect id="ind-toestel" value={toestel ?? ""} onChange={(g) => zet({ toestel: (g.currentTarget.value || null) as Toestel | null })}>
+              <NativeSelectOption value="">Geen: enkel kast</NativeSelectOption>
               {TOESTELLEN.map((t) => (
-                <option key={t} value={t}>
+                <NativeSelectOption key={t} value={t}>
                   {TOESTELNAMEN[t]}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Veld>
           {toestel && toestel !== "koelkast" ? (
             <Cmveld key={`th${stuk.id}`} id="ind-toestelhoogte" label="Onderkant oven (cm)" meter={ind.toestelhoogte ?? 0.9} min={0} max={2.2} zet={(toestelhoogte) => zet({ toestelhoogte })} />
           ) : null}
-        </div>
-        <p className="hulp">Een oven, een kookplaat, de koelkast en de vaatwasser krijgen bij Technieken een eigen kring.</p>
+        </Veldenrij>
+        <Hulp>Een oven, een kookplaat, de koelkast en de vaatwasser krijgen bij Technieken een eigen kring.</Hulp>
       </details>
     );
   }

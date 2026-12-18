@@ -17,8 +17,12 @@ import {
   type Punt,
 } from "@/lib/bouw/beeld";
 import { pdfFout } from "@/lib/bouw/pdf";
+import { Melding } from "@/components/jandra/melding";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { useGebaren } from "./gebaren";
+import { PLANHOOGTE_WERKBLAD, PLANVAK, PLANVAK_SLEPEN, PLANVAK_TIKKEN } from "../plan-opmaak";
 import type { Geladenblad } from "./planblad";
 
 /** Zoom in CSS-pixels per PDF-punt. Een A1 past op een laptop rond 0,4. */
@@ -30,6 +34,9 @@ const MAX_DETAIL_PIXELS = 6_000_000;
 function isAfgebroken(fout: unknown): boolean {
   return fout instanceof Error && fout.name === "RenderingCancelledException";
 }
+
+/** Een knop op het plan: ondoorzichtig, zodat het plan er niet doorheen schijnt. */
+const BALKKNOP = "min-w-[42px] bg-card hover:bg-vlak dark:bg-card dark:hover:bg-vlak";
 
 export interface Stuk {
   x: number;
@@ -71,6 +78,7 @@ export function Planvlak({
   info?: ReactNode;
   /** Wat bij het begin en bij "Passend" in beeld komt; anders het hele blad. */
   start?: Stuk | null;
+  /** "tikken" voor een kruis als aanwijzer; ook Tailwind-klassen, bv. een eigen hoogte (h-…). */
   klasse?: string;
   label?: string;
 }) {
@@ -193,14 +201,25 @@ export function Planvlak({
     if (huidig) zetBeeld(zoomRond(huidig, { x: vak.breedte / 2, y: vak.hoogte / 2 }, factor, GRENZEN));
   };
 
-  if (fout) return <div className="viewer viewer-leeg melding fout">{fout}</div>;
+  if (fout) return <Melding soort="fout">{fout}</Melding>;
+
+  // Wat de oproeper meegeeft: het woord "tikken" wordt het kruis, de rest zijn gewone klassen.
+  const woorden = klasse ? klasse.split(/\s+/).filter(Boolean) : [];
+  const eigen = woorden.filter((woord) => woord !== "tikken").join(" ");
+  const eigenHoogte = woorden.some((woord) => woord.startsWith("h-"));
 
   return (
-    <div className={`viewer${klasse ? ` ${klasse}` : ""}`} ref={vakRef} role="region" aria-label={label}>
+    <div
+      className={cn(PLANVAK, PLANVAK_SLEPEN, !eigenHoogte && PLANHOOGTE_WERKBLAD, woorden.includes("tikken") && PLANVAK_TIKKEN, eigen)}
+      data-planvlak=""
+      ref={vakRef}
+      role="region"
+      aria-label={label}
+    >
       {/* Het blad staat er al voor het eerste beeld berekend is, zodat het
           basisbeeld meteen kan renderen; tot dan is het onzichtbaar. */}
       <div
-        className="viewer-blad"
+        className="absolute top-0 left-0 origin-top-left bg-[#fff] shadow-[0_1px_6px_rgba(0,0,0,0.18)]"
         style={{
           width: blad.maat.breedte,
           height: blad.maat.hoogte,
@@ -208,11 +227,12 @@ export function Planvlak({
           visibility: beeld ? "visible" : "hidden",
         }}
       >
-        <canvas ref={basisRef} style={{ width: blad.maat.breedte, height: blad.maat.hoogte }} />
-        <canvas ref={detailRef} className="viewer-detail" />
+        <canvas ref={basisRef} className="absolute top-0 left-0 block" style={{ width: blad.maat.breedte, height: blad.maat.hoogte }} />
+        {/* Het detailbeeld krijgt zijn plaats, maat en zichtbaarheid van de code hierboven. */}
+        <canvas ref={detailRef} className="absolute top-0 left-0 block" />
         {laag && beeld ? (
           <svg
-            className="viewer-laag"
+            className="pointer-events-none absolute top-0 left-0 overflow-visible"
             width={blad.maat.breedte}
             height={blad.maat.hoogte}
             viewBox={`0 0 ${blad.maat.breedte} ${blad.maat.hoogte}`}
@@ -222,20 +242,20 @@ export function Planvlak({
         ) : null}
       </div>
       {beeld ? (
-        <div className="viewer-balk">
+        <div className="absolute right-[10px] bottom-[10px] flex gap-[6px]">
           {balk}
-          <button type="button" className="stil" onClick={() => zoomKnop(1 / 1.5)} aria-label="Uitzoomen">
+          <Button type="button" variant="outline" className={BALKKNOP} onClick={() => zoomKnop(1 / 1.5)} aria-label="Uitzoomen">
             −
-          </button>
-          <button type="button" className="stil" onClick={() => zoomKnop(1.5)} aria-label="Inzoomen">
+          </Button>
+          <Button type="button" variant="outline" className={BALKKNOP} onClick={() => zoomKnop(1.5)} aria-label="Inzoomen">
             +
-          </button>
-          <button type="button" className="stil" onClick={() => zetBeeld(passend())}>
+          </Button>
+          <Button type="button" variant="outline" className={BALKKNOP} onClick={() => zetBeeld(passend())}>
             Passend
-          </button>
+          </Button>
         </div>
       ) : null}
-      {info ? <div className="viewer-info">{info}</div> : null}
+      {info ? <div className="absolute bottom-[10px] left-[10px] rounded-md border border-border bg-card px-[8px] py-[3px] text-[12px] text-muted-foreground">{info}</div> : null}
     </div>
   );
 }

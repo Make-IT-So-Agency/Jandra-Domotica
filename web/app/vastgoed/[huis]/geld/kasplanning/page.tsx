@@ -98,8 +98,7 @@ export default async function Kasplanningpagina({ params }: { params: Promise<{ 
 
           {kredietVol ? <Melding soort="let-op">Volgens deze planning is het krediet op in {maandTekst(kredietVol.maand)}.</Melding> : null}
 
-          {/* De grafiek heeft haar eigen opmaak: daarbinnen geldt de oude stijl. */}
-          <div className="oud min-w-0">
+          <div className="min-w-0">
             <Kasgrafiek maanden={maanden} vandaag={nu} />
           </div>
 

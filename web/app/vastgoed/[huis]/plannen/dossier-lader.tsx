@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 
+import { Hulp, Paneel } from "@/components/jandra/paneel";
+
 /**
  * Laadt het inlezen van een dossier enkel in de browser: het leest de PDF met
  * pdf.js, en dat hoort niet op de server.
@@ -9,8 +11,8 @@ import dynamic from "next/dynamic";
 export const DossierLader = dynamic(() => import("./dossier"), {
   ssr: false,
   loading: () => (
-    <div className="kaart">
-      <p className="hulp">Laden…</p>
-    </div>
+    <Paneel>
+      <Hulp>Laden…</Hulp>
+    </Paneel>
   ),
 });

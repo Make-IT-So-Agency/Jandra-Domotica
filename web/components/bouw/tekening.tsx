@@ -39,7 +39,7 @@ function Stuk({ stuk }: { stuk: Tekenstuk }) {
 export function Tekeningsvg({ tekening, titel }: { tekening: Tekening; titel: string }) {
   return (
     <svg
-      className="tekening"
+      className="block max-w-none"
       viewBox={`0 0 ${tekening.breedte} ${tekening.hoogte}`}
       width={tekening.breedte}
       height={tekening.hoogte}

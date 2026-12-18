@@ -5,6 +5,8 @@ import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/auth";
 import { Bezig } from "@/components/bezig";
 import { Werker } from "@/components/werker";
+import { OMHULSEL } from "@/components/omhulsel";
+import { Button } from "@/components/ui/button";
 import { Zijmenu } from "@/components/zijmenu";
 import { lijstHuizen } from "@/lib/bouw/huizen";
 import { menuVoor } from "@/lib/navigatie";
@@ -57,7 +59,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang="nl" className={`${titelletter.variable} ${tekstletter.variable}`}>
-      <body>
+      {/* Heel de app is met de bouwstenen gemaakt: de klasse ui geeft elk element een schone start (zie stijl.css). */}
+      <body className="ui">
         {/* useSearchParams vraagt een Suspense-grens. */}
         <Suspense fallback={null}>
           <Bezig teken={Date.now()} />
@@ -76,9 +79,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   await signOut({ redirectTo: "/login" });
                 }}
               >
-                <button className="stil" type="submit">
+                <Button variant="outline" type="submit" className="justify-self-start">
                   Afmelden
-                </button>
+                </Button>
               </form>
             }
           >
@@ -86,7 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {children}
           </Zijmenu>
         ) : (
-          <main className="omhulsel">{children}</main>
+          <main className={OMHULSEL}>{children}</main>
         )}
       </body>
     </html>

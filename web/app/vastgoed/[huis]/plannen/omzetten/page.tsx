@@ -120,47 +120,45 @@ export default async function AllesOmzetten({
           </Melding>
         )
       ) : (
-        <div className="oud min-w-0">
-          <ReeksLader
-            gegevens={{
-              huisId: huis.id,
-              reeks: reeks.map((r) => ({
-                planId: r.plan.id,
-                titel: r.plan.titel,
-                versie: { id: r.versie.id, label: r.versie.label, bestandId: r.versie.bestand_id, pagina: r.versie.pagina },
-                verdieping: { id: r.verdieping.id, naam: r.verdieping.naam },
-                gebouw: gebouwen.length > 1 ? (r.gebouw?.naam ?? null) : null,
-                dubbel: r.dubbel,
-                bewaard: r.bewaard,
-              })),
-              opnieuw,
-              plannen: plannen.map((plan) => ({
-                id: plan.id,
-                titel: plan.titel,
-                soort: plan.soort,
-                gebouw_id: plan.gebouw_id,
-                verdieping_id: plan.verdieping_id,
-                versies: plan.versies.map((v) => ({
-                  id: v.id,
-                  bestand_id: v.bestand_id,
-                  pagina: v.pagina,
-                  label: v.label,
-                  created_at: v.created_at,
-                  kalibratie: v.kalibratie,
-                })),
-              })),
-              verdiepingen: verdiepingen.map((v) => ({
+        <ReeksLader
+          gegevens={{
+            huisId: huis.id,
+            reeks: reeks.map((r) => ({
+              planId: r.plan.id,
+              titel: r.plan.titel,
+              versie: { id: r.versie.id, label: r.versie.label, bestandId: r.versie.bestand_id, pagina: r.versie.pagina },
+              verdieping: { id: r.verdieping.id, naam: r.verdieping.naam },
+              gebouw: gebouwen.length > 1 ? (r.gebouw?.naam ?? null) : null,
+              dubbel: r.dubbel,
+              bewaard: r.bewaard,
+            })),
+            opnieuw,
+            plannen: plannen.map((plan) => ({
+              id: plan.id,
+              titel: plan.titel,
+              soort: plan.soort,
+              gebouw_id: plan.gebouw_id,
+              verdieping_id: plan.verdieping_id,
+              versies: plan.versies.map((v) => ({
                 id: v.id,
-                naam: v.naam,
-                gebouw_id: v.gebouw_id,
-                vloerpeil_m: v.vloerpeil_m,
-                volgorde: v.volgorde,
+                bestand_id: v.bestand_id,
+                pagina: v.pagina,
+                label: v.label,
+                created_at: v.created_at,
+                kalibratie: v.kalibratie,
               })),
-              bevestigd: [...bevestigd],
-              bestaand,
-            }}
-          />
-        </div>
+            })),
+            verdiepingen: verdiepingen.map((v) => ({
+              id: v.id,
+              naam: v.naam,
+              gebouw_id: v.gebouw_id,
+              vloerpeil_m: v.vloerpeil_m,
+              volgorde: v.volgorde,
+            })),
+            bevestigd: [...bevestigd],
+            bestaand,
+          }}
+        />
       )}
 
       {overgeslagen.length > 0 ? (
