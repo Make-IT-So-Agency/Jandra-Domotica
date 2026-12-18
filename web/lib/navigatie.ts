@@ -227,6 +227,7 @@ export function menuVoor(gebruiker: Gebruiker, huizen: Menuhuis[] = []): Menumod
           paginas: [
             { pad: "/gebruikers", naam: "Gebruikers" },
             ...(magAiDienstBeheren(gebruiker) ? [{ pad: "/ai-dienst", naam: "AI-dienst" }] : []),
+            ...(magAiDienstBeheren(gebruiker) ? [{ pad: "/bouwstenen", naam: "Bouwstenen" }] : []),
           ],
         },
       ],

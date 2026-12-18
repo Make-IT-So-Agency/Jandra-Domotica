@@ -11,7 +11,7 @@ import { menuVoor } from "@/lib/navigatie";
 import { ROLNAMEN, magBouwZien } from "@/lib/rollen";
 import { huidigeGebruiker } from "@/lib/toegang";
 
-import "./globals.css";
+import "./stijl.css";
 
 // Bricolage Grotesque voor titels, namen en grote getallen, met de optische
 // maat mee zodat de browser per grootte de juiste vorm kiest. Atkinson

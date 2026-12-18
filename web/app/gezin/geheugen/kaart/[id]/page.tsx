@@ -2,7 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ArrowLeft, ExternalLink, Lock, Sparkles, Undo2, X } from "lucide-react";
+
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Feiten, Paginakop, Paneel, Veldrij } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { veldenVan, veldenVoor } from "@/lib/gezin/aanpassen";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import {
@@ -89,267 +98,258 @@ export default async function Kaartpagina({
     ["Geldig", `vanaf ${dagTekst(kaart.geldig_van)}${kaart.geldig_tot ? ` tot en met ${dagTekst(kaart.geldig_tot)}` : ""}`],
   ];
 
-  return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={GEHEUGEN}>← Geheugen</Link>
-      </p>
-      <h1>{kaart.titel}</h1>
-      <p className="inleiding">
-        {prive ? <span className="label-vlag let-op">enkel voor jou</span> : null} {ondertitel(kaart, personen, dag)}
-      </p>
+  const keuzeknoppen = (veld: "draagt" | "rijdt", keuzes: { waarde: string; naam: string }[], gekozen: string) => (
+    <div className="flex flex-wrap gap-1.5">
+      {keuzes.map((keuze) => (
+        <form action={pasVeldAanActie} key={keuze.waarde || "niemand"}>
+          <input type="hidden" name="kaart" value={kaart.id} />
+          <input type="hidden" name="veld" value={veld} />
+          <input type="hidden" name={veld} value={keuze.waarde} />
+          <Button type="submit" size="sm" variant={gekozen === keuze.waarde ? "default" : "outline"} aria-pressed={gekozen === keuze.waarde} className="rounded-full px-3.5">
+            {keuze.naam}
+          </Button>
+        </form>
+      ))}
+    </div>
+  );
+  const bewaar = (
+    <Button type="submit" variant="outline" size="sm">
+      Bewaren
+    </Button>
+  );
+  const hulp = "text-sm text-muted-foreground";
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+  return (
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop
+        terug={
+          <Link href={GEHEUGEN} className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Geheugen
+          </Link>
+        }
+        titel={kaart.titel}
+        onder={
+          <>
+            {prive ? (
+              <Badge variant="outline" className="border-let-op/40 bg-let-op-zacht text-let-op">
+                <Lock aria-hidden="true" />
+                enkel voor jou
+              </Badge>
+            ) : null}
+            <span>{ondertitel(kaart, personen, dag)}</span>
+          </>
+        }
+      />
+
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 
       {kaart.opgevolgd_door ? (
-        <div className="melding fout">
-          Zo was het vroeger. <Link href={`${GEHEUGEN}/kaart/${kaart.opgevolgd_door}`}>Bekijk hoe het nu is</Link>.
-        </div>
+        <Melding soort="let-op">
+          Zo was het vroeger.{" "}
+          <Link href={`${GEHEUGEN}/kaart/${kaart.opgevolgd_door}`} className="font-semibold underline underline-offset-2">
+            Bekijk hoe het nu is
+          </Link>
+          .
+        </Melding>
       ) : null}
 
       {!kaart.opgevolgd_door ? (
         <>
-          <section className="kaart aanpassen" aria-labelledby="aanpassen">
-            <h2 id="aanpassen">Aanpassen</h2>
-            {velden.includes("draagt") ? (
-              <div className="aanpasrij">
-                <span className="aanpasnaam">Wie draagt het</span>
-                <div className="keuzeknoppen">
-                  {[...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "samen", naam: "Samen" }, { waarde: "", naam: "Niemand" }].map((keuze) => (
-                    <form action={pasVeldAanActie} key={keuze.waarde || "niemand"}>
-                      <input type="hidden" name="kaart" value={kaart.id} />
-                      <input type="hidden" name="veld" value="draagt" />
-                      <input type="hidden" name="draagt" value={keuze.waarde} />
-                      <button type="submit" className={nu.draagt === keuze.waarde ? "klein gekozen" : "stil klein"} aria-pressed={nu.draagt === keuze.waarde}>
-                        {keuze.naam}
-                      </button>
-                    </form>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {velden.includes("wanneer") ? (
-              <form action={pasVeldAanActie} className="aanpasrij">
+          <Paneel
+            titel="Aanpassen"
+            id="aanpassen"
+            actie={
+              versies.length > 0 ? (
+                <form action={zetTerugActie}>
+                  <input type="hidden" name="kaart" value={kaart.id} />
+                  <Button type="submit" variant="ghost" size="sm" title="Laatste aanpassing niet goed? Zet terug zoals het was">
+                    <Undo2 aria-hidden="true" />
+                    Zet terug
+                  </Button>
+                </form>
+              ) : null
+            }
+          >
+            <div className="divide-y">
+              {velden.includes("draagt") ? (
+                <Veldrij naam="Wie draagt het">{keuzeknoppen("draagt", [...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "samen", naam: "Samen" }, { waarde: "", naam: "Niemand" }], nu.draagt)}</Veldrij>
+              ) : null}
+              {velden.includes("wanneer") ? (
+                <form action={pasVeldAanActie}>
+                  <input type="hidden" name="kaart" value={kaart.id} />
+                  <input type="hidden" name="veld" value="wanneer" />
+                  <Veldrij naam="Wanneer" voor="pas-wanneer">
+                    <Input id="pas-wanneer" name="wanneer" type="date" defaultValue={nu.wanneer} className="w-auto" />
+                    <Input name="tijdstip" type="time" defaultValue={nu.tijdstip} aria-label="Uur" className="w-auto" />
+                    {bewaar}
+                  </Veldrij>
+                </form>
+              ) : null}
+              {velden.includes("herhaling") ? (
+                <form action={pasVeldAanActie}>
+                  <input type="hidden" name="kaart" value={kaart.id} />
+                  <input type="hidden" name="veld" value="herhaling" />
+                  <Veldrij naam="Komt terug" voor="pas-herhaling">
+                    <NativeSelect id="pas-herhaling" name="herhaling" defaultValue={nu.herhaling} className="w-auto">
+                      <NativeSelectOption value="">niet</NativeSelectOption>
+                      {HERHALINGEN.map((herhaling) => (
+                        <NativeSelectOption key={herhaling} value={herhaling}>
+                          {HERHALINGNAMEN[herhaling]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    {bewaar}
+                  </Veldrij>
+                </form>
+              ) : null}
+              {velden.includes("rijdt") ? <Veldrij naam="Wie rijdt">{keuzeknoppen("rijdt", [...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "", naam: "Niemand" }], nu.rijdt)}</Veldrij> : null}
+              {velden.includes("mee") ? (
+                <form action={pasVeldAanActie}>
+                  <input type="hidden" name="kaart" value={kaart.id} />
+                  <input type="hidden" name="veld" value="mee" />
+                  <Veldrij naam="Wat mee moet" voor="pas-mee">
+                    <Input id="pas-mee" name="mee" defaultValue={nu.mee} placeholder="zwemzak, handdoek" className="min-w-40 flex-1" />
+                    {bewaar}
+                  </Veldrij>
+                </form>
+              ) : null}
+              <form action={pasVeldAanActie}>
                 <input type="hidden" name="kaart" value={kaart.id} />
-                <input type="hidden" name="veld" value="wanneer" />
-                <label className="aanpasnaam" htmlFor="pas-wanneer">
-                  Wanneer
-                </label>
-                <div className="aanpasveld">
-                  <input id="pas-wanneer" name="wanneer" type="date" defaultValue={nu.wanneer} />
-                  <input name="tijdstip" type="time" defaultValue={nu.tijdstip} aria-label="Uur" />
-                  <button type="submit" className="stil klein">
-                    Bewaren
-                  </button>
-                </div>
+                <input type="hidden" name="veld" value="titel" />
+                <Veldrij naam="Titel" voor="pas-titel">
+                  <Input id="pas-titel" name="titel" required maxLength={200} defaultValue={kaart.titel} className="min-w-40 flex-1" />
+                  {bewaar}
+                </Veldrij>
               </form>
-            ) : null}
-            {velden.includes("herhaling") ? (
-              <form action={pasVeldAanActie} className="aanpasrij">
+              <form action={pasVeldAanActie}>
                 <input type="hidden" name="kaart" value={kaart.id} />
-                <input type="hidden" name="veld" value="herhaling" />
-                <label className="aanpasnaam" htmlFor="pas-herhaling">
-                  Komt terug
-                </label>
-                <div className="aanpasveld">
-                  <select id="pas-herhaling" name="herhaling" defaultValue={nu.herhaling}>
-                    <option value="">niet</option>
-                    {HERHALINGEN.map((herhaling) => (
-                      <option key={herhaling} value={herhaling}>
-                        {HERHALINGNAMEN[herhaling]}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="submit" className="stil klein">
-                    Bewaren
-                  </button>
-                </div>
+                <input type="hidden" name="veld" value="tekst" />
+                <Veldrij naam="Uitleg" voor="pas-tekst">
+                  <Textarea id="pas-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} rows={2} className="min-w-40 flex-1" />
+                  {bewaar}
+                </Veldrij>
               </form>
-            ) : null}
-            {velden.includes("rijdt") ? (
-              <div className="aanpasrij">
-                <span className="aanpasnaam">Wie rijdt</span>
-                <div className="keuzeknoppen">
-                  {[...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "", naam: "Niemand" }].map((keuze) => (
-                    <form action={pasVeldAanActie} key={keuze.waarde || "niemand"}>
-                      <input type="hidden" name="kaart" value={kaart.id} />
-                      <input type="hidden" name="veld" value="rijdt" />
-                      <input type="hidden" name="rijdt" value={keuze.waarde} />
-                      <button type="submit" className={nu.rijdt === keuze.waarde ? "klein gekozen" : "stil klein"} aria-pressed={nu.rijdt === keuze.waarde}>
-                        {keuze.naam}
-                      </button>
-                    </form>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {velden.includes("mee") ? (
-              <form action={pasVeldAanActie} className="aanpasrij">
-                <input type="hidden" name="kaart" value={kaart.id} />
-                <input type="hidden" name="veld" value="mee" />
-                <label className="aanpasnaam" htmlFor="pas-mee">
-                  Wat mee moet
-                </label>
-                <div className="aanpasveld">
-                  <input id="pas-mee" name="mee" defaultValue={nu.mee} placeholder="zwemzak, handdoek" />
-                  <button type="submit" className="stil klein">
-                    Bewaren
-                  </button>
-                </div>
-              </form>
-            ) : null}
-            <form action={pasVeldAanActie} className="aanpasrij">
-              <input type="hidden" name="kaart" value={kaart.id} />
-              <input type="hidden" name="veld" value="titel" />
-              <label className="aanpasnaam" htmlFor="pas-titel">
-                Titel
-              </label>
-              <div className="aanpasveld">
-                <input id="pas-titel" name="titel" required maxLength={200} defaultValue={kaart.titel} />
-                <button type="submit" className="stil klein">
-                  Bewaren
-                </button>
-              </div>
-            </form>
-            <form action={pasVeldAanActie} className="aanpasrij">
-              <input type="hidden" name="kaart" value={kaart.id} />
-              <input type="hidden" name="veld" value="tekst" />
-              <label className="aanpasnaam" htmlFor="pas-tekst">
-                Uitleg
-              </label>
-              <div className="aanpasveld">
-                <textarea id="pas-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} rows={2} />
-                <button type="submit" className="stil klein">
-                  Bewaren
-                </button>
-              </div>
-            </form>
-            {versies.length > 0 ? (
-              <form action={zetTerugActie} className="aanpasrij terugzetten">
-                <input type="hidden" name="kaart" value={kaart.id} />
-                <span className="hulp">Laatste aanpassing niet goed?</span>
-                <button type="submit" className="stil klein">
-                  Zet terug zoals het was
-                </button>
-              </form>
-            ) : null}
-          </section>
+            </div>
+          </Paneel>
 
-          <form action={verbeterInTaalActie} className="kaart" aria-labelledby="kloptniet">
-            <input type="hidden" name="kaart" value={kaart.id} />
-            <h2 id="kloptniet">Klopt er iets niet?</h2>
-            <label htmlFor="klopt-zin" className="verborgen">
-              Wat klopt er niet
-            </label>
-            <textarea id="klopt-zin" name="zin" required maxLength={1000} rows={2} placeholder="Het is woensdag, niet dinsdag" />
-            <p className="hulp">Zeg het in je eigen woorden. {hub.De} past de kaart aan en toont wat er wijzigde; je kan het daarna terugzetten. Dat duurt enkele seconden.</p>
-            <button type="submit">Laat {hub.de} het aanpassen</button>
-          </form>
+          <Paneel titel="Klopt er iets niet?" id="kloptniet" uitleg={<>Zeg het in je eigen woorden. {hub.De} past de kaart aan en toont wat er wijzigde; je kan het daarna terugzetten.</>}>
+            <form action={verbeterInTaalActie} className="flex flex-col gap-3">
+              <input type="hidden" name="kaart" value={kaart.id} />
+              <label htmlFor="klopt-zin" className="sr-only">
+                Wat klopt er niet
+              </label>
+              <Textarea id="klopt-zin" name="zin" required maxLength={1000} rows={2} placeholder="Het is woensdag, niet dinsdag" />
+              <Button type="submit" className="self-start">
+                <Sparkles aria-hidden="true" />
+                Laat {hub.de} het aanpassen
+              </Button>
+            </form>
+          </Paneel>
         </>
       ) : null}
 
-      <div className="kaart">
-        <dl className="feiten">
-          {feiten
-            .filter(([, waarde]) => waarde)
-            .map(([naam, waarde]) => (
-              <div key={naam}>
-                <dt>{naam}</dt>
-                <dd>{waarde}</dd>
-              </div>
-            ))}
-        </dl>
-        {kaart.tekst ? <p style={{ whiteSpace: "pre-wrap" }}>{kaart.tekst}</p> : null}
-        {leesLinks(kaart.kenmerken).length > 0 ? (
-          <p className="kaartlinks">
-            {leesLinks(kaart.kenmerken).map((link) => (
-              <a key={link.url} className="knop stil klein" href={link.url} target="_blank" rel="noopener noreferrer">
-                Open: {link.tekst}
-              </a>
-            ))}
-          </p>
-        ) : null}
-      </div>
-
-
-      <details className="meer-velden kaartmeer">
-        <summary>Meer: de bron, waarover het gaat, hoe het vroeger was, wissen</summary>
-      <h2>Bron</h2>
-      <div className="kaart">
-        {kaart.citaat ? <blockquote className="citaat">{hernoem(kaart.citaat, hub)}</blockquote> : null}
-        <p className="hulp">
-          {vanWie}, {KANAALNAMEN[bron.kanaal]} op {moment(bron.created_at)} · {VERTROUWENNAMEN[bron.vertrouwen]}
-          {bron.soort === "verbetering" ? " · een verbetering" : ""}
-        </p>
-        {bron.tekst && bron.tekst !== kaart.citaat ? (
-          <details>
-            <summary>De volledige bron</summary>
-            <p style={{ whiteSpace: "pre-wrap" }}>{hernoem(bron.tekst, hub)}</p>
-          </details>
-        ) : null}
-        {fotos.length > 0 ? (
-          <ul className="fotorij groot" aria-label="Foto's bij de bron">
-            {fotos.map((foto, index) => (
-              <li key={foto.bijlage.id}>
-                <a href={foto.url} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- een link naar de privé-opslag die na tien minuten vervalt */}
-                  <img src={foto.url} alt={`Foto ${index + 1} bij deze bron`} loading="lazy" />
+      <Paneel>
+        <div className="flex flex-col gap-3">
+          <Feiten rijen={feiten.filter(([, waarde]) => waarde)} />
+          {kaart.tekst ? <p className="text-sm whitespace-pre-wrap">{kaart.tekst}</p> : null}
+          {leesLinks(kaart.kenmerken).length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {leesLinks(kaart.kenmerken).map((link) => (
+                <a key={link.url} className={buttonVariants({ variant: "outline", size: "sm" })} href={link.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink aria-hidden="true" />
+                  {link.tekst}
                 </a>
-                {foto.eigen ? (
-                  <form action={wisFotoActie}>
-                    <input type="hidden" name="id" value={kaart.id} />
-                    <input type="hidden" name="foto" value={foto.bijlage.id} />
-                    <button type="submit" className="stil klein" aria-label={`Foto ${index + 1} wissen`}>
-                      Foto wissen
-                    </button>
-                  </form>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {magZichtbaarheidKiezen(bron, lid.persoon.id) ? (
-          <form action={zetZichtbaarActie} className="knoppenrij" style={{ marginTop: 12 }}>
-            <input type="hidden" name="id" value={kaart.id} />
-            <input type="hidden" name="prive" value={prive ? "nee" : "ja"} />
-            <button type="submit" className="stil">
-              {prive ? "Delen met het gezin" : "Enkel voor mij"}
-            </button>
-            <span className="hulp">
-              {prive ? "Nu ziet enkel jij dit, ook bij zoeken." : `Dan ziet de ander dit niet meer: niet hier, niet bij zoeken, niet in een antwoord van ${hub.de}.`}
-            </span>
-          </form>
-        ) : null}
-      </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Paneel>
 
-      <h2>Gaat over</h2>
-      <div className="kaart">
-        {dingen.length === 0 ? <p className="leeg">Nog aan geen enkel ding gekoppeld.</p> : null}
-        <ul className="dingenrij">
-          {dingen.map((ding) => (
-            <li key={ding.id}>
-              <Link href={`${GEHEUGEN}/ding/${ding.id}`}>{ding.naam}</Link>
-              <form action={ontkoppelDingActie}>
+      <details className="group/meer flex flex-col">
+        <summary className="cursor-pointer rounded-lg px-1 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">Meer: de bron, waarover het gaat, hoe het vroeger was, wissen</summary>
+        <div className="mt-2 flex flex-col gap-4">
+          <Paneel titel="Bron" id="bron">
+            <div className="flex flex-col gap-3">
+              {kaart.citaat ? <blockquote className="border-l-2 pl-3 text-sm italic">{hernoem(kaart.citaat, hub)}</blockquote> : null}
+              <p className={hulp}>
+                {vanWie}, {KANAALNAMEN[bron.kanaal]} op {moment(bron.created_at)} · {VERTROUWENNAMEN[bron.vertrouwen]}
+                {bron.soort === "verbetering" ? " · een verbetering" : ""}
+              </p>
+              {bron.tekst && bron.tekst !== kaart.citaat ? (
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold">De volledige bron</summary>
+                  <p className="mt-2 text-sm whitespace-pre-wrap">{hernoem(bron.tekst, hub)}</p>
+                </details>
+              ) : null}
+              {fotos.length > 0 ? (
+                <ul className="flex flex-wrap gap-3" aria-label="Foto's bij de bron">
+                  {fotos.map((foto, index) => (
+                    <li key={foto.bijlage.id} className="flex flex-col items-start gap-1.5">
+                      <a href={foto.url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- een link naar de privé-opslag die na tien minuten vervalt */}
+                        <img src={foto.url} alt={`Foto ${index + 1} bij deze bron`} loading="lazy" className="max-h-64 rounded-lg border object-cover" />
+                      </a>
+                      {foto.eigen ? (
+                        <form action={wisFotoActie}>
+                          <input type="hidden" name="id" value={kaart.id} />
+                          <input type="hidden" name="foto" value={foto.bijlage.id} />
+                          <Button type="submit" variant="ghost" size="sm" aria-label={`Foto ${index + 1} wissen`}>
+                            Foto wissen
+                          </Button>
+                        </form>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {magZichtbaarheidKiezen(bron, lid.persoon.id) ? (
+                <form action={zetZichtbaarActie} className="flex flex-wrap items-center gap-3 border-t pt-3">
+                  <input type="hidden" name="id" value={kaart.id} />
+                  <input type="hidden" name="prive" value={prive ? "nee" : "ja"} />
+                  <Button type="submit" variant="outline" size="sm">
+                    {prive ? "Delen met het gezin" : "Enkel voor mij"}
+                  </Button>
+                  <span className="min-w-48 flex-1 text-xs text-muted-foreground">
+                    {prive ? "Nu ziet enkel jij dit, ook bij zoeken." : `Dan ziet de ander dit niet meer: niet hier, niet bij zoeken, niet in een antwoord van ${hub.de}.`}
+                  </span>
+                </form>
+              ) : null}
+            </div>
+          </Paneel>
+
+          <Paneel titel="Gaat over" id="gaatover">
+            <div className="flex flex-col gap-3">
+              {dingen.length === 0 ? <p className={hulp}>Nog aan geen enkel ding gekoppeld.</p> : null}
+              <ul className="flex flex-wrap gap-1.5">
+                {dingen.map((ding) => (
+                  <li key={ding.id} className="inline-flex h-8 items-center gap-0.5 rounded-full border bg-vlak pr-1 pl-3 text-sm">
+                    <Link href={`${GEHEUGEN}/ding/${ding.id}`} className="font-semibold underline-offset-4 hover:underline">
+                      {ding.naam}
+                    </Link>
+                    <form action={ontkoppelDingActie} className="flex">
+                      <input type="hidden" name="id" value={kaart.id} />
+                      <input type="hidden" name="ding" value={ding.id} />
+                      <Button type="submit" variant="ghost" size="icon-xs" className="rounded-full" aria-label={`${ding.naam} loskoppelen`}>
+                        <X aria-hidden="true" />
+                      </Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+              <form action={koppelDingActie} className="flex flex-wrap gap-2">
                 <input type="hidden" name="id" value={kaart.id} />
-                <input type="hidden" name="ding" value={ding.id} />
-                <button type="submit" className="stil klein" aria-label={`${ding.naam} loskoppelen`}>
-                  ×
-                </button>
+                <Input name="naam" maxLength={80} placeholder="Naam van een ding" aria-label="Naam van een ding" required className="min-w-40 flex-1" />
+                <Button type="submit" variant="outline">
+                  Koppelen
+                </Button>
               </form>
-            </li>
-          ))}
-        </ul>
-        <form action={koppelDingActie} className="knoppenrij filter">
-          <input type="hidden" name="id" value={kaart.id} />
-          <input name="naam" maxLength={80} placeholder="Naam van een ding" aria-label="Naam van een ding" required />
-          <button type="submit" className="stil">
-            Koppelen
-          </button>
-        </form>
-      </div>
+            </div>
+          </Paneel>
 
-      {!kaart.opgevolgd_door ? (
-        <>
+          {!kaart.opgevolgd_door ? (
+            <div className="oud">
+              {/* Nog niet omgezet: het grote formulier deelt zijn velden met "Nieuwe kaart". */}
           <h2>Alles tegelijk aanpassen</h2>
           <form action={verbeterKaartActie} className="kaart">
             <input type="hidden" name="id" value={kaart.id} />
@@ -371,43 +371,40 @@ export default async function Kaartpagina({
             <Kaartvelden voor="beter" kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
             <button type="submit">Bewaren</button>
           </form>
-        </>
-      ) : null}
+        </div>
+          ) : null}
+          {versies.length > 0 ? (
+            <Paneel titel="Hoe het vroeger was" id="vroeger">
+              <ul className="divide-y">
+                {versies.map((versie) => (
+                  <li key={versie.id} className="py-2.5 first:pt-0 last:pb-0">
+                    <Link href={`${GEHEUGEN}/kaart/${versie.id}`} className="group/versie flex flex-col">
+                      <strong className="font-heading text-sm font-semibold underline-offset-4 group-hover/versie:underline">{versie.titel}</strong>
+                      <span className="text-xs text-muted-foreground">
+                        {dagTekst(versie.geldig_van)}
+                        {versie.geldig_tot ? ` tot en met ${dagTekst(versie.geldig_tot)}` : ""} · {isVoorbij(versie, dag) ? "vervangen" : "geldt"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Paneel>
+          ) : null}
 
-      {versies.length > 0 ? (
-        <>
-          <h2>Hoe het vroeger was</h2>
-          <ul className="geheugenlijst">
-            {versies.map((versie) => (
-              <li key={versie.id}>
-                <Link href={`${GEHEUGEN}/kaart/${versie.id}`}>
-                  <strong>{versie.titel}</strong>
-                  <span>
-                    {dagTekst(versie.geldig_van)}
-                    {versie.geldig_tot ? ` tot en met ${dagTekst(versie.geldig_tot)}` : ""} · {isVoorbij(versie, dag) ? "vervangen" : "geldt"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-
-      <h2>Wissen</h2>
-      <form action={wisKaartActie} className="kaart">
-        <input type="hidden" name="id" value={kaart.id} />
-        <p className="hulp" style={{ marginTop: 0 }}>
-          Wissen is echt weg: deze kaart, al haar versies, en de bron met haar foto&apos;s als er geen andere kaart meer aan hangt. Dat kan je niet terugdraaien.
-        </p>
-        <label className="keuzevak" style={{ marginBottom: 14 }}>
-          <input type="checkbox" name="zeker" value="ja" required />
-          Ik weet het zeker
-        </label>
-        <button type="submit" className="gevaar">
-          Wissen
-        </button>
-      </form>
+          <Paneel titel="Wissen" id="wissen" uitleg="Wissen is echt weg: deze kaart, al haar versies, en de bron met haar foto's als er geen andere kaart meer aan hangt. Dat kan je niet terugdraaien.">
+            <form action={wisKaartActie} className="flex flex-wrap items-center gap-4">
+              <input type="hidden" name="id" value={kaart.id} />
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+                <input type="checkbox" name="zeker" value="ja" required className="size-4.5 accent-(--fout)" />
+                Ik weet het zeker
+              </label>
+              <Button type="submit" variant="destructive">
+                Wissen
+              </Button>
+            </form>
+          </Paneel>
+        </div>
       </details>
-    </>
+    </div>
   );
 }

@@ -1,0 +1,157 @@
+/* De opmaak van de app, in lagen. Wat later in deze rij staat, wint.
+
+   oud         de opmaak van voor de bouwstenen (globals.css): alles wat nog
+               niet omgezet is, blijft zo werken.
+   base        een schone start voor wat met de bouwstenen gemaakt is.
+   utilities   Tailwind: de klassen waarmee de bouwstenen opgemaakt zijn.
+
+   Zo kan een scherm stuk voor stuk overstappen zonder dat de rest verandert. */
+@layer theme, oud, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./globals.css" layer(oud);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Donker volgt dezelfde regel als de rest van de app: het toestel, tenzij
+   data-theme op <html> iets anders zegt. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+  :root[data-theme="dark"] & {
+    @slot;
+  }
+}
+
+/* De bouwstenen krijgen de kleuren, letters en hoeken van Jandra. De namen
+   links zijn die van de bouwstenen, rechts staan de kleuren uit globals.css.
+   Wie de stijl wil wijzigen, doet dat daar: hier verandert niets. */
+@theme inline {
+  --font-sans: var(--letter-tekst);
+  --font-heading: var(--letter-titel);
+
+  --color-background: var(--pagina);
+  --color-foreground: var(--tekst);
+  --color-card: var(--kaart);
+  --color-card-foreground: var(--tekst);
+  --color-popover: var(--vlak);
+  --color-popover-foreground: var(--tekst);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--op-kleur);
+  --color-secondary: var(--accent-zacht);
+  --color-secondary-foreground: var(--tekst);
+  --color-muted: var(--pagina);
+  --color-muted-foreground: var(--zacht);
+  --color-accent: var(--accent-zacht);
+  --color-accent-foreground: var(--tekst);
+  --color-destructive: var(--fout);
+  --color-border: var(--lijn);
+  --color-input: var(--lijn);
+  --color-ring: var(--accent);
+
+  /* Eigen kleuren van Jandra, ook als klasse te gebruiken (bg-vlak, text-jan). */
+  --color-vlak: var(--vlak);
+  --color-let-op: var(--let-op);
+  --color-let-op-zacht: var(--let-op-zacht);
+  --color-fout-zacht: var(--fout-zacht);
+  --color-jan: var(--jan);
+  --color-jan-zacht: var(--jan-zacht);
+  --color-sandra: var(--sandra);
+  --color-sandra-zacht: var(--sandra-zacht);
+
+  /* Dezelfde grenzen als de rest van de app: breed vanaf 900, ruim vanaf 1240. */
+  --breakpoint-breed: 900px;
+  --breakpoint-ruim: 1240px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 22px;
+  --radius-4xl: 26px;
+}
+
+/* Een schone start voor alles wat met de bouwstenen gemaakt is: binnen een
+   element met de klasse "ui", en in elke bouwsteen zelf (die dragen data-slot,
+   ook wanneer ze buiten de pagina getekend worden, zoals een menu of dialoog).
+   De oude opmaak van knoppen, velden, titels, tabellen en links geldt daar
+   niet. Buiten "ui" verandert er niets.
+
+   Staat er in een nieuw scherm nog een oud onderdeel, zet het dan in een
+   element met de klasse "oud": daarbinnen geldt de oude opmaak weer. */
+@layer base {
+  :where(.ui, [data-slot]) :where(button, input, select, textarea, a, h1, h2, h3, table, th, td, label):not(:where(.oud, .oud *)),
+  :where(button, input, select, textarea, a, h1, h2, h3, table, th, td, label):where([data-slot]) {
+    all: revert;
+  }
+
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *)),
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *))::before,
+  :where(.ui, .ui *, [data-slot], [data-slot] *):not(:where(.oud, .oud *))::after {
+    box-sizing: border-box;
+    border: 0 solid var(--lijn);
+    outline-color: color-mix(in oklab, var(--accent) 50%, transparent);
+  }
+
+  :where(.ui, [data-slot]) :where(h1, h2, h3, h4, p, ul, ol, li, figure, blockquote, dl, dd):not(:where(.oud, .oud *)),
+  :where(h1, h2, h3, h4, p, ul, ol)[data-slot] {
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(.ui, [data-slot]) :where(h1, h2, h3, h4):not(:where(.oud, .oud *)) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(.ui, [data-slot]) :where(ul, ol):not(:where(.oud, .oud *)) {
+    list-style: none;
+  }
+
+  :where(.ui, [data-slot]) :where(a):not(:where(.oud, .oud *)),
+  :where(a)[data-slot] {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  :where(.ui, [data-slot]) :where(button, input, select, textarea):not(:where(.oud, .oud *)),
+  :where(button, input, select, textarea)[data-slot] {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(.ui, [data-slot]) :where(button):not(:where(.oud, .oud *)):not(:disabled),
+  :where(button)[data-slot]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :where(.ui, [data-slot]) :where(img, svg, video):not(:where(.oud, .oud *)) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where(.ui, [data-slot]) :where(table):not(:where(.oud, .oud *)) {
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+
+  :where(.ui, [data-slot]) ::placeholder {
+    color: var(--zacht);
+    opacity: 1;
+  }
+
+  .ui {
+    font-family: var(--letter-tekst);
+    color: var(--tekst);
+  }
+}
