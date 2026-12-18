@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Pagina, Paginakop, Paneel, Teruglink } from "@/components/jandra/paneel";
+import { buttonVariants } from "@/components/ui/button";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { omzetstand, teDoen } from "@/lib/bouw/omzetting/reeks";
 import type { Oudruimte } from "@/lib/bouw/omzetting/ruimtediff";
@@ -34,11 +37,7 @@ export default async function AllesOmzetten({
   const huis = await vereistHuis(params);
   const opnieuw = (await searchParams).opnieuw === "1";
   const titel = opnieuw ? "Grondplannen opnieuw omzetten" : "Alle grondplannen omzetten";
-  const terugLink = (
-    <p className="hulp" style={{ marginBottom: 4 }}>
-      <Link href={huispad(huis.id, "/plannen")}>← Plannen</Link>
-    </p>
-  );
+  const terugLink = <Teruglink href={huispad(huis.id, "/plannen")}>Plannen</Teruglink>;
 
   let gegevens;
   try {
@@ -52,11 +51,10 @@ export default async function AllesOmzetten({
     gegevens = { plannen, verdiepingen, gebouwen, ruimtes, ...omzetstand(omzettingen) };
   } catch (fout) {
     return (
-      <>
-        {terugLink}
-        <h1>{titel}</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop terug={terugLink} titel={titel} />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -73,108 +71,118 @@ export default async function AllesOmzetten({
     });
   }
   const opnieuwLink = (
-    <Link className="knop" href={huispad(huis.id, "/plannen/omzetten?opnieuw=1")}>
+    <Link className={buttonVariants()} href={huispad(huis.id, "/plannen/omzetten?opnieuw=1")}>
       Opnieuw omzetten
     </Link>
   );
 
   return (
-    <>
-      {terugLink}
-      <h1>{titel}</h1>
-      {opnieuw ? (
-        <p className="inleiding">
-          De app leest de grondplannen die met oudere regels omgezet werden opnieuw, met wat ze nu kan: de
-          ramen met hun borstwering, de deuren en de luifels. Elk plan blijft liggen waar het lag, dus de
-          punten, meubels, leidingen en verbeteringen blijven op hun plaats. De ruimtes houden hun naam en
-          hun soort. Wat zeker is, staat aangevinkt; een plan met ⚠ kijk je na in het gewone omzetscherm.
-        </p>
-      ) : (
-        <p className="inleiding">
-          De app leest de grondplannen die nog niet omgezet zijn, legt ze per gebouw op elkaar (eerst het
-          gelijkvloers, dan naar boven en naar beneden) en houdt de namen van de ruimtes die er al waren. Wat
-          zeker is, staat aangevinkt: dat bevestig je in één keer. Een plan met ⚠ kijk je na in het gewone
-          omzetscherm.
-        </p>
-      )}
+    // Zonder grens op de breedte: de reeks toont per plan een kaart met een schets.
+    <div className="ui flex flex-col gap-4 pt-4">
+      <Paginakop
+        terug={terugLink}
+        titel={titel}
+        onder={
+          opnieuw ? (
+            <span className="max-w-[760px]">
+              De app leest de grondplannen die met oudere regels omgezet werden opnieuw, met wat ze nu kan: de ramen met hun
+              borstwering, de deuren en de luifels. Elk plan blijft liggen waar het lag, dus de punten, meubels, leidingen en
+              verbeteringen blijven op hun plaats. De ruimtes houden hun naam en hun soort. Wat zeker is, staat aangevinkt; een plan
+              met ⚠ kijk je na in het gewone omzetscherm.
+            </span>
+          ) : (
+            <span className="max-w-[760px]">
+              De app leest de grondplannen die nog niet omgezet zijn, legt ze per gebouw op elkaar (eerst het gelijkvloers, dan naar
+              boven en naar beneden) en houdt de namen van de ruimtes die er al waren. Wat zeker is, staat aangevinkt: dat bevestig je
+              in één keer. Een plan met ⚠ kijk je na in het gewone omzetscherm.
+            </span>
+          )
+        }
+      />
 
       {reeks.length === 0 ? (
         opnieuw ? (
-          <div className="melding goed">
-            Alle grondplannen zijn omgezet met de nieuwste regels. <Link href={huispad(huis.id, "/plannen")}>Naar Plannen</Link>
-          </div>
+          <Melding soort="goed">
+            Alle grondplannen zijn omgezet met de nieuwste regels.{" "}
+            <Link href={huispad(huis.id, "/plannen")} className="underline underline-offset-2">
+              Naar Plannen
+            </Link>
+          </Melding>
         ) : (
-          <div className="melding goed omzetoproep">
-            <span>
-              {omgezet > 0 ? "Alle grondplannen zijn omgezet." : "Er zijn nog geen grondplannen om om te zetten."}{" "}
-              {verouderd > 0
-                ? `${verouderd === 1 ? "Eén ervan werd" : `${verouderd} ervan werden`} omgezet met oudere regels.`
-                : null}{" "}
-              <Link href={huispad(huis.id, "/ruimtes")}>Naar Ruimtes</Link>
-            </span>
-            {verouderd > 0 ? opnieuwLink : null}
-          </div>
+          <Melding soort="goed" actie={verouderd > 0 ? opnieuwLink : null}>
+            {omgezet > 0 ? "Alle grondplannen zijn omgezet." : "Er zijn nog geen grondplannen om om te zetten."}{" "}
+            {verouderd > 0
+              ? `${verouderd === 1 ? "Eén ervan werd" : `${verouderd} ervan werden`} omgezet met oudere regels.`
+              : null}{" "}
+            <Link href={huispad(huis.id, "/ruimtes")} className="underline underline-offset-2">
+              Naar Ruimtes
+            </Link>
+          </Melding>
         )
       ) : (
-        <ReeksLader
-          gegevens={{
-            huisId: huis.id,
-            reeks: reeks.map((r) => ({
-              planId: r.plan.id,
-              titel: r.plan.titel,
-              versie: { id: r.versie.id, label: r.versie.label, bestandId: r.versie.bestand_id, pagina: r.versie.pagina },
-              verdieping: { id: r.verdieping.id, naam: r.verdieping.naam },
-              gebouw: gebouwen.length > 1 ? (r.gebouw?.naam ?? null) : null,
-              dubbel: r.dubbel,
-              bewaard: r.bewaard,
-            })),
-            opnieuw,
-            plannen: plannen.map((plan) => ({
-              id: plan.id,
-              titel: plan.titel,
-              soort: plan.soort,
-              gebouw_id: plan.gebouw_id,
-              verdieping_id: plan.verdieping_id,
-              versies: plan.versies.map((v) => ({
-                id: v.id,
-                bestand_id: v.bestand_id,
-                pagina: v.pagina,
-                label: v.label,
-                created_at: v.created_at,
-                kalibratie: v.kalibratie,
+        <div className="oud min-w-0">
+          <ReeksLader
+            gegevens={{
+              huisId: huis.id,
+              reeks: reeks.map((r) => ({
+                planId: r.plan.id,
+                titel: r.plan.titel,
+                versie: { id: r.versie.id, label: r.versie.label, bestandId: r.versie.bestand_id, pagina: r.versie.pagina },
+                verdieping: { id: r.verdieping.id, naam: r.verdieping.naam },
+                gebouw: gebouwen.length > 1 ? (r.gebouw?.naam ?? null) : null,
+                dubbel: r.dubbel,
+                bewaard: r.bewaard,
               })),
-            })),
-            verdiepingen: verdiepingen.map((v) => ({
-              id: v.id,
-              naam: v.naam,
-              gebouw_id: v.gebouw_id,
-              vloerpeil_m: v.vloerpeil_m,
-              volgorde: v.volgorde,
-            })),
-            bevestigd: [...bevestigd],
-            bestaand,
-          }}
-        />
+              opnieuw,
+              plannen: plannen.map((plan) => ({
+                id: plan.id,
+                titel: plan.titel,
+                soort: plan.soort,
+                gebouw_id: plan.gebouw_id,
+                verdieping_id: plan.verdieping_id,
+                versies: plan.versies.map((v) => ({
+                  id: v.id,
+                  bestand_id: v.bestand_id,
+                  pagina: v.pagina,
+                  label: v.label,
+                  created_at: v.created_at,
+                  kalibratie: v.kalibratie,
+                })),
+              })),
+              verdiepingen: verdiepingen.map((v) => ({
+                id: v.id,
+                naam: v.naam,
+                gebouw_id: v.gebouw_id,
+                vloerpeil_m: v.vloerpeil_m,
+                volgorde: v.volgorde,
+              })),
+              bevestigd: [...bevestigd],
+              bestaand,
+            }}
+          />
+        </div>
       )}
 
       {overgeslagen.length > 0 ? (
-        <section aria-labelledby="overgeslagen">
-          <h2 id="overgeslagen">Niet in deze reeks</h2>
-          <ul className="overgeslagen">
+        <Paneel titel="Niet in deze reeks" id="overgeslagen">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
             {overgeslagen.map(({ plan, reden }) => (
               <li key={plan.id}>
-                <Link href={huispad(huis.id, `/plannen/${plan.id}`)}>{plan.titel}</Link>: {reden}
+                <Link href={huispad(huis.id, `/plannen/${plan.id}`)} className="font-medium underline underline-offset-2">
+                  {plan.titel}
+                </Link>
+                : {reden}
               </li>
             ))}
           </ul>
-        </section>
+        </Paneel>
       ) : null}
       {reeks.length > 0 && omgezet > 0 && !opnieuw ? (
-        <p className="hulp">
+        <Hulp>
           {omgezet === 1 ? "1 grondplan was al omgezet" : `${omgezet} grondplannen waren al omgezet`}; die blijven zoals ze zijn.
           {verouderd > 0 ? " Met oudere regels omgezet? Zet ze daarna opnieuw om." : null}
-        </p>
+        </Hulp>
       ) : null}
-    </>
+    </div>
   );
 }

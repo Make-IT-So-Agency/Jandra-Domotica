@@ -1,5 +1,11 @@
 import Link from "next/link";
 
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { db } from "@/lib/supabase";
 import type { Laadpaal, Vennootschap } from "@/lib/types";
 
@@ -27,12 +33,12 @@ export default async function Laadpalenpagina() {
 
   if (palenResultaat.error || vennResultaat.error) {
     return (
-      <>
-        <h1>Laadpunten</h1>
-        <div className="melding fout">
+      <Pagina>
+        <Paginakop titel="Laadpunten" />
+        <Melding soort="fout">
           {palenResultaat.error?.message ?? vennResultaat.error?.message}
-        </div>
-      </>
+        </Melding>
+      </Pagina>
     );
   }
 
@@ -40,92 +46,92 @@ export default async function Laadpalenpagina() {
   const vennootschappen = (vennResultaat.data ?? []) as Vennootschap[];
 
   return (
-    <>
-      <h1>Laadpunten</h1>
-      <p className="inleiding">
-        Elke laadpaal hoort bij één vennootschap. Alles wat op die paal geladen wordt, komt
-        op het rapport van die vennootschap. Nieuwe palen verschijnen hier vanzelf zodra
-        Home Assistant er een sessie van doorstuurt.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Laadpunten"
+        onder="Elke laadpaal hoort bij één vennootschap. Alles wat op die paal geladen wordt, komt op het rapport van die vennootschap. Nieuwe palen verschijnen hier vanzelf zodra Home Assistant er een sessie van doorstuurt."
+      />
 
       {vennootschappen.length === 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           Voeg eerst je vennootschappen toe bij{" "}
-          <Link href="/laadpalen/vennootschappen">Vennootschappen</Link>; daarna kan je hier koppelen.
-        </div>
+          <Link href="/laadpalen/vennootschappen" className="font-medium underline underline-offset-2">
+            Vennootschappen
+          </Link>
+          ; daarna kan je hier koppelen.
+        </Melding>
       ) : null}
 
-      {laadpalen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
+      <Paneel>
+        {laadpalen.length === 0 ? (
+          <Leeg>
             Nog geen laadpalen bekend. Die verschijnen automatisch na de eerste
             synchronisatie vanuit Home Assistant.
-          </p>
-        </div>
-      ) : (
-        <form action={bewaarKoppelingen}>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Naam in evcc</th>
-                  <th>Naam op het rapport</th>
-                  <th>Vennootschap</th>
-                  <th>Gewest</th>
-                </tr>
-              </thead>
-              <tbody>
+          </Leeg>
+        ) : (
+          <form action={bewaarKoppelingen} className="flex flex-col gap-4">
+            <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Naam in evcc</Kopcel>
+                  <Kopcel>Naam op het rapport</Kopcel>
+                  <Kopcel>Vennootschap</Kopcel>
+                  <Kopcel>Gewest</Kopcel>
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {laadpalen.map((laadpaal) => (
-                  <tr key={laadpaal.id}>
-                    <td data-label="Naam in evcc">
+                  <Rij key={laadpaal.id}>
+                    <Cel className="align-middle">
                       <input type="hidden" name="laadpaal_id" value={laadpaal.id} />
                       <strong>{laadpaal.name}</strong>
-                    </td>
-                    <td data-label="Naam op het rapport">
-                      <input
+                    </Cel>
+                    <Cel>
+                      <Input
+                        className="min-w-40"
                         name={`naam-${laadpaal.id}`}
                         defaultValue={laadpaal.display_name ?? ""}
                         placeholder={laadpaal.name}
                         aria-label={`Weergavenaam voor ${laadpaal.name}`}
                       />
-                    </td>
-                    <td data-label="Vennootschap">
-                      <select
+                    </Cel>
+                    <Cel>
+                      <NativeSelect
                         name={`vennootschap-${laadpaal.id}`}
                         defaultValue={laadpaal.company_id ?? ""}
                         aria-label={`Vennootschap voor ${laadpaal.name}`}
                       >
-                        <option value="">— nog niet gekoppeld —</option>
+                        <NativeSelectOption value="">— nog niet gekoppeld —</NativeSelectOption>
                         {vennootschappen.map((vennootschap) => (
-                          <option key={vennootschap.id} value={vennootschap.id}>
+                          <NativeSelectOption key={vennootschap.id} value={vennootschap.id}>
                             {vennootschap.name}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
-                    </td>
-                    <td data-label="Gewest">
-                      <select
+                      </NativeSelect>
+                    </Cel>
+                    <Cel>
+                      <NativeSelect
                         name={`regio-${laadpaal.id}`}
                         defaultValue={laadpaal.region}
                         aria-label={`Gewest voor ${laadpaal.name}`}
                       >
                         {REGIOS.map((regio) => (
-                          <option key={regio.waarde} value={regio.waarde}>
+                          <NativeSelectOption key={regio.waarde} value={regio.waarde}>
                             {regio.naam}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
-                    </td>
-                  </tr>
+                      </NativeSelect>
+                    </Cel>
+                  </Rij>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="knoppenrij" style={{ marginTop: 16 }}>
-            <button type="submit">Koppelingen bewaren</button>
-          </div>
-        </form>
-      )}
-    </>
+              </Tabelromp>
+            </Tabel>
+            <Knoppenrij>
+              <Button type="submit">Koppelingen bewaren</Button>
+            </Knoppenrij>
+          </form>
+        )}
+      </Paneel>
+    </Pagina>
   );
 }

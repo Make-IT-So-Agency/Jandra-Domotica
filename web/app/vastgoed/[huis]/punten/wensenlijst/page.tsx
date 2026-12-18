@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Keuzebalk, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Teruglink } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp, Tabelvoet } from "@/components/jandra/tabel";
+import { buttonVariants } from "@/components/ui/button";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { huispad } from "@/lib/bouw/paden";
 import { CATEGORIEKLEUREN, CATEGORIENAMEN, isVak, VAKKEN, VAKNAMEN, type Vak } from "@/lib/bouw/punten";
@@ -34,87 +37,81 @@ export default async function Wensenlijstpagina({
   const { lijst } = await laadWensenlijst(huis, vak);
 
   return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={huispad(huis.id, "/punten")}>← Punten</Link>
-      </p>
-      <h1>Wensenlijst</h1>
-      <p className="inleiding">
-        Wat er per ruimte moet komen, voor {VOOR[vak]}. Een download is een momentopname: de datum staat erop.
-        Later dient dezelfde lijst om hun offertes te vergelijken.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        terug={<Teruglink href={huispad(huis.id, "/punten")}>Punten</Teruglink>}
+        titel="Wensenlijst"
+        onder={`Wat er per ruimte moet komen, voor ${VOOR[vak]}. Een download is een momentopname: de datum staat erop. Later dient dezelfde lijst om hun offertes te vergelijken.`}
+      />
 
-      <nav className="tabs" aria-label="Vakgebieden">
-        {VAKKEN.map((v) => (
-          <Link
-            key={v}
-            href={huispad(huis.id, `/punten/wensenlijst?vak=${v}`)}
-            className={v === vak ? "actief" : undefined}
-            aria-current={v === vak ? "page" : undefined}
-          >
-            {VAKNAMEN[v]}
-          </Link>
-        ))}
-      </nav>
+      <Keuzebalk
+        wat="Vakgebieden"
+        keuzes={VAKKEN.map((v) => ({ href: huispad(huis.id, `/punten/wensenlijst?vak=${v}`), naam: VAKNAMEN[v], actief: v === vak }))}
+      />
 
       {lijst.aantal === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
-            Nog geen punten. Zet ze op het plan bij <Link href={huispad(huis.id, "/punten")}>Punten</Link>.
-          </p>
-        </div>
+        <Paneel>
+          <Leeg>
+            Nog geen punten. Zet ze op het plan bij{" "}
+            <Link href={huispad(huis.id, "/punten")} className="underline underline-offset-2">
+              Punten
+            </Link>
+            .
+          </Leeg>
+        </Paneel>
       ) : (
         <>
-          <div className="knoppenrij" style={{ marginBottom: 18 }}>
-            <a className="knop" href={`/api/bouw/wensenlijst/pdf?huis=${huis.id}&vak=${vak}`}>
+          <Knoppenrij>
+            <a className={buttonVariants()} href={`/api/bouw/wensenlijst/pdf?huis=${huis.id}&vak=${vak}`}>
               PDF downloaden
             </a>
-            <a className="knop stil" href={`/api/bouw/wensenlijst/excel?huis=${huis.id}&vak=${vak}`}>
+            <a className={buttonVariants({ variant: "outline" })} href={`/api/bouw/wensenlijst/excel?huis=${huis.id}&vak=${vak}`}>
               Excel downloaden
             </a>
-          </div>
+          </Knoppenrij>
 
-          <h2>Totaal per soort</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Wat</th>
-                  <th>Categorie</th>
-                  <th className="getal">Aantal</th>
-                </tr>
-              </thead>
-              <tbody>
+          <Paneel titel="Totaal per soort" id="totaal">
+            <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Wat</Kopcel>
+                  <Kopcel>Categorie</Kopcel>
+                  <Kopcel getal>Aantal</Kopcel>
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {lijst.totalen.map((regel) => (
-                  <tr key={regel.soort}>
-                    <td data-label="Wat">
-                      <span className="palet-code" style={{ background: CATEGORIEKLEUREN[regel.categorie] }}>
+                  <Rij key={regel.soort}>
+                    <Cel>
+                      {/* De kleur van de categorie, zoals op het plan. */}
+                      <span
+                        className="inline-block min-w-[2.6em] rounded px-1 py-px text-center text-[11px] font-bold text-white"
+                        style={{ background: CATEGORIEKLEUREN[regel.categorie] }}
+                      >
                         {regel.code}
                       </span>{" "}
                       {regel.naam}
-                    </td>
-                    <td data-label="Categorie">{CATEGORIENAMEN[regel.categorie]}</td>
-                    <td data-label="Aantal" className="getal">
-                      {regel.aantal}
-                    </td>
-                  </tr>
+                    </Cel>
+                    <Cel>{CATEGORIENAMEN[regel.categorie]}</Cel>
+                    <Cel getal>{regel.aantal}</Cel>
+                  </Rij>
                 ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td data-label="Totaal">Totaal</td>
-                  <td />
-                  <td data-label="Aantal" className="getal">
-                    {lijst.aantal}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+              </Tabelromp>
+              <Tabelvoet>
+                <Rij>
+                  <Cel>Totaal</Cel>
+                  <Cel />
+                  <Cel getal>{lijst.aantal}</Cel>
+                </Rij>
+              </Tabelvoet>
+            </Tabel>
+          </Paneel>
 
-          <Wenstabel lijst={lijst} metVerdieping />
+          <div className="oud min-w-0">
+            <Wenstabel lijst={lijst} metVerdieping />
+          </div>
         </>
       )}
-    </>
+    </Pagina>
   );
 }

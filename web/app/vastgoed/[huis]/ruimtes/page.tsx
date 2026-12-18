@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Leeg, Pagina, Paginakop, Paneel, Tussenkop } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp, Tabelvoet } from "@/components/jandra/tabel";
 import { lijstBeelden } from "@/lib/bouw/beelden-opslag";
 import { trappenOpPlan } from "@/lib/bouw/drie/trappen";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
@@ -26,7 +29,7 @@ import { sorteerVerdiepingen } from "@/lib/bouw/weergave";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { Melding } from "@/components/bouw/melding";
+import { tekstlink } from "../../klapkaart";
 import { Omzetoproep } from "../plannen/omzetten/oproep";
 import { Ruimteplan } from "./ruimteplan";
 
@@ -88,30 +91,33 @@ export default async function Ruimtespagina({
     beelden = metRuimte.map((b) => ({ id: b.id, titel: b.titel, ruimteId: b.ruimte_id, url: urls.get(padVan.get(b.bestand_id) ?? "") ?? null }));
   } catch (fout) {
     return (
-      <>
-        <h1>Ruimtes</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Ruimtes" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
   return (
-    <>
-      <h1>Ruimtes</h1>
-      <p className="inleiding">
-        De ruimtes per verdieping, zoals ze uit de grondplannen van de architect omgezet en bevestigd zijn. De
-        oppervlakte is netto, binnen de muren. Een ruimte verbeteren doe je bij het omzetten van het grondplan.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Ruimtes"
+        onder="De ruimtes per verdieping, zoals ze uit de grondplannen van de architect omgezet en bevestigd zijn. De oppervlakte is netto, binnen de muren. Een ruimte verbeteren doe je bij het omzetten van het grondplan."
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
       <Omzetoproep huisId={huis.id} aantal={nogOmTeZetten} verouderd={verouderd} />
 
       {verdiepingen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
-            Nog geen verdiepingen. Lees het dossier van de architect in bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link>.
-          </p>
-        </div>
+        <Paneel>
+          <Leeg>
+            Nog geen verdiepingen. Lees het dossier van de architect in bij{" "}
+            <Link href={huispad(huis.id, "/plannen")} className={tekstlink}>
+              Plannen
+            </Link>
+            .
+          </Leeg>
+        </Paneel>
       ) : null}
 
       {gebouwen.map((gebouw) => {
@@ -121,8 +127,8 @@ export default async function Ruimtespagina({
         const kader = vanGebouw.length > 0 ? kaderVan(vanGebouw.flatMap((r) => r.veelhoek[0] ?? [])) : null;
         const trappen = trappenOpPlan(eigen, trappenPer);
         return (
-          <section key={gebouw.id} aria-label={gebouw.naam}>
-            {gebouwen.length > 1 ? <h2>{gebouw.naam}</h2> : null}
+          <section key={gebouw.id} aria-label={gebouw.naam} className="flex flex-col gap-4">
+            {gebouwen.length > 1 ? <Tussenkop>{gebouw.naam}</Tussenkop> : null}
             {eigen.map((verdieping) => {
               const lijst = vanGebouw
                 .filter((r) => r.verdieping_id === verdieping.id)
@@ -137,10 +143,10 @@ export default async function Ruimtespagina({
                 puntenPerRuimte.set(ruimte, (puntenPerRuimte.get(ruimte) ?? 0) + punt.aantal);
               }
               return (
-                <div key={verdieping.id} id={`verdieping-${verdieping.id}`} className="kaart verdiepingkaart">
-                  <h3>
+                <div key={verdieping.id} id={`verdieping-${verdieping.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs breed:p-5">
+                  <h3 className="font-heading text-base font-semibold">
                     {verdieping.naam}{" "}
-                    <span className="hulp">
+                    <span className="font-sans text-xs font-normal text-muted-foreground">
                       · {lijst.length === 1 ? "1 ruimte" : `${lijst.length} ruimtes`}
                       {lijst.length > 0 ? `, samen ${m2(totaal)}` : ""}
                       {verdieping.vloerpeil_m !== null ? ` · peil ${meter(verdieping.vloerpeil_m)}` : ""}
@@ -148,88 +154,79 @@ export default async function Ruimtespagina({
                     </span>
                   </h3>
                   {lijst.length === 0 ? (
-                    <p className="leeg">
+                    <Leeg>
                       Nog geen ruimtes.{" "}
                       {grondplan ? (
-                        <Link href={huispad(huis.id, `/plannen/${grondplan.id}/omzetten`)}>Zet het grondplan om</Link>
+                        <Link href={huispad(huis.id, `/plannen/${grondplan.id}/omzetten`)} className={tekstlink}>
+                          Zet het grondplan om
+                        </Link>
                       ) : (
                         "Hang eerst een grondplan aan deze verdieping."
                       )}
-                    </p>
+                    </Leeg>
                   ) : (
                     <>
                       {kader ? (
-                        <Ruimteplan
-                          ruimtes={lijst}
-                          kader={kader}
-                          trappen={trappen.get(verdieping.id)}
-                          punten={eigenPunten.map((punt) => {
-                            const soort = soortVan(punt.soort);
-                            return {
-                              id: punt.id,
-                              x_m: punt.x_m,
-                              y_m: punt.y_m,
-                              kleur: CATEGORIEKLEUREN[soort?.categorie ?? "andere"],
-                              naam: soort?.naam ?? punt.soort,
-                            };
-                          })}
-                        />
+                        // De tekening houdt haar eigen opmaak.
+                        <div className="oud">
+                          <Ruimteplan
+                            ruimtes={lijst}
+                            kader={kader}
+                            trappen={trappen.get(verdieping.id)}
+                            punten={eigenPunten.map((punt) => {
+                              const soort = soortVan(punt.soort);
+                              return {
+                                id: punt.id,
+                                x_m: punt.x_m,
+                                y_m: punt.y_m,
+                                kleur: CATEGORIEKLEUREN[soort?.categorie ?? "andere"],
+                                naam: soort?.naam ?? punt.soort,
+                              };
+                            })}
+                          />
+                        </div>
                       ) : null}
-                      <div className="tabel-omhulsel">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Ruimte</th>
-                              <th>Soort</th>
-                              <th className="getal">Oppervlakte</th>
-                              <th className="getal">Volgens plan</th>
-                              <th className="getal">Plafondhoogte</th>
-                              <th className="getal">Punten</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {lijst.map((ruimte) => (
-                              <tr key={ruimte.id} id={`ruimte-${ruimte.id}`}>
-                                <td data-label="Ruimte">{ruimte.naam}</td>
-                                <td data-label="Soort">{RUIMTENAMEN[ruimte.soort] ?? ruimte.soort}</td>
-                                <td data-label="Oppervlakte" className="getal">
-                                  {m2(ruimte.oppervlakte_m2)}
-                                </td>
-                                <td data-label="Volgens plan" className="getal">
-                                  {ruimte.oppervlakte_plan_m2 === null ? "—" : m2(ruimte.oppervlakte_plan_m2)}
-                                </td>
-                                <td data-label="Plafondhoogte" className="getal">
-                                  {meter(ruimte.plafondhoogte_m ?? verdieping.plafondhoogte_m)}
-                                </td>
-                                <td data-label="Punten" className="getal">
-                                  {puntenPerRuimte.get(ruimte.id) ?? 0}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                          <tfoot>
-                            <tr>
-                              <td data-label="Totaal">Totaal</td>
-                              <td />
-                              <td data-label="Oppervlakte" className="getal">
-                                {m2(totaal)}
-                              </td>
-                              <td />
-                              <td />
-                              <td data-label="Punten" className="getal">
-                                {eigenPunten.reduce((som, p) => som + p.aantal, 0)}
-                              </td>
-                            </tr>
-                          </tfoot>
-                        </table>
-                      </div>
+                      <Tabel>
+                        <Tabelkop>
+                          <Rij>
+                            <Kopcel>Ruimte</Kopcel>
+                            <Kopcel>Soort</Kopcel>
+                            <Kopcel getal>Oppervlakte</Kopcel>
+                            <Kopcel getal>Volgens plan</Kopcel>
+                            <Kopcel getal>Plafondhoogte</Kopcel>
+                            <Kopcel getal>Punten</Kopcel>
+                          </Rij>
+                        </Tabelkop>
+                        <Tabelromp>
+                          {lijst.map((ruimte) => (
+                            <Rij key={ruimte.id} id={`ruimte-${ruimte.id}`}>
+                              <Cel>{ruimte.naam}</Cel>
+                              <Cel>{RUIMTENAMEN[ruimte.soort] ?? ruimte.soort}</Cel>
+                              <Cel getal>{m2(ruimte.oppervlakte_m2)}</Cel>
+                              <Cel getal>{ruimte.oppervlakte_plan_m2 === null ? "—" : m2(ruimte.oppervlakte_plan_m2)}</Cel>
+                              <Cel getal>{meter(ruimte.plafondhoogte_m ?? verdieping.plafondhoogte_m)}</Cel>
+                              <Cel getal>{puntenPerRuimte.get(ruimte.id) ?? 0}</Cel>
+                            </Rij>
+                          ))}
+                        </Tabelromp>
+                        <Tabelvoet>
+                          <Rij>
+                            <Cel>Totaal</Cel>
+                            <Cel />
+                            <Cel getal>{m2(totaal)}</Cel>
+                            <Cel />
+                            <Cel />
+                            <Cel getal>{eigenPunten.reduce((som, p) => som + p.aantal, 0)}</Cel>
+                          </Rij>
+                        </Tabelvoet>
+                      </Tabel>
                       {beeldenHier.length > 0 ? (
-                        <div className="ruimtebeelden" aria-label="Beelden">
+                        <div className="flex flex-wrap gap-2.5" aria-label="Beelden">
                           {beeldenHier.map((b) => (
-                            <Link key={b.id} href={huispad(huis.id, `/3d?beeld=${b.id}`)} className="ruimtebeeld" title="In 3D, vanuit zijn standpunt">
+                            <Link key={b.id} href={huispad(huis.id, `/3d?beeld=${b.id}`)} className="grid w-40 gap-1 text-[13px]" title="In 3D, vanuit zijn standpunt">
                               {b.url ? (
                                 // eslint-disable-next-line @next/next/no-img-element -- een foto uit Storage
-                                <img src={b.url} alt="" loading="lazy" />
+                                <img src={b.url} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-md bg-vlak object-cover" />
                               ) : null}
                               <span>
                                 {lijst.find((r) => r.id === b.ruimteId)?.naam} · {b.titel}
@@ -238,15 +235,19 @@ export default async function Ruimtespagina({
                           ))}
                         </div>
                       ) : null}
-                      <p className="hulp" style={{ marginTop: 8 }}>
-                        <Link href={huispad(huis.id, `/punten?verdieping=${verdieping.id}`)}>Punten zetten</Link>
+                      <Hulp>
+                        <Link href={huispad(huis.id, `/punten?verdieping=${verdieping.id}`)} className={tekstlink}>
+                          Punten zetten
+                        </Link>
                         {grondplan ? (
                           <>
                             {" · "}
-                            <Link href={huispad(huis.id, `/plannen/${grondplan.id}/omzetten`)}>Ruimtes verbeteren bij het grondplan</Link>
+                            <Link href={huispad(huis.id, `/plannen/${grondplan.id}/omzetten`)} className={tekstlink}>
+                              Ruimtes verbeteren bij het grondplan
+                            </Link>
                           </>
                         ) : null}
-                      </p>
+                      </Hulp>
                     </>
                   )}
                 </div>
@@ -255,6 +256,6 @@ export default async function Ruimtespagina({
           </section>
         );
       })}
-    </>
+    </Pagina>
   );
 }

@@ -16,6 +16,8 @@ export function Planrij({
   klaar,
   wie,
   menu,
+  zonderVink,
+  loopt,
 }: {
   /** Het rondje links. Zonder: een puntje, voor iets waar wie kijkt niets aan moet doen. */
   vink?: ReactNode;
@@ -26,15 +28,20 @@ export function Planrij({
   klaar?: boolean;
   wie?: ReactNode;
   menu?: ReactNode;
+  /** Geen plaats voor een rondje: voor een lijst waar niets af te vinken valt. */
+  zonderVink?: boolean;
+  /** De titel mag over twee regels lopen in plaats van afgekapt te worden. */
+  loopt?: boolean;
 }) {
-  const naam = cn("block truncate font-heading text-[0.95rem] leading-tight font-medium", klaar && "text-muted-foreground line-through");
+  const naam = cn("font-heading text-[0.95rem] leading-tight font-medium", loopt ? "line-clamp-2" : "block truncate", klaar && "text-muted-foreground line-through");
   return (
     <li className="flex min-h-12 items-center gap-1 border-b py-0.5 last:border-b-0">
-      {vink ?? (
-        <span className="grid size-10 shrink-0 place-items-center" aria-hidden="true">
-          <span className="size-1.5 rounded-full bg-border" />
-        </span>
-      )}
+      {vink ??
+        (zonderVink ? null : (
+          <span className="grid size-10 shrink-0 place-items-center" aria-hidden="true">
+            <span className="size-1.5 rounded-full bg-border" />
+          </span>
+        ))}
       {uur ? <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{uur}</span> : null}
       <div className="min-w-0 flex-1">
         {href ? (
@@ -44,7 +51,7 @@ export function Planrij({
         ) : (
           <span className={naam}>{titel}</span>
         )}
-        {onder ? <p className="truncate text-xs text-muted-foreground">{onder}</p> : null}
+        {onder ? <p className={cn("text-xs text-muted-foreground", loopt ? "line-clamp-2" : "truncate")}>{onder}</p> : null}
       </div>
       {wie}
       {menu}

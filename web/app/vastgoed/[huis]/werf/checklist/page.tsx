@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { lijstRuimtes } from "@/lib/bouw/opslag";
 import { huispad } from "@/lib/bouw/paden";
@@ -9,6 +12,7 @@ import { laadPlaatsen } from "@/lib/bouw/werf-laden";
 import { lijstVinkjes, lijstWerffotos } from "@/lib/bouw/werf-opslag";
 import { datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
+import { cn } from "@/lib/utils";
 import { vereistGebruiker } from "@/lib/toegang";
 
 import { Werffotoknop } from "../werffotoknop";
@@ -34,19 +38,18 @@ export default async function Checklistpagina({ params }: { params: Promise<{ hu
   const metRuimtes = plaatsen.filter((plaats) => plaats.ruimtes.length > 0);
 
   return (
-    <>
-      <h1>Checklist vóór alles dichtgaat</h1>
-      <p className="inleiding">
-        Per ruimte wat je nakijkt en fotografeert vóór het pleisterwerk en de chape. Daarna zit het in de muur of de
-        vloer. Elk vinkje wordt meteen bewaard, met wie het zette.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Checklist vóór alles dichtgaat"
+        onder="Per ruimte wat je nakijkt en fotografeert vóór het pleisterwerk en de chape. Daarna zit het in de muur of de vloer. Elk vinkje wordt meteen bewaard, met wie het zette."
+      />
 
       <Werfmenu huisId={huis.id} actief="/werf/checklist" />
 
       {metRuimtes.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen ruimtes. Zet eerst de grondplannen om bij Plannen.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen ruimtes. Zet eerst de grondplannen om bij Plannen.</Leeg>
+        </Paneel>
       ) : (
         metRuimtes.map((plaats) => {
           const totaal = plaats.ruimtes.reduce((som, r) => som + checklistVoor(soortVan.get(r.id) ?? "andere").length, 0);
@@ -55,24 +58,34 @@ export default async function Checklistpagina({ params }: { params: Promise<{ hu
             0,
           );
           return (
-            <section key={plaats.id}>
-              <h2>
-                {plaats.naam} <span className="hulp">{gedaan} van {totaal}</span>
+            <section key={plaats.id} className="flex flex-col gap-2">
+              <h2 className="mt-2 font-heading text-lg leading-tight font-semibold">
+                {plaats.naam}{" "}
+                <span className="font-sans text-xs font-normal text-muted-foreground">
+                  {gedaan} van {totaal}
+                </span>
               </h2>
-              <div className="checklijsten">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3">
                 {plaats.ruimtes.map((ruimte) => {
                   const punten = checklistVoor(soortVan.get(ruimte.id) ?? "andere");
                   const klaar = punten.filter((p) => vinkjeVan(ruimte.id, p.sleutel)).length;
                   const fotoTelling = aantalFotos(ruimte.id);
                   return (
-                    <div key={ruimte.id} className={`kaart checklijst${klaar === punten.length ? " af" : ""}`}>
-                      <h3>
+                    // Wat af is, krijgt een gekleurde rand.
+                    <div key={ruimte.id} className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs", klaar === punten.length && "border-primary/60")}>
+                      <h3 className="flex flex-wrap items-center gap-2 font-heading text-base font-semibold">
                         {ruimte.naam}{" "}
-                        <span className={klaar === punten.length ? "label-vlag goed" : "hulp"}>
-                          {klaar} van {punten.length}
-                        </span>
+                        {klaar === punten.length ? (
+                          <Badge variant="outline" className="border-primary/30 bg-secondary text-foreground">
+                            {klaar} van {punten.length}
+                          </Badge>
+                        ) : (
+                          <span className="font-sans text-xs font-normal text-muted-foreground">
+                            {klaar} van {punten.length}
+                          </span>
+                        )}
                       </h3>
-                      <ul>
+                      <ul className="flex flex-col">
                         {punten.map((punt) => {
                           const vinkje = vinkjeVan(ruimte.id, punt.sleutel);
                           return (
@@ -88,7 +101,7 @@ export default async function Checklistpagina({ params }: { params: Promise<{ hu
                           );
                         })}
                       </ul>
-                      <div className="knoppenrij" style={{ marginTop: 8 }}>
+                      <Knoppenrij className="items-start">
                         <Werffotoknop
                           huisId={huis.id}
                           standaardRuimte={ruimte.id}
@@ -97,11 +110,11 @@ export default async function Checklistpagina({ params }: { params: Promise<{ hu
                           label="📷 Foto's"
                         />
                         {fotoTelling > 0 ? (
-                          <Link className="knop stil" href={huispad(huis.id, `/werf?ruimte=${ruimte.id}`)}>
+                          <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, `/werf?ruimte=${ruimte.id}`)}>
                             {fotoTelling === 1 ? "1 foto" : `${fotoTelling} foto's`}
                           </Link>
                         ) : null}
-                      </div>
+                      </Knoppenrij>
                     </div>
                   );
                 })}
@@ -110,6 +123,6 @@ export default async function Checklistpagina({ params }: { params: Promise<{ hu
           );
         })
       )}
-    </>
+    </Pagina>
   );
 }

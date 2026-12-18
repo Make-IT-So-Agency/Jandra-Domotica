@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Pagina, Paginakop, Paneel, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { dagenTekst, dagenTussen, korteDatum, vandaag } from "@/lib/bouw/kalender";
@@ -14,9 +21,7 @@ import { datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
 import { Partijkeuze } from "../../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderActiepuntActie, voegActiepuntToeActie, wijzigActiepuntActie, zetActiepuntActie } from "../acties";
 import { Werfmenu } from "../werfmenu";
 
@@ -27,21 +32,18 @@ const VLAG = { te_laat: "fout", week: "let-op", maand: "", later: "" } as const;
 function Puntvelden({ punt, partijen, voorvoegsel }: { punt?: Actiepunt; partijen: Partij[]; voorvoegsel: string }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-titel`}>Wat</label>
-          <input id={`${voorvoegsel}-titel`} name="titel" defaultValue={punt?.titel ?? ""} required placeholder="Stelling afbreken" />
-        </div>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Wat" voor={`${voorvoegsel}-titel`}>
+          <Input id={`${voorvoegsel}-titel`} name="titel" defaultValue={punt?.titel ?? ""} required placeholder="Stelling afbreken" />
+        </Veld>
         <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Wie" partijen={partijen} gekozen={punt?.partij_id} />
-        <div>
-          <label htmlFor={`${voorvoegsel}-deadline`}>Tegen</label>
-          <input id={`${voorvoegsel}-deadline`} name="deadline" type="date" defaultValue={punt?.deadline ?? ""} />
-        </div>
-      </div>
-      <div>
-        <label htmlFor={`${voorvoegsel}-omschrijving`}>Meer uitleg</label>
-        <input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={punt?.omschrijving ?? ""} />
-      </div>
+        <Veld naam="Tegen" voor={`${voorvoegsel}-deadline`}>
+          <Input id={`${voorvoegsel}-deadline`} name="deadline" type="date" defaultValue={punt?.deadline ?? ""} />
+        </Veld>
+      </Veldenrij>
+      <Veld naam="Meer uitleg" voor={`${voorvoegsel}-omschrijving`}>
+        <Input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={punt?.omschrijving ?? ""} />
+      </Veld>
     </>
   );
 }
@@ -68,118 +70,130 @@ export default async function Actiepuntenpagina({
   const teWijzigen = punten.find((punt) => punt.id === leesId(gevraagd ?? ""));
 
   return (
-    <>
-      <h1>Actiepunten</h1>
-      <p className="inleiding">
-        Wat er moet gebeuren, door wie en tegen wanneer: uit de werfvergadering, of wat je zelf opmerkt. De bot van Bouw
-        herinnert de dag ervoor.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Actiepunten"
+        onder="Wat er moet gebeuren, door wie en tegen wanneer: uit de werfvergadering, of wat je zelf opmerkt. De bot van Bouw herinnert de dag ervoor."
+      />
 
       <Werfmenu huisId={huis.id} actief="/werf/actiepunten" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {teWijzigen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{teWijzigen.titel}</h2>
-          <form action={wijzigActiepuntActie.bind(null, huis.id)}>
+        <Paneel titel={teWijzigen.titel} id="wijzigen">
+          <form action={wijzigActiepuntActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="punt_id" value={teWijzigen.id} />
             <Puntvelden punt={teWijzigen} partijen={partijen} voorvoegsel="wijzig" />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop vraag={`"${teWijzigen.titel}" verwijderen?`} formAction={verwijderActiepuntActie.bind(null, huis.id)}>
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop vraag={`"${teWijzigen.titel}" verwijderen?`} formAction={verwijderActiepuntActie.bind(null, huis.id)}>
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/werf/actiepunten")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/werf/actiepunten")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-        </section>
+        </Paneel>
       ) : null}
 
-      <h2>Open</h2>
-      {open.length === 0 ? (
-        <p className="hulp">Niets open.</p>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Wat</th>
-                <th>Wie</th>
-                <th>Tegen</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Open" id="open">
+        {open.length === 0 ? (
+          <Hulp>Niets open.</Hulp>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Wat</Kopcel>
+                <Kopcel>Wie</Kopcel>
+                <Kopcel>Tegen</Kopcel>
+                <Kopcel smal />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {open.map((punt) => {
                 const dagen = punt.deadline ? dagenTussen(nu, punt.deadline) : null;
                 const vlag = dagen === null ? "" : VLAG[dringendheid(dagen)];
                 return (
-                  <tr key={punt.id}>
-                    <td data-label="Wat">
+                  <Rij key={punt.id}>
+                    <Cel loopt className="min-w-40">
                       {punt.titel}
-                      {punt.omschrijving ? <div className="hulp">{punt.omschrijving}</div> : null}
-                    </td>
-                    <td data-label="Wie">{partijnaam(punt.partij_id) ?? "—"}</td>
-                    <td data-label="Tegen">
+                      {punt.omschrijving ? <div className="text-xs text-muted-foreground">{punt.omschrijving}</div> : null}
+                    </Cel>
+                    <Cel>{partijnaam(punt.partij_id) ?? "—"}</Cel>
+                    <Cel>
                       {punt.deadline && dagen !== null ? (
-                        <span>
-                          {korteDatum(punt.deadline, nu)} <span className={vlag ? `label-vlag ${vlag}` : "hulp"}>{dagenTekst(dagen)}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          {korteDatum(punt.deadline, nu)}{" "}
+                          {vlag === "fout" ? (
+                            <Badge variant="destructive">{dagenTekst(dagen)}</Badge>
+                          ) : vlag === "let-op" ? (
+                            <Badge variant="outline" className="border-let-op/40 bg-let-op-zacht text-let-op">
+                              {dagenTekst(dagen)}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">{dagenTekst(dagen)}</span>
+                          )}
                         </span>
                       ) : (
-                        <span className="hulp">geen datum</span>
+                        <span className="text-xs text-muted-foreground">geen datum</span>
                       )}
-                    </td>
-                    <td>
-                      <form action={zetActiepuntActie.bind(null, huis.id)} className="knoppenrij">
+                    </Cel>
+                    <Cel smal>
+                      <form action={zetActiepuntActie.bind(null, huis.id)} className="flex items-center gap-2">
                         <input type="hidden" name="punt_id" value={punt.id} />
                         <input type="hidden" name="klaar" value="ja" />
-                        <button type="submit">Klaar</button>
-                        <Link className="knop stil" href={huispad(huis.id, `/werf/actiepunten?punt=${punt.id}#wijzigen`)}>
+                        <Button type="submit" size="sm">
+                          Klaar
+                        </Button>
+                        <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={huispad(huis.id, `/werf/actiepunten?punt=${punt.id}#wijzigen`)}>
                           Wijzigen
                         </Link>
                       </form>
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
-      <h2>Actiepunt toevoegen</h2>
-      <form action={voegActiepuntToeActie.bind(null, huis.id)} className="kaart">
-        <Puntvelden partijen={partijen} voorvoegsel="nieuw" />
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
+      <Paneel titel="Actiepunt toevoegen" id="toevoegen">
+        <form action={voegActiepuntToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Puntvelden partijen={partijen} voorvoegsel="nieuw" />
+          <Knoppenrij>
+            <Button type="submit">Toevoegen</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
 
       {klaar.length > 0 ? (
-        <details style={{ marginTop: 18 }}>
-          <summary>
-            <strong>Klaar</strong> <span className="hulp">({klaar.length})</span>
-          </summary>
-          <ul className="wijzigingen">
+        <Uitklap
+          titel={
+            <>
+              <strong>Klaar</strong> <span className="text-xs font-normal">({klaar.length})</span>
+            </>
+          }
+        >
+          <ul className="flex flex-col gap-1.5 px-1 text-sm">
             {klaar.map((punt) => (
               <li key={punt.id}>
-                <form action={zetActiepuntActie.bind(null, huis.id)} className="regelformulier">
+                <form action={zetActiepuntActie.bind(null, huis.id)} className="inline">
                   <input type="hidden" name="punt_id" value={punt.id} />
                   <input type="hidden" name="klaar" value="nee" />
                   {punt.titel}
-                  {partijnaam(punt.partij_id) ? <span className="hulp"> · {partijnaam(punt.partij_id)}</span> : null}
-                  {punt.klaar_op ? <span className="hulp"> · klaar {datumTijd(punt.klaar_op)}</span> : null}{" "}
-                  <button type="submit" className="link">
+                  {partijnaam(punt.partij_id) ? <span className="text-xs text-muted-foreground"> · {partijnaam(punt.partij_id)}</span> : null}
+                  {punt.klaar_op ? <span className="text-xs text-muted-foreground"> · klaar {datumTijd(punt.klaar_op)}</span> : null}{" "}
+                  <Button type="submit" variant="link" size="sm" className="h-auto p-0 align-baseline">
                     terug open
-                  </button>
+                  </Button>
                 </form>
               </li>
             ))}
           </ul>
-        </details>
+        </Uitklap>
       ) : null}
-    </>
+    </Pagina>
   );
 }

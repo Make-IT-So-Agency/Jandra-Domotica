@@ -2,6 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels, Teruglink, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   CATEGORIENAMEN_POST,
   euroBedrag,
@@ -20,8 +27,6 @@ import { lijstPlanning } from "@/lib/bouw/regie-opslag";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import {
   betaalActie,
   kiesOfferteActie,
@@ -37,6 +42,7 @@ import {
 } from "../acties";
 import { Documentveld } from "../documentveld";
 import { Factuurlabel, Pdflink } from "../factuurlabel";
+import { Vlag, tekstlink, zacht } from "../opmaak";
 import { Factuurvelden, Offertevelden, Postvelden } from "../velden";
 
 export const dynamic = "force-dynamic";
@@ -78,45 +84,38 @@ export default async function Postpagina({
   const pagina = huispad(huis.id, `/geld/${post.id}`);
 
   return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={huispad(huis.id, "/geld")}>← Geld</Link>
-      </p>
-      <h1>{post.naam}</h1>
-      <p className="inleiding">
-        {CATEGORIENAMEN_POST[post.categorie]}
-        {post.partij_id ? ` · ${partijnaam(post.partij_id)}` : ""}
-        {taak ? ` · ${taak.titel}, vanaf ${korteDatum(taak.begindatum, nu)}` : ""}
-        {post.opmerking ? ` · ${post.opmerking}` : ""}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        terug={<Teruglink href={huispad(huis.id, "/geld")}>Geld</Teruglink>}
+        titel={post.naam}
+        onder={
+          <>
+            {CATEGORIENAMEN_POST[post.categorie]}
+            {post.partij_id ? ` · ${partijnaam(post.partij_id)}` : ""}
+            {taak ? ` · ${taak.titel}, vanaf ${korteDatum(taak.begindatum, nu)}` : ""}
+            {post.opmerking ? ` · ${post.opmerking}` : ""}
+          </>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
-      <div className="tegels">
-        <div className="tegel">
-          <div className="label">Raming</div>
-          <div className="waarde">{post.raming === null ? "—" : euroRond(post.raming)}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Gekozen offerte</div>
-          <div className="waarde">{stand.gekozen ? euroRond(stand.gekozen.bedrag) : "—"}</div>
-          <div className="bij">
+      <Tegels kolommen={3}>
+        <Tegel naam="Raming" waarde={post.raming === null ? "—" : euroRond(post.raming)} />
+        <Tegel naam="Gekozen offerte" waarde={stand.gekozen ? euroRond(stand.gekozen.bedrag) : "—"}>
+          <span>
             {stand.gekozen
               ? (partijnaam(stand.gekozen.partij_id) ?? "")
               : offertes.length === 0
                 ? "nog geen offerte"
                 : "nog niet gekozen"}
-          </div>
-        </div>
-        <div className="tegel">
-          <div className="label">Meer- en minwerk</div>
-          <div className="waarde">{meerprijsTekst(stand.meerwerk)}</div>
-          <div className="bij">aanvaard</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Verwacht</div>
-          <div className="waarde">{euroRond(stand.verwacht)}</div>
-          <div className="bij">
+          </span>
+        </Tegel>
+        <Tegel naam="Meer- en minwerk" waarde={meerprijsTekst(stand.meerwerk)}>
+          <span>aanvaard</span>
+        </Tegel>
+        <Tegel naam="Verwacht" waarde={euroRond(stand.verwacht)}>
+          <span>
             {stand.afwijking === null
               ? stand.toegekend === null
                 ? "volgens de raming"
@@ -124,338 +123,324 @@ export default async function Postpagina({
               : Math.round(stand.afwijking) === 0
                 ? "zoals geraamd"
                 : `${meerprijsTekst(stand.afwijking)} tegenover de raming`}
-          </div>
-        </div>
-        <div className="tegel">
-          <div className="label">Gefactureerd</div>
-          <div className="waarde">{euroRond(stand.gefactureerd)}</div>
-          <div className="bij">{stand.open > 0 ? `${euroRond(stand.open)} nog te betalen` : `nog ${euroRond(stand.nogTeFactureren)} te komen`}</div>
-        </div>
-      </div>
+          </span>
+        </Tegel>
+        <Tegel naam="Gefactureerd" waarde={euroRond(stand.gefactureerd)}>
+          <span>{stand.open > 0 ? `${euroRond(stand.open)} nog te betalen` : `nog ${euroRond(stand.nogTeFactureren)} te komen`}</span>
+        </Tegel>
+      </Tegels>
 
-      <h2>Offertes</h2>
-      {offertes.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen offertes. Zet ze hieronder erbij, met de PDF.</p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Van</th>
-                <th className="getal">Bedrag</th>
-                <th>Datum</th>
-                <th>PDF</th>
-                <th>Stand</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Offertes">
+        {offertes.length === 0 ? (
+          <Leeg>Nog geen offertes. Zet ze hieronder erbij, met de PDF.</Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Van</Kopcel>
+                <Kopcel getal>Bedrag</Kopcel>
+                <Kopcel>Datum</Kopcel>
+                <Kopcel>PDF</Kopcel>
+                <Kopcel>Stand</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {offertes.map((offerte) => {
                 const vergeleken = vergelijking.get(offerte.id);
                 const verlopen = offerte.geldig_tot !== null && offerte.geldig_tot < nu && offerte.status !== "gekozen";
                 return (
-                  <tr key={offerte.id}>
-                    <td data-label="Van">
+                  <Rij key={offerte.id}>
+                    <Cel>
                       {partijnaam(offerte.partij_id) ?? "Onbekend"}
-                      {offerte.omschrijving ? <div className="hulp">{offerte.omschrijving}</div> : null}
-                    </td>
-                    <td data-label="Bedrag" className="getal">
+                      {offerte.omschrijving ? <div className={zacht}>{offerte.omschrijving}</div> : null}
+                    </Cel>
+                    <Cel getal>
                       {euroBedrag(offerte.bedrag)}
                       {vergeleken && offertes.length > 1 ? (
-                        <div className="hulp">
+                        <div className={zacht}>
                           {vergeleken.tovGoedkoopste === 0 ? "de goedkoopste" : `${meerprijsTekst(vergeleken.tovGoedkoopste)} duurder`}
                         </div>
                       ) : null}
                       {vergeleken?.tovRaming !== null && vergeleken?.tovRaming !== undefined ? (
-                        <div className="hulp">
+                        <div className={zacht}>
                           {vergeleken.tovRaming === 0
                             ? "zoals geraamd"
                             : `${Math.abs(vergeleken.tovRaming).toLocaleString("nl-BE")} % ${vergeleken.tovRaming > 0 ? "boven" : "onder"} de raming`}
                         </div>
                       ) : null}
-                    </td>
-                    <td data-label="Datum">
+                    </Cel>
+                    <Cel>
                       {offerte.datum ? korteDatum(offerte.datum, nu) : "—"}
                       {offerte.geldig_tot ? (
-                        <div className="hulp">
-                          {verlopen ? <span className="label-vlag fout">verlopen</span> : `geldig tot ${korteDatum(offerte.geldig_tot, nu)}`}
+                        <div className={zacht}>
+                          {verlopen ? <Vlag soort="fout">verlopen</Vlag> : `geldig tot ${korteDatum(offerte.geldig_tot, nu)}`}
                         </div>
                       ) : null}
-                    </td>
-                    <td data-label="PDF">
+                    </Cel>
+                    <Cel>
                       <Pdflink huisId={huis.id} bestandId={offerte.bestand_id} />
-                    </td>
-                    <td data-label="Stand">
+                    </Cel>
+                    <Cel>
                       {offerte.status === "gekozen" ? (
-                        <span className="label-vlag goed">gekozen</span>
+                        <Vlag soort="goed">gekozen</Vlag>
                       ) : offerte.status === "afgewezen" ? (
-                        <span className="hulp">afgewezen</span>
+                        <span className={zacht}>afgewezen</span>
                       ) : (
-                        <span className="hulp">ontvangen</span>
+                        <span className={zacht}>ontvangen</span>
                       )}
-                    </td>
-                    <td>
-                      <form action={kiesOfferteActie.bind(null, huis.id)} className="knoppenrij">
+                    </Cel>
+                    <Cel>
+                      <form action={kiesOfferteActie.bind(null, huis.id)} className="flex items-center justify-end gap-2">
                         <input type="hidden" name="id" value={offerte.id} />
                         {offerte.status === "gekozen" ? (
-                          <BevestigKnop vraag="Deze offerte niet meer kiezen?" className="stil">
+                          <Bevestigknop vraag="Deze offerte niet meer kiezen?" variant="outline" size="sm">
                             Niet meer kiezen
-                          </BevestigKnop>
+                          </Bevestigknop>
                         ) : (
-                          <button type="submit">Kiezen</button>
+                          <Button type="submit" size="sm">
+                            Kiezen
+                          </Button>
                         )}
-                        <Link className="knop stil" href={`${pagina}?offerte=${offerte.id}#offerte`}>
+                        <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={`${pagina}?offerte=${offerte.id}#offerte`}>
                           Wijzigen
                         </Link>
                       </form>
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {offertes.length > 0 ? (
-        <p className="hulp">
-          Kies je een offerte, dan worden de andere afgewezen en komt het in het{" "}
-          <Link href={huispad(huis.id, "/beslissingen")}>beslissingslog</Link>.
-        </p>
-      ) : null}
+            </Tabelromp>
+          </Tabel>
+        )}
+        {offertes.length > 0 ? (
+          <Hulp className="mt-3">
+            Kies je een offerte, dan worden de andere afgewezen en komt het in het{" "}
+            <Link href={huispad(huis.id, "/beslissingen")} className={tekstlink}>
+              beslissingslog
+            </Link>
+            .
+          </Hulp>
+        ) : null}
+      </Paneel>
 
       {teWijzigen ? (
-        <section id="offerte" className="kaart">
-          <h3 style={{ marginTop: 0 }}>Offerte van {partijnaam(teWijzigen.partij_id) ?? euroBedrag(teWijzigen.bedrag)}</h3>
-          <form action={wijzigOfferteActie.bind(null, huis.id)}>
+        <Paneel titel={`Offerte van ${partijnaam(teWijzigen.partij_id) ?? euroBedrag(teWijzigen.bedrag)}`} id="offerte">
+          <form action={wijzigOfferteActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="id" value={teWijzigen.id} />
             <Offertevelden huisId={huis.id} offerte={teWijzigen} partijen={partijen} voorvoegsel="wijzig" />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop vraag="Deze offerte verwijderen, met haar PDF?" formAction={verwijderOfferteActie.bind(null, huis.id)}>
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop vraag="Deze offerte verwijderen, met haar PDF?" formAction={verwijderOfferteActie.bind(null, huis.id)}>
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={pagina}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={pagina}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-          <form action={zetDocumentActie.bind(null, huis.id)} style={{ marginTop: 16 }}>
+          <form action={zetDocumentActie.bind(null, huis.id)} className="mt-4 flex flex-col gap-2 border-t pt-4">
             <input type="hidden" name="soort" value="offerte" />
             <input type="hidden" name="id" value={teWijzigen.id} />
             <input type="hidden" name="terug" value={pagina} />
-            <div className="veldenrij">
-              <Documentveld
-                huisId={huis.id}
-                id="wijzig-pdf"
-                label={teWijzigen.bestand_id ? "Een andere PDF" : "PDF van de offerte"}
-              />
-            </div>
-            <div className="knoppenrij" style={{ marginTop: 8 }}>
-              <button type="submit" className="stil">
-                PDF bewaren
-              </button>
-            </div>
+            <Documentveld
+              huisId={huis.id}
+              id="wijzig-pdf"
+              label={teWijzigen.bestand_id ? "Een andere PDF" : "PDF van de offerte"}
+            />
+            <Button type="submit" variant="outline" className="self-start">
+              PDF bewaren
+            </Button>
           </form>
-        </section>
+        </Paneel>
       ) : null}
 
-      <h3>Offerte toevoegen</h3>
-      <form action={voegOfferteToeActie.bind(null, huis.id)} className="kaart">
-        <input type="hidden" name="post_id" value={post.id} />
-        <Offertevelden huisId={huis.id} partijen={partijen} voorvoegsel="nieuw" metDocument />
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
+      <Paneel titel="Offerte toevoegen">
+        <form action={voegOfferteToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <input type="hidden" name="post_id" value={post.id} />
+          <Offertevelden huisId={huis.id} partijen={partijen} voorvoegsel="nieuw" metDocument />
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
 
-      <h2>Meer- en minwerken</h2>
-      {meerwerken.length === 0 ? (
-        <p className="hulp">Nog geen. Een meer- of minwerk telt pas mee als het aanvaard is.</p>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th>Wat</th>
-                <th className="getal">Bedrag</th>
-                <th>Stand</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Meer- en minwerken">
+        {meerwerken.length === 0 ? (
+          <Hulp>Nog geen. Een meer- of minwerk telt pas mee als het aanvaard is.</Hulp>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Datum</Kopcel>
+                <Kopcel>Wat</Kopcel>
+                <Kopcel getal>Bedrag</Kopcel>
+                <Kopcel>Stand</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {meerwerken.map((meerwerk) => (
-                <tr key={meerwerk.id}>
-                  <td data-label="Datum">{korteDatum(meerwerk.datum, nu)}</td>
-                  <td data-label="Wat">{meerwerk.omschrijving}</td>
-                  <td data-label="Bedrag" className="getal">
-                    {meerprijsTekst(meerwerk.bedrag)}
-                  </td>
-                  <td data-label="Stand">
-                    <span
-                      className={
-                        meerwerk.status === "aanvaard" ? "label-vlag goed" : meerwerk.status === "geweigerd" ? "hulp" : "label-vlag let-op"
-                      }
-                    >
-                      {MEERWERKSTATUS[meerwerk.status]}
-                    </span>
-                  </td>
-                  <td>
-                    <form action={zetMeerwerkActie.bind(null, huis.id)} className="knoppenrij">
+                <Rij key={meerwerk.id}>
+                  <Cel>{korteDatum(meerwerk.datum, nu)}</Cel>
+                  <Cel loopt>{meerwerk.omschrijving}</Cel>
+                  <Cel getal>{meerprijsTekst(meerwerk.bedrag)}</Cel>
+                  <Cel>
+                    {meerwerk.status === "geweigerd" ? (
+                      <span className={zacht}>{MEERWERKSTATUS[meerwerk.status]}</span>
+                    ) : (
+                      <Vlag soort={meerwerk.status === "aanvaard" ? "goed" : "let-op"}>{MEERWERKSTATUS[meerwerk.status]}</Vlag>
+                    )}
+                  </Cel>
+                  <Cel>
+                    <form action={zetMeerwerkActie.bind(null, huis.id)} className="flex items-center justify-end gap-2">
                       {/* Niet "id": een veld met die naam overschaduwt form.id, en dan
                           stuurt React de waarde van de aangeklikte knop niet mee. */}
                       <input type="hidden" name="meerwerk_id" value={meerwerk.id} />
                       <input type="hidden" name="post_id" value={post.id} />
                       {meerwerk.status === "voorgesteld" ? (
                         <>
-                          <button type="submit" name="status" value="aanvaard">
+                          <Button type="submit" name="status" value="aanvaard" size="sm">
                             Aanvaarden
-                          </button>
-                          <button type="submit" name="status" value="geweigerd" className="stil">
+                          </Button>
+                          <Button type="submit" name="status" value="geweigerd" variant="outline" size="sm">
                             Weigeren
-                          </button>
+                          </Button>
                         </>
                       ) : (
-                        <button type="submit" name="status" value="voorgesteld" className="stil">
+                        <Button type="submit" name="status" value="voorgesteld" variant="outline" size="sm">
                           Terug naar voorgesteld
-                        </button>
+                        </Button>
                       )}
-                      <button
+                      <Button
                         type="submit"
                         name="status"
                         value="weg"
-                        className="stil"
+                        variant="outline"
+                        size="icon-sm"
                         formNoValidate
                         title="Verwijderen"
                         aria-label={`${meerwerk.omschrijving} verwijderen`}
                       >
                         ✕
-                      </button>
+                      </Button>
                     </form>
-                  </td>
-                </tr>
+                  </Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <form action={voegMeerwerkToeActie.bind(null, huis.id)} className="kaart" style={{ marginTop: 12 }}>
-        <input type="hidden" name="post_id" value={post.id} />
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="meerwerk-omschrijving">Wat</label>
-            <input id="meerwerk-omschrijving" name="omschrijving" required placeholder="Extra stopcontacten in de garage" />
-          </div>
-          <div>
-            <label htmlFor="meerwerk-bedrag">Bedrag (€, incl. btw)</label>
-            <input id="meerwerk-bedrag" name="bedrag" inputMode="decimal" required placeholder="450" />
-          </div>
-          <div>
-            <label htmlFor="meerwerk-soort">Soort</label>
-            <select id="meerwerk-soort" name="soort" defaultValue="meer">
-              <option value="meer">meerwerk (duurder)</option>
-              <option value="min">minwerk (goedkoper)</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="meerwerk-datum">Datum</label>
-            <input id="meerwerk-datum" name="datum" type="date" defaultValue={nu} />
-          </div>
-        </div>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
+            </Tabelromp>
+          </Tabel>
+        )}
+        <form action={voegMeerwerkToeActie.bind(null, huis.id)} className="mt-4 flex flex-col gap-3 border-t pt-4">
+          <input type="hidden" name="post_id" value={post.id} />
+          <Veldenrij kolommen={4}>
+            <Veld naam="Wat" voor="meerwerk-omschrijving">
+              <Input id="meerwerk-omschrijving" name="omschrijving" required placeholder="Extra stopcontacten in de garage" />
+            </Veld>
+            <Veld naam="Bedrag (€, incl. btw)" voor="meerwerk-bedrag">
+              <Input id="meerwerk-bedrag" name="bedrag" inputMode="decimal" required placeholder="450" />
+            </Veld>
+            <Veld naam="Soort" voor="meerwerk-soort">
+              <NativeSelect id="meerwerk-soort" name="soort" defaultValue="meer">
+                <NativeSelectOption value="meer">meerwerk (duurder)</NativeSelectOption>
+                <NativeSelectOption value="min">minwerk (goedkoper)</NativeSelectOption>
+              </NativeSelect>
+            </Veld>
+            <Veld naam="Datum" voor="meerwerk-datum">
+              <Input id="meerwerk-datum" name="datum" type="date" defaultValue={nu} />
+            </Veld>
+          </Veldenrij>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
 
-      <h2>Facturen</h2>
-      {facturen.length === 0 ? (
-        <p className="hulp">Nog geen facturen voor deze post.</p>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th>Factuur</th>
-                <th className="getal">Bedrag</th>
-                <th>Vervalt</th>
-                <th>PDF</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Facturen">
+        {facturen.length === 0 ? (
+          <Hulp>Nog geen facturen voor deze post.</Hulp>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Datum</Kopcel>
+                <Kopcel>Factuur</Kopcel>
+                <Kopcel getal>Bedrag</Kopcel>
+                <Kopcel>Vervalt</Kopcel>
+                <Kopcel>PDF</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {facturen.map((factuur) => (
-                <tr key={factuur.id}>
-                  <td data-label="Datum">{korteDatum(factuur.factuurdatum, nu)}</td>
-                  <td data-label="Factuur">
+                <Rij key={factuur.id}>
+                  <Cel>{korteDatum(factuur.factuurdatum, nu)}</Cel>
+                  <Cel>
                     {factuur.nummer ?? "—"}
-                    {factuur.omschrijving ? <div className="hulp">{factuur.omschrijving}</div> : null}
-                  </td>
-                  <td data-label="Bedrag" className="getal">
-                    {euroBedrag(factuur.bedrag)}
-                  </td>
-                  <td data-label="Vervalt">
+                    {factuur.omschrijving ? <div className={zacht}>{factuur.omschrijving}</div> : null}
+                  </Cel>
+                  <Cel getal>{euroBedrag(factuur.bedrag)}</Cel>
+                  <Cel>
                     {factuur.bedrag > 0 ? `${korteDatum(vervaldagVan(factuur), nu)} ` : null}
                     <Factuurlabel factuur={factuur} vandaag={nu} />
-                  </td>
-                  <td data-label="PDF">
+                  </Cel>
+                  <Cel>
                     <Pdflink huisId={huis.id} bestandId={factuur.bestand_id} />
-                  </td>
-                  <td>
-                    <form action={betaalActie.bind(null, huis.id)} className="knoppenrij">
+                  </Cel>
+                  <Cel>
+                    <form action={betaalActie.bind(null, huis.id)} className="flex items-center justify-end gap-2">
                       <input type="hidden" name="id" value={factuur.id} />
                       <input type="hidden" name="terug" value={pagina} />
-                      <button type="submit" className={factuur.betaald_op ? "stil" : undefined}>
+                      <Button type="submit" size="sm" variant={factuur.betaald_op ? "outline" : "default"}>
                         {factuur.betaald_op ? "Toch niet betaald" : factuur.bedrag < 0 ? "Verrekend" : "Betaald"}
-                      </button>
-                      <Link className="knop stil" href={huispad(huis.id, `/geld/facturen?factuur=${factuur.id}#factuur`)}>
+                      </Button>
+                      <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={huispad(huis.id, `/geld/facturen?factuur=${factuur.id}#factuur`)}>
                         Wijzigen
                       </Link>
                     </form>
-                  </td>
-                </tr>
+                  </Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
-      <h3>Factuur toevoegen</h3>
-      <form action={voegFactuurToeActie.bind(null, huis.id)} className="kaart">
-        <input type="hidden" name="terug" value={pagina} />
-        <Factuurvelden
-          huisId={huis.id}
-          posten={[post]}
-          partijen={partijen}
-          vennootschappen={vennootschappen}
-          voorvoegsel="factuur"
-          vastePost={{ ...post, partij_id: post.partij_id ?? stand.gekozen?.partij_id ?? null }}
-        />
-        <p className="hulp">Zonder vervaldag rekent de app 30 dagen na de factuurdatum.</p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-
-      <h2>Post</h2>
-      <details className="kaart">
-        <summary>Naam, categorie, raming en taak wijzigen</summary>
-        <form action={wijzigPostActie.bind(null, huis.id)} style={{ marginTop: 12 }}>
-          <input type="hidden" name="id" value={post.id} />
-          <Postvelden post={post} partijen={partijen} planning={planning} voorvoegsel="post" />
-          <div className="knoppenrij" style={{ marginTop: 12 }}>
-            <button type="submit">Bewaren</button>
-            <BevestigKnop
-              vraag={`${post.naam} verwijderen, met de offertes en meerwerken?`}
-              formAction={verwijderPostActie.bind(null, huis.id)}
-            >
-              Post verwijderen
-            </BevestigKnop>
-          </div>
+      <Paneel titel="Factuur toevoegen">
+        <form action={voegFactuurToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <input type="hidden" name="terug" value={pagina} />
+          <Factuurvelden
+            huisId={huis.id}
+            posten={[post]}
+            partijen={partijen}
+            vennootschappen={vennootschappen}
+            voorvoegsel="factuur"
+            vastePost={{ ...post, partij_id: post.partij_id ?? stand.gekozen?.partij_id ?? null }}
+          />
+          <Hulp>Zonder vervaldag rekent de app 30 dagen na de factuurdatum.</Hulp>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
         </form>
-      </details>
-    </>
+      </Paneel>
+
+      <Paneel titel="Post">
+        <Uitklap titel="Naam, categorie, raming en taak wijzigen">
+          <form action={wijzigPostActie.bind(null, huis.id)} className="flex flex-col gap-3">
+            <input type="hidden" name="id" value={post.id} />
+            <Postvelden post={post} partijen={partijen} planning={planning} voorvoegsel="post" />
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
+                vraag={`${post.naam} verwijderen, met de offertes en meerwerken?`}
+                formAction={verwijderPostActie.bind(null, huis.id)}
+              >
+                Post verwijderen
+              </Bevestigknop>
+            </Knoppenrij>
+          </form>
+        </Uitklap>
+      </Paneel>
+    </Pagina>
   );
 }

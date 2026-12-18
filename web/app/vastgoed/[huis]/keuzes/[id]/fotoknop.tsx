@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { buttonVariants } from "@/components/ui/button";
 import { verkleinFoto } from "@/lib/bouw/verklein";
+import { cn } from "@/lib/utils";
 import { zetOp } from "@/lib/bouw/zet-op";
 
 import { bewaarFotoActie, vraagFotoUploadAan } from "../acties";
@@ -40,8 +43,8 @@ export function Fotoknop({ huisId, optieId, heeftFoto }: { huisId: number; optie
   }
 
   return (
-    <div className="fotoknop">
-      <label className={`knop stil${bezig ? " bezig" : ""}`}>
+    <div className="flex flex-col items-start gap-2">
+      <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer", bezig && "cursor-progress opacity-70")}>
         {bezig ?? (heeftFoto ? "Andere foto" : "Foto toevoegen")}
         <input
           type="file"
@@ -55,7 +58,7 @@ export function Fotoknop({ huisId, optieId, heeftFoto }: { huisId: number; optie
           }}
         />
       </label>
-      {fout ? <p className="melding fout">{fout}</p> : null}
+      {fout ? <Melding soort="fout">{fout}</Melding> : null}
     </div>
   );
 }

@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Teruglink, Tussenkop, Uitklap, Vinkveld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { dagenTekst, dagenTussen, korteDatum, vandaag } from "@/lib/bouw/kalender";
@@ -24,8 +28,7 @@ import { datum, datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
+import { zacht } from "../../geld/opmaak";
 import { heropenActie, verwijderKeuzeActie, voegOptieToeActie, wijzigKeuzeActie } from "../acties";
 import { Keuzevelden, Optievelden } from "../velden";
 import { Optiekaart } from "./optiekaart";
@@ -82,43 +85,49 @@ export default async function Keuzepagina({
   const geordend = sorteerVerdiepingen(verdiepingen, gebouwen);
 
   return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={huispad(huis.id, "/keuzes")}>← Keuzes</Link>
-      </p>
-      <h1>{keuze.titel}</h1>
-      <p className="inleiding">
-        {CATEGORIENAMEN_KEUZE[keuze.categorie]}
-        {keuze.omschrijving ? ` · ${keuze.omschrijving}` : ""}
-        {keuze.partij_id ? ` · ${partijnaam(keuze.partij_id)}` : ""}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        terug={<Teruglink href={huispad(huis.id, "/keuzes")}>Keuzes</Teruglink>}
+        titel={keuze.titel}
+        onder={
+          <>
+            {CATEGORIENAMEN_KEUZE[keuze.categorie]}
+            {keuze.omschrijving ? ` · ${keuze.omschrijving}` : ""}
+            {keuze.partij_id ? ` · ${partijnaam(keuze.partij_id)}` : ""}
+          </>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {gekozen ? (
-        <div className="melding goed">
+        <Melding
+          soort="goed"
+          actie={
+            <form action={heropenActie.bind(null, huis.id)}>
+              <input type="hidden" name="id" value={keuze.id} />
+              <Bevestigknop vraag={`${keuze.titel} terug open zetten?`} variant="outline" size="sm">
+                Terug open zetten
+              </Bevestigknop>
+            </form>
+          }
+        >
           <p>
             <strong>Beslist: {gekozen.naam}</strong>
             {keuze.beslist_op ? ` op ${datumTijd(keuze.beslist_op)}` : ""}
             {keuze.beslist_door ? ` door ${keuze.beslist_door}` : ""}.
           </p>
-          <form action={heropenActie.bind(null, huis.id)}>
-            <input type="hidden" name="id" value={keuze.id} />
-            <BevestigKnop vraag={`${keuze.titel} terug open zetten?`} className="stil">
-              Terug open zetten
-            </BevestigKnop>
-          </form>
-        </div>
+        </Melding>
       ) : deadline ? (
-        <div className={`melding ${dringendheid(dagenTussen(nu, deadline.datum)) === "later" ? "info" : "let-op"}`}>
+        <Melding soort={dringendheid(dagenTussen(nu, deadline.datum)) === "later" ? "info" : "let-op"}>
           <strong>
             Beslissen tegen {korteDatum(deadline.datum, nu)} ({dagenTekst(dagenTussen(nu, deadline.datum))})
           </strong>
-          {deadline.uitleg ? <p className="hulp">Dat volgt uit de planning: {deadline.uitleg}.</p> : null}
-        </div>
+          {deadline.uitleg ? <Hulp>Dat volgt uit de planning: {deadline.uitleg}.</Hulp> : null}
+        </Melding>
       ) : null}
 
-      <p className="hulp">
+      <Hulp>
         {keuze.eenheid === "totaal"
           ? "De prijzen van de opties zijn bedragen in totaal."
           : hoeveelheid.waarde === null
@@ -128,15 +137,15 @@ export default async function Keuzepagina({
                   ? `, uit ${gekoppeld.length === 1 ? "1 ruimte" : `${gekoppeld.length} ruimtes`} (${gekoppeld.map((ruimte) => ruimte.naam).join(", ")})`
                   : ", met de hand"
               }. Prijzen incl. btw.`}
-      </p>
+      </Hulp>
 
-      <h2>Opties</h2>
+      <Tussenkop>Opties</Tussenkop>
       {opties.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen opties. Zet er hieronder een of meer bij.</p>
-        </div>
+        <Paneel>
+          <Leeg>Nog geen opties. Zet er hieronder een of meer bij.</Leeg>
+        </Paneel>
       ) : (
-        <div className="opties">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] items-start gap-3">
           {opties.map((optie) => (
             <Optiekaart
               key={optie.id}
@@ -157,71 +166,68 @@ export default async function Keuzepagina({
         </div>
       )}
 
-      <h2>Optie toevoegen</h2>
-      <form action={voegOptieToeActie.bind(null, huis.id)} className="kaart">
-        <input type="hidden" name="keuze_id" value={keuze.id} />
-        <Optievelden eenheid={keuze.eenheid} partijen={partijen} voorvoegsel="nieuw" />
-        <p className="hulp">Een foto zet je erbij zodra de optie bestaat.</p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-
-      <h2>Keuze</h2>
-      <details className="kaart">
-        <summary>Titel, deadline, hoeveelheid en ruimtes wijzigen</summary>
-        <form action={wijzigKeuzeActie.bind(null, huis.id)} style={{ marginTop: 12 }}>
-          <input type="hidden" name="id" value={keuze.id} />
-          <Keuzevelden keuze={keuze} planning={planning} partijen={partijen} voorvoegsel="keuze" />
-          {ruimtes.length > 0 ? (
-            <fieldset className="keuzerij">
-              <legend>Op welke ruimtes slaat dit?</legend>
-              {geordend.map((verdieping) => {
-                const eigen = ruimtes.filter((ruimte) => ruimte.verdieping_id === verdieping.id);
-                if (eigen.length === 0) return null;
-                return (
-                  <div key={verdieping.id} className="ruimtekeuze">
-                    <div className="hulp">{verdiepingNaam(verdieping, gebouwen)}</div>
-                    {eigen.map((ruimte) => (
-                      <label key={ruimte.id} className="keuzevak">
-                        <input type="checkbox" name="ruimte" value={ruimte.id} defaultChecked={keuze.ruimte_ids.includes(ruimte.id)} />
-                        {ruimte.naam} <span className="hulp">{getal(ruimte.oppervlakte_m2)} m²</span>
-                      </label>
-                    ))}
-                  </div>
-                );
-              })}
-            </fieldset>
-          ) : null}
-          <div className="knoppenrij" style={{ marginTop: 12 }}>
-            <button type="submit">Bewaren</button>
-            <BevestigKnop
-              vraag={`${keuze.titel} verwijderen, met alle opties en foto's?`}
-              formAction={verwijderKeuzeActie.bind(null, huis.id)}
-            >
-              Keuze verwijderen
-            </BevestigKnop>
-          </div>
+      <Paneel titel="Optie toevoegen">
+        <form action={voegOptieToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <input type="hidden" name="keuze_id" value={keuze.id} />
+          <Optievelden eenheid={keuze.eenheid} partijen={partijen} voorvoegsel="nieuw" />
+          <Hulp>Een foto zet je erbij zodra de optie bestaat.</Hulp>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
         </form>
-      </details>
+      </Paneel>
+
+      <Paneel titel="Keuze">
+        <Uitklap titel="Titel, deadline, hoeveelheid en ruimtes wijzigen">
+          <form action={wijzigKeuzeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+            <input type="hidden" name="id" value={keuze.id} />
+            <Keuzevelden keuze={keuze} planning={planning} partijen={partijen} voorvoegsel="keuze" />
+            {ruimtes.length > 0 ? (
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 p-0">
+                <legend className="mb-1.5 p-0 text-sm font-semibold">Op welke ruimtes slaat dit?</legend>
+                {geordend.map((verdieping) => {
+                  const eigen = ruimtes.filter((ruimte) => ruimte.verdieping_id === verdieping.id);
+                  if (eigen.length === 0) return null;
+                  return (
+                    <div key={verdieping.id} className="flex flex-wrap gap-x-4">
+                      <div className={`${zacht} basis-full`}>{verdiepingNaam(verdieping, gebouwen)}</div>
+                      {eigen.map((ruimte) => (
+                        <Vinkveld key={ruimte.id} name="ruimte" value={ruimte.id} defaultChecked={keuze.ruimte_ids.includes(ruimte.id)}>
+                          {ruimte.naam} <span className={zacht}>{getal(ruimte.oppervlakte_m2)} m²</span>
+                        </Vinkveld>
+                      ))}
+                    </div>
+                  );
+                })}
+              </fieldset>
+            ) : null}
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
+                vraag={`${keuze.titel} verwijderen, met alle opties en foto's?`}
+                formAction={verwijderKeuzeActie.bind(null, huis.id)}
+              >
+                Keuze verwijderen
+              </Bevestigknop>
+            </Knoppenrij>
+          </form>
+        </Uitklap>
+      </Paneel>
 
       {geschiedenis.length > 0 ? (
-        <>
-          <h2>Geschiedenis</h2>
-          <ul className="wijzigingen">
+        <Paneel titel="Geschiedenis">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
             {geschiedenis.map((beslissing) => (
               <li key={beslissing.id}>
                 {datum(beslissing.datum)}: {beslissing.beslissing}
-                {beslissing.door ? <span className="hulp"> · {beslissing.door}</span> : null}
+                {beslissing.door ? <span className={zacht}> · {beslissing.door}</span> : null}
               </li>
             ))}
           </ul>
-        </>
+        </Paneel>
       ) : null}
 
-      <p className="hulp" style={{ marginTop: 18 }}>
-        Jouw voorkeur telt als {korteNaam(ik.naam, ik.email)}.
-      </p>
-    </>
+      <Hulp>Jouw voorkeur telt als {korteNaam(ik.naam, ik.email)}.</Hulp>
+    </Pagina>
   );
 }

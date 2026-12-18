@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 
+import { X } from "lucide-react";
 import Link from "next/link";
+
+import { Melding } from "@/components/jandra/melding";
+import { Button } from "@/components/ui/button";
 
 const SLEUTEL = "laadkosten:alles-klaar-weggeklikt";
 
@@ -47,14 +51,19 @@ export function MeldingAllesKlaar() {
   }
 
   return (
-    <div className="melding goed met-kruisje">
-      <span>
-        Alles staat klaar. Je kan meteen een rapport maken bij{" "}
-        <Link href="/laadpalen/rapporten">Rapporten</Link>.
-      </span>
-      <button type="button" className="kruisje" onClick={wegdoen} aria-label="Melding sluiten">
-        ×
-      </button>
-    </div>
+    <Melding
+      soort="goed"
+      actie={
+        <Button type="button" variant="ghost" size="icon-sm" className="-my-1 -mr-1.5" onClick={wegdoen} aria-label="Melding sluiten">
+          <X aria-hidden="true" />
+        </Button>
+      }
+    >
+      Alles staat klaar. Je kan meteen een rapport maken bij{" "}
+      <Link href="/laadpalen/rapporten" className="font-medium underline underline-offset-2">
+        Rapporten
+      </Link>
+      .
+    </Melding>
   );
 }

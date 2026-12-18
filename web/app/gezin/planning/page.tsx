@@ -187,11 +187,12 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
   );
 
   return (
-    <div className="ui grid max-w-[760px] gap-3 pt-2 ruim:max-w-[1100px] ruim:grid-cols-[minmax(0,760px)_minmax(260px,320px)] ruim:items-start ruim:gap-x-5">
+    <div className="ui grid max-w-[760px] gap-3 ruim:max-w-[1100px] ruim:grid-cols-[minmax(0,760px)_minmax(260px,320px)] ruim:items-start ruim:gap-x-5">
       <Teller aantal={open} />
 
       <div className="flex min-w-0 flex-col gap-3 ruim:col-start-1">
-        <div className="sticky top-[52px] z-10 -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-2 pb-2 breed:top-0 breed:mx-0 breed:px-0">
+        {/* De balk bovenaan is niet op elk toestel even hoog: de strook schuift er met haar bovenrand onder, zodat er nooit een kier is. */}
+        <div className="sticky top-[28px] z-10 -mx-4 -mt-5 flex flex-col gap-2 border-b bg-background px-4 pt-6 pb-2 breed:top-0 breed:mx-0 breed:mt-0 breed:px-0 breed:pt-2">
           <div className="flex items-center justify-between gap-2">
             <h1 className="font-heading text-2xl leading-tight font-bold tracking-tight">Planning</h1>
             <div className="flex items-center">

@@ -2,6 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Teruglink, Veld } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { vandaag } from "@/lib/bouw/kalender";
@@ -12,8 +17,6 @@ import { leesWerffoto, lijstWerffotos } from "@/lib/bouw/werf-opslag";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { verwijderWerffotoActie, wijzigWerffotoActie } from "../../acties";
 import { Plaatskeuze } from "../../plaatskeuze";
 
@@ -53,82 +56,86 @@ export default async function Fotopagina({
   const dag = dagVan(foto.genomen_op);
 
   return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={huispad(huis.id, "/werf")}>← Werf</Link>
-      </p>
-      <h1>{foto.onderschrift ?? `Foto van ${dagkop(dag, vandaag())}`}</h1>
-      <p className="inleiding">
-        {dagkop(dag, vandaag())} om {uur(foto.genomen_op)}
-        {foto.ruimte_id ? (
-          <>
-            {" · "}
-            <Link href={huispad(huis.id, `/werf?ruimte=${foto.ruimte_id}`)}>{ruimtenaam(foto.ruimte_id) ?? "ruimte"}</Link>
-          </>
-        ) : null}
-        {foto.door ? ` · ${foto.door}` : ""}
-        {foto.dagboek_id ? (
-          <>
-            {" · "}
-            <Link href={huispad(huis.id, `/werf/dagboek#dag-${foto.dagboek_id}`)}>dagboek</Link>
-          </>
-        ) : null}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        terug={<Teruglink href={huispad(huis.id, "/werf")}>Werf</Teruglink>}
+        titel={foto.onderschrift ?? `Foto van ${dagkop(dag, vandaag())}`}
+        onder={
+          <span>
+            {dagkop(dag, vandaag())} om {uur(foto.genomen_op)}
+            {foto.ruimte_id ? (
+              <>
+                {" · "}
+                <Link href={huispad(huis.id, `/werf?ruimte=${foto.ruimte_id}`)} className="underline underline-offset-2">
+                  {ruimtenaam(foto.ruimte_id) ?? "ruimte"}
+                </Link>
+              </>
+            ) : null}
+            {foto.door ? ` · ${foto.door}` : ""}
+            {foto.dagboek_id ? (
+              <>
+                {" · "}
+                <Link href={huispad(huis.id, `/werf/dagboek#dag-${foto.dagboek_id}`)} className="underline underline-offset-2">
+                  dagboek
+                </Link>
+              </>
+            ) : null}
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
-      <figure className="werffoto">
+      <figure>
         {url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-block max-w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt={foto.onderschrift ?? "Foto van de werf"} />
+            <img src={url} alt={foto.onderschrift ?? "Foto van de werf"} className="max-h-[78vh] max-w-full rounded-lg border" />
           </a>
         ) : (
-          <div className="kaart">
-            <p className="leeg">Deze foto is er niet meer.</p>
-          </div>
+          <Paneel>
+            <Leeg>Deze foto is er niet meer.</Leeg>
+          </Paneel>
         )}
       </figure>
-      <nav className="knoppenrij bladeren" aria-label="Bladeren">
+      <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Bladeren">
         {vorige ? (
-          <Link className="knop stil" href={huispad(huis.id, `/werf/foto/${vorige.id}`)}>
+          <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, `/werf/foto/${vorige.id}`)}>
             ‹ Vorige
           </Link>
         ) : null}
         {volgende ? (
-          <Link className="knop stil" href={huispad(huis.id, `/werf/foto/${volgende.id}`)}>
+          <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, `/werf/foto/${volgende.id}`)}>
             Volgende ›
           </Link>
         ) : null}
       </nav>
 
-      <h2>Onderschrift en plaats</h2>
-      <form action={wijzigWerffotoActie.bind(null, huis.id)} className="kaart">
-        <input type="hidden" name="foto_id" value={foto.id} />
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="foto-onderschrift">Onderschrift</label>
-            <input
+      <Paneel titel="Onderschrift en plaats" id="onderschrift">
+        <form action={wijzigWerffotoActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <input type="hidden" name="foto_id" value={foto.id} />
+          <Veld naam="Onderschrift" voor="foto-onderschrift">
+            <Input
               id="foto-onderschrift"
               name="onderschrift"
               defaultValue={foto.onderschrift ?? ""}
               maxLength={500}
               placeholder="Leidingen in de muur naast het raam"
             />
-          </div>
-        </div>
-        <Plaatskeuze
-          plaatsen={plaatsen}
-          start={{ verdieping_id: foto.verdieping_id, ruimte_id: foto.ruimte_id, x_m: foto.x_m, y_m: foto.y_m }}
-          uitleg="Tik op de tekening waar je stond of wat de foto toont."
-        />
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Bewaren</button>
-          <BevestigKnop vraag="Deze foto verwijderen?" formAction={verwijderWerffotoActie.bind(null, huis.id)}>
-            Verwijderen
-          </BevestigKnop>
-        </div>
-      </form>
-    </>
+          </Veld>
+          <Plaatskeuze
+            plaatsen={plaatsen}
+            start={{ verdieping_id: foto.verdieping_id, ruimte_id: foto.ruimte_id, x_m: foto.x_m, y_m: foto.y_m }}
+            uitleg="Tik op de tekening waar je stond of wat de foto toont."
+          />
+          <Knoppenrij>
+            <Button type="submit">Bewaren</Button>
+            <Bevestigknop vraag="Deze foto verwijderen?" formAction={verwijderWerffotoActie.bind(null, huis.id)}>
+              Verwijderen
+            </Bevestigknop>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

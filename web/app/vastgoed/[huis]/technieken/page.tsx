@@ -1,7 +1,12 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
-import { Melding } from "@/components/bouw/melding";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Feiten, Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels, Tussenkop, Veld } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp, Tabelvoet } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tekeningsvg } from "@/components/bouw/tekening";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { huispad } from "@/lib/bouw/paden";
@@ -30,6 +35,7 @@ import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
 import { bewaarTechniekenActie } from "./acties";
+import { tekstlink } from "../../klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -50,466 +56,425 @@ export default async function Techniekenpagina({
   const kabel = voorstel.kabels.reduce((som, k) => som + k.lengte, 0);
   const zon3d = kwpIn3d(invoer.stukken);
 
-  return (
-    <>
-      <h1>Technieken</h1>
-      <p className="inleiding">
-        Een voorstel voor de elektriciteit, uit de punten op het plan en de toestellen in 3D: de kringen, de verdeelkast, de domoticakast,
-        de netwerkkast en het eendraadschema. Om met de elektricien te bespreken: hij tekent het definitieve schema, en een erkend organisme
-        keurt de installatie. Wat je bij <Link href={huispad(huis.id, "/punten")}>Punten</Link> verandert, staat hier meteen.
-      </p>
+  const klein = "text-xs text-muted-foreground";
 
-      <Melding soort={soort} melding={melding} />
+  return (
+    <Pagina breed>
+      <Paginakop
+        titel="Technieken"
+        onder={
+          <span>
+            Een voorstel voor de elektriciteit, uit de punten op het plan en de toestellen in 3D: de kringen, de verdeelkast, de domoticakast,
+            de netwerkkast en het eendraadschema. Om met de elektricien te bespreken: hij tekent het definitieve schema, en een erkend organisme
+            keurt de installatie. Wat je bij{" "}
+            <Link href={huispad(huis.id, "/punten")} className={tekstlink}>
+              Punten
+            </Link>{" "}
+            verandert, staat hier meteen.
+          </span>
+        }
+      />
+
+      <Urlmelding soort={soort} melding={melding} />
 
       {invoer.punten.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
-            Nog geen punten. Zet ze op het plan bij <Link href={huispad(huis.id, "/punten")}>Punten</Link>: daaruit volgt het voorstel.
-          </p>
-        </div>
+        <Paneel>
+          <Leeg>
+            Nog geen punten. Zet ze op het plan bij{" "}
+            <Link href={huispad(huis.id, "/punten")} className={tekstlink}>
+              Punten
+            </Link>
+            : daaruit volgt het voorstel.
+          </Leeg>
+        </Paneel>
       ) : (
         <>
-          <div className="knoppenrij" style={{ marginBottom: 18 }}>
-            <a className="knop" href={`/api/bouw/technieken/pdf?huis=${huis.id}`}>
+          <Knoppenrij>
+            <a className={buttonVariants()} href={`/api/bouw/technieken/pdf?huis=${huis.id}`}>
               PDF downloaden
             </a>
-            <Link className="knop stil" href={huispad(huis.id, "/punten/wensenlijst")}>
+            <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/punten/wensenlijst")}>
               Wensenlijst
             </Link>
-          </div>
+          </Knoppenrij>
 
-          <section className="kaart">
-            <h2 style={{ marginTop: 0 }}>Uitgangspunten</h2>
-            <form action={bewaarTechniekenActie.bind(null, huis.id)} className="technieken-instellingen">
-              <div>
-                <label htmlFor="aansluiting">Aansluiting</label>
-                <select id="aansluiting" name="aansluiting" defaultValue={`${instellingen.fasen}x${instellingen.stroom}`}>
+          <Paneel titel="Uitgangspunten">
+            <form action={bewaarTechniekenActie.bind(null, huis.id)} className="grid items-start gap-3 sm:grid-cols-2 breed:grid-cols-3">
+              <Veld naam="Aansluiting" voor="aansluiting">
+                <NativeSelect id="aansluiting" name="aansluiting" defaultValue={`${instellingen.fasen}x${instellingen.stroom}`}>
                   {aansluitingen().map((a) => (
-                    <option key={a.waarde} value={a.waarde}>
+                    <NativeSelectOption key={a.waarde} value={a.waarde}>
                       {a.naam}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="domotica">Domotica</label>
-                <select id="domotica" name="domotica" defaultValue={instellingen.domotica}>
+                </NativeSelect>
+              </Veld>
+              <Veld naam="Domotica" voor="domotica">
+                <NativeSelect id="domotica" name="domotica" defaultValue={instellingen.domotica}>
                   {DOMOTICASYSTEMEN.map((d) => (
-                    <option key={d} value={d}>
+                    <NativeSelectOption key={d} value={d}>
                       {DOMOTICANAMEN[d]}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="laadpaal">Laadpaal</label>
-                <select id="laadpaal" name="laadpaal" defaultValue={instellingen.laadpaal === null ? "" : String(instellingen.laadpaal)}>
+                </NativeSelect>
+              </Veld>
+              <Veld naam="Laadpaal" voor="laadpaal">
+                <NativeSelect id="laadpaal" name="laadpaal" defaultValue={instellingen.laadpaal === null ? "" : String(instellingen.laadpaal)}>
                   {laadpalen().map((l) => (
-                    <option key={l.waarde} value={l.waarde}>
+                    <NativeSelectOption key={l.waarde} value={l.waarde}>
                       {l.naam}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="zonnepanelen">Zonnepanelen (kWp)</label>
-                <input
+                </NativeSelect>
+              </Veld>
+              <Veld
+                naam="Zonnepanelen (kWp)"
+                voor="zonnepanelen"
+                uitleg={
+                  zon3d.kwp > 0 ? (
+                    <>
+                      Op het dak in 3D: {zon3d.panelen} panelen, {komma(zon3d.kwp)} kWp.
+                    </>
+                  ) : undefined
+                }
+              >
+                <Input
                   id="zonnepanelen"
                   name="zonnepanelen"
                   inputMode="decimal"
                   placeholder="Geen"
                   defaultValue={instellingen.zonnepanelen === null ? "" : komma(instellingen.zonnepanelen)}
                 />
-                {zon3d.kwp > 0 ? (
-                  <p className="hulp">
-                    Op het dak in 3D: {zon3d.panelen} panelen, {komma(zon3d.kwp)} kWp.
-                  </p>
-                ) : null}
-              </div>
-              <div>
-                <label htmlFor="batterij">Thuisbatterij</label>
-                <select id="batterij" name="batterij" defaultValue={instellingen.batterij ?? ""}>
-                  <option value="">Geen thuisbatterij</option>
+              </Veld>
+              <Veld naam="Thuisbatterij" voor="batterij">
+                <NativeSelect id="batterij" name="batterij" defaultValue={instellingen.batterij ?? ""}>
+                  <NativeSelectOption value="">Geen thuisbatterij</NativeSelectOption>
                   {BATTERIJEN.map((b) => (
-                    <option key={b} value={b}>
+                    <NativeSelectOption key={b} value={b}>
                       {BATTERIJNAMEN[b]}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </div>
-              <div className="knoppenrij">
-                <button type="submit">Bewaren</button>
-              </div>
+                </NativeSelect>
+              </Veld>
+              <Knoppenrij className="col-span-full">
+                <Button type="submit">Bewaren</Button>
+              </Knoppenrij>
             </form>
-            <p className="hulp">
+            <Hulp className="mt-3">
               {bewaard
                 ? "Zoals bewaard."
                 : "De app koos dit zelf: drie fasen met een laadpaal of een warmtepomp, KNX als er drukknoppen op het plan staan, en de toestellen zoals in 3D. Bewaar om het vast te leggen."}{" "}
               Wat op het plan of in 3D staat, telt altijd mee. Hier zet je erbij wat er nog niet op staat, en het vermogen.
-            </p>
-          </section>
+            </Hulp>
+          </Paneel>
 
-          <div className="tegels">
-            <div className="tegel">
-              <div className="label">Kringen</div>
-              <div className="waarde">{kringen.length}</div>
-              <div className="bij">
+          <Tegels kolommen={3}>
+            <Tegel naam="Kringen" waarde={kringen.length}>
+              <span>
                 {differentielen.length} differentiëlen · {aansluitingTekst(instellingen)}
-              </div>
-            </div>
-            <div className="tegel">
-              <div className="label">Verdeelkast</div>
-              <div className="waarde">{verdeelkast.rijen} rijen</div>
-              <div className="bij">
+              </span>
+            </Tegel>
+            <Tegel naam="Verdeelkast" waarde={<>{verdeelkast.rijen} rijen</>} klein>
+              <span>
                 {verdeelkast.modules} modules en {verdeelkast.reserve} vrij
-              </div>
-            </div>
+              </span>
+            </Tegel>
             {domotica ? (
-              <div className="tegel">
-                <div className="label">{domotica.knx ? "KNX" : "Domotica"}</div>
-                <div className="waarde">{domotica.relais + domotica.dimmers + domotica.led + domotica.motoren} uitgangen</div>
-                <div className="bij">
+              <Tegel naam={domotica.knx ? "KNX" : "Domotica"} waarde={<>{domotica.relais + domotica.dimmers + domotica.led + domotica.motoren} uitgangen</>} klein>
+                <span>
                   {domotica.knx
                     ? `${domotica.knx.toestellen} toestellen op ${domotica.knx.lijnen === 1 ? "1 lijn" : `${domotica.knx.lijnen} lijnen`}`
                     : `${domotica.drukknoppen + domotica.melders} ingangen`}{" "}
                   · {domotica.kast.rijen} rijen
-                </div>
-              </div>
+                </span>
+              </Tegel>
             ) : null}
-            <div className="tegel">
-              <div className="label">Netwerk</div>
-              <div className="waarde">{netwerk.totaal} poorten</div>
-              <div className="bij">
+            <Tegel naam="Netwerk" waarde={<>{netwerk.totaal} poorten</>} klein>
+              <span>
                 {netwerk.poe} met PoE · rack van {netwerk.hoogte} U
-              </div>
-            </div>
-            <div className="tegel">
-              <div className="label">Kabel</div>
-              <div className="waarde">± {kabel} m</div>
-              <div className="bij">geschat, met 10% speling</div>
-            </div>
-          </div>
+              </span>
+            </Tegel>
+            <Tegel naam="Kabel" waarde={<>± {kabel} m</>} klein>
+              <span>geschat, met 10% speling</span>
+            </Tegel>
+          </Tegels>
 
           {voorstel.opmerkingen.length > 0 ? (
-            <div className="melding let-op">
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
+            <Melding soort="let-op">
+              <ul className="flex list-disc flex-col gap-1 pl-4.5">
                 {voorstel.opmerkingen.map((o) => (
                   <li key={o}>{o}</li>
                 ))}
               </ul>
-            </div>
+            </Melding>
           ) : null}
 
-          <h2>Waar de kasten komen</h2>
-          <div className="kaart">
-            <dl className="technieken-plaatsen">
-              <dt>Verdeelkast</dt>
-              <dd>{plaatsTekst(voorstel.kast, verdiepingen)}</dd>
-              {domotica ? (
-                <>
-                  <dt>Domoticakast</dt>
-                  <dd>{domotica.plaats?.bron === "domoticakast" ? plaatsTekst(domotica.plaats, verdiepingen) : "Naast de verdeelkast."}</dd>
-                </>
-              ) : null}
-              <dt>Netwerkkast</dt>
-              <dd>{netwerk.plaats?.bron === "netwerkkast" ? plaatsTekst(netwerk.plaats, verdiepingen) : "Naast de verdeelkast."}</dd>
-            </dl>
-            <p className="hulp">
-              Zet de verdeelkast, de domoticakast of de netwerkkast bij Inrichten in <Link href={huispad(huis.id, "/3d")}>3D</Link> (bij
-              Elektriciteit en energie): dan rekent het voorstel de kabels vanaf daar.
-            </p>
-          </div>
+          <Paneel titel="Waar de kasten komen">
+            <Feiten
+              rijen={[
+                ["Verdeelkast", plaatsTekst(voorstel.kast, verdiepingen)],
+                ...(domotica
+                  ? ([["Domoticakast", domotica.plaats?.bron === "domoticakast" ? plaatsTekst(domotica.plaats, verdiepingen) : "Naast de verdeelkast."]] as [string, string][])
+                  : []),
+                ["Netwerkkast", netwerk.plaats?.bron === "netwerkkast" ? plaatsTekst(netwerk.plaats, verdiepingen) : "Naast de verdeelkast."],
+              ]}
+            />
+            <Hulp className="mt-3">
+              Zet de verdeelkast, de domoticakast of de netwerkkast bij Inrichten in{" "}
+              <Link href={huispad(huis.id, "/3d")} className={tekstlink}>
+                3D
+              </Link>{" "}
+              (bij Elektriciteit en energie): dan rekent het voorstel de kabels vanaf daar.
+            </Hulp>
+          </Paneel>
 
-          <h2>Kringen</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kring</th>
-                  <th>Wat</th>
-                  <th>Automaat</th>
-                  <th>Kabel</th>
-                  <th>Differentieel</th>
-                  <th>Punten</th>
-                  <th className="getal">Lengte</th>
-                </tr>
-              </thead>
-              <tbody>
+          <Paneel titel="Kringen">
+            <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Kring</Kopcel>
+                  <Kopcel>Wat</Kopcel>
+                  <Kopcel>Automaat</Kopcel>
+                  <Kopcel>Kabel</Kopcel>
+                  <Kopcel>Differentieel</Kopcel>
+                  <Kopcel>Punten</Kopcel>
+                  <Kopcel getal>Lengte</Kopcel>
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {kringen.map((k) => (
-                  <tr key={k.letter}>
-                    <td data-label="Kring">
+                  <Rij key={k.letter}>
+                    <Cel>
                       <strong>{k.letter}</strong>
-                    </td>
-                    <td data-label="Wat">
+                    </Cel>
+                    <Cel loopt className="min-w-48">
                       {k.naam}
-                      {ruimtesTekst(k) ? <div className="hulp">{ruimtesTekst(k)}</div> : null}
-                      {k.opmerking ? <div className="hulp">{k.opmerking}</div> : null}
-                    </td>
-                    <td data-label="Automaat">{beveiligingTekst(k.beveiliging)}</td>
-                    <td data-label="Kabel">{k.kabel}</td>
-                    <td data-label="Differentieel">{differentieelTekst(differentielen[k.differentieel], differentielen)}</td>
-                    <td data-label="Punten">{tellingTekst(k)}</td>
-                    <td data-label="Lengte" className="getal">
-                      {meters(k.kabellengte)}
-                    </td>
-                  </tr>
+                      {ruimtesTekst(k) ? <div className={klein}>{ruimtesTekst(k)}</div> : null}
+                      {k.opmerking ? <div className={klein}>{k.opmerking}</div> : null}
+                    </Cel>
+                    <Cel>{beveiligingTekst(k.beveiliging)}</Cel>
+                    <Cel>{k.kabel}</Cel>
+                    <Cel loopt className="min-w-32">
+                      {differentieelTekst(differentielen[k.differentieel], differentielen)}
+                    </Cel>
+                    <Cel loopt className="min-w-36">
+                      {tellingTekst(k)}
+                    </Cel>
+                    <Cel getal>{meters(k.kabellengte)}</Cel>
+                  </Rij>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="hulp">
-            Vuistregels uit het AREI: hoogstens 8 contactdozen per kring (een dubbele in één doos telt als één), 2,5 mm² op 20 A voor
-            stopcontacten, 1,5 mm² op 16 A voor verlichting, een eigen kring voor elk groot toestel. Een badkamer met licht en stopcontacten
-            samen: elk lichtpunt telt als een contactdoos, op 16 A. Spots in één ruimte gaan samen aan: ze tellen als één lichtpunt.
-          </p>
+              </Tabelromp>
+            </Tabel>
+            <Hulp className="mt-3">
+              Vuistregels uit het AREI: hoogstens 8 contactdozen per kring (een dubbele in één doos telt als één), 2,5 mm² op 20 A voor
+              stopcontacten, 1,5 mm² op 16 A voor verlichting, een eigen kring voor elk groot toestel. Een badkamer met licht en stopcontacten
+              samen: elk lichtpunt telt als een contactdoos, op 16 A. Spots in één ruimte gaan samen aan: ze tellen als één lichtpunt.
+            </Hulp>
+          </Paneel>
 
-          <h2>Verdeelkast</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Wat</th>
-                  <th className="getal">Aantal</th>
-                  <th className="getal">Modules</th>
-                </tr>
-              </thead>
-              <tbody>
+          <Paneel titel="Verdeelkast">
+            <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Wat</Kopcel>
+                  <Kopcel getal>Aantal</Kopcel>
+                  <Kopcel getal>Modules</Kopcel>
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {verdeelkast.regels.map((r) => (
-                  <tr key={r.wat}>
-                    <td data-label="Wat">{r.wat}</td>
-                    <td data-label="Aantal" className="getal">
-                      {r.aantal}
-                    </td>
-                    <td data-label="Modules" className="getal">
-                      {r.aantal * r.breedte}
-                    </td>
-                  </tr>
+                  <Rij key={r.wat}>
+                    <Cel loopt>{r.wat}</Cel>
+                    <Cel getal>{r.aantal}</Cel>
+                    <Cel getal>{r.aantal * r.breedte}</Cel>
+                  </Rij>
                 ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td data-label="Samen">
+              </Tabelromp>
+              <Tabelvoet>
+                <Rij>
+                  <Cel loopt>
                     Samen, met {verdeelkast.reserve} modules vrij voor later: een kast van {verdeelkast.rijen} rijen van 13 modules
-                  </td>
-                  <td />
-                  <td data-label="Modules" className="getal">
-                    {verdeelkast.modules + verdeelkast.reserve}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                  </Cel>
+                  <Cel />
+                  <Cel getal>{verdeelkast.modules + verdeelkast.reserve}</Cel>
+                </Rij>
+              </Tabelvoet>
+            </Tabel>
+          </Paneel>
 
-          <h2>Eendraadschema</h2>
-          <div className="tekening-omhulsel">
-            <Tekeningsvg tekening={eendraadschema(voorstel)} titel="Eendraadschema" />
-          </div>
-          <p className="hulp">
-            Elke kring hangt aan haar automaat, en de kringen achter een differentieel van 30 mA aan hun eigen bus. De punten staan langs de
-            kabel, in de volgorde waarin ze doorgelust worden; hun nummer staat ook op het situatieschema.
-          </p>
+          <Paneel titel="Eendraadschema">
+            {/* De tekening houdt haar eigen opmaak. */}
+            <div className="oud">
+              <div className="tekening-omhulsel">
+                <Tekeningsvg tekening={eendraadschema(voorstel)} titel="Eendraadschema" />
+              </div>
+            </div>
+            <Hulp className="mt-3">
+              Elke kring hangt aan haar automaat, en de kringen achter een differentieel van 30 mA aan hun eigen bus. De punten staan langs de
+              kabel, in de volgorde waarin ze doorgelust worden; hun nummer staat ook op het situatieschema.
+            </Hulp>
+          </Paneel>
 
-          <h2>Situatieschema</h2>
+          <Tussenkop>Situatieschema</Tussenkop>
           {verdiepingen.map((v) => {
             const tekening = situatieschema(voorstel, v);
             return tekening ? (
-              <section key={v.id} className="kaart">
-                <h3 style={{ marginTop: 0 }}>{v.naam}</h3>
-                <div className="tekening-omhulsel">
-                  <Tekeningsvg tekening={tekening} titel={`Situatieschema ${v.naam}`} />
+              <section key={v.id} className="rounded-xl border bg-card p-4 shadow-xs breed:p-5">
+                <h3 className="mb-3 font-heading text-base font-semibold">{v.naam}</h3>
+                <div className="oud">
+                  <div className="tekening-omhulsel">
+                    <Tekeningsvg tekening={tekening} titel={`Situatieschema ${v.naam}`} />
+                  </div>
                 </div>
               </section>
             ) : null;
           })}
 
           {domotica ? (
-            <>
-              <h2>Domoticakast{domotica.knx ? ": KNX met Home Assistant" : ""}</h2>
-              <p>
-                {domoticaTekst(domotica)}.{domotica.knx ? ` ${knxTekst(domotica.knx)}` : ""}
-              </p>
-              <p className="hulp">
-                {domotica.knx
-                  ? "Elke lichtgroep heeft een eigen kabel naar een schakel- of dimactor (met een dimmer in de ruimte), spots samen één, en elk rolluik naar een jaloezieactor. Een waterlekmelder en de deurbel komen op een binaire ingang. De modules zijn die van gewone KNX-actoren: ze verschillen wat per merk."
-                  : "Uitgangen en ingangen, los van het merk: elke lichtgroep een relais of een dimmer (met een dimmer in de ruimte), spots samen één, elk rolluik een motoruitgang, elke drukknop en melder een ingang. De modules zijn een ruwe schatting; elk systeem heeft zijn eigen."}
-              </p>
-              <div className="tabel-omhulsel">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Ruimte</th>
-                      <th className="getal">Relais</th>
-                      <th className="getal">Dimmers</th>
-                      <th className="getal">Led</th>
-                      <th className="getal">Motoren</th>
-                      <th className="getal">Drukknoppen</th>
-                      <th className="getal">Melders</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+            <Paneel titel={`Domoticakast${domotica.knx ? ": KNX met Home Assistant" : ""}`}>
+              <div className="flex flex-col gap-3">
+                <p className="text-sm">
+                  {domoticaTekst(domotica)}.{domotica.knx ? ` ${knxTekst(domotica.knx)}` : ""}
+                </p>
+                <Hulp>
+                  {domotica.knx
+                    ? "Elke lichtgroep heeft een eigen kabel naar een schakel- of dimactor (met een dimmer in de ruimte), spots samen één, en elk rolluik naar een jaloezieactor. Een waterlekmelder en de deurbel komen op een binaire ingang. De modules zijn die van gewone KNX-actoren: ze verschillen wat per merk."
+                    : "Uitgangen en ingangen, los van het merk: elke lichtgroep een relais of een dimmer (met een dimmer in de ruimte), spots samen één, elk rolluik een motoruitgang, elke drukknop en melder een ingang. De modules zijn een ruwe schatting; elk systeem heeft zijn eigen."}
+                </Hulp>
+                <Tabel>
+                  <Tabelkop>
+                    <Rij>
+                      <Kopcel>Ruimte</Kopcel>
+                      <Kopcel getal>Relais</Kopcel>
+                      <Kopcel getal>Dimmers</Kopcel>
+                      <Kopcel getal>Led</Kopcel>
+                      <Kopcel getal>Motoren</Kopcel>
+                      <Kopcel getal>Drukknoppen</Kopcel>
+                      <Kopcel getal>Melders</Kopcel>
+                    </Rij>
+                  </Tabelkop>
+                  <Tabelromp>
                     {domotica.perRuimte.map((r) => (
-                      <tr key={`${r.verdieping}:${r.ruimte}`}>
-                        <td data-label="Ruimte">
+                      <Rij key={`${r.verdieping}:${r.ruimte}`}>
+                        <Cel>
                           {r.ruimte}
-                          <div className="hulp">{r.verdieping}</div>
-                        </td>
-                        <td data-label="Relais" className="getal">
-                          {r.relais || ""}
-                        </td>
-                        <td data-label="Dimmers" className="getal">
-                          {r.dimmers || ""}
-                        </td>
-                        <td data-label="Led" className="getal">
-                          {r.led || ""}
-                        </td>
-                        <td data-label="Motoren" className="getal">
-                          {r.motoren || ""}
-                        </td>
-                        <td data-label="Drukknoppen" className="getal">
-                          {r.drukknoppen || ""}
-                        </td>
-                        <td data-label="Melders" className="getal">
-                          {r.melders || ""}
-                        </td>
-                      </tr>
+                          <div className={klein}>{r.verdieping}</div>
+                        </Cel>
+                        <Cel getal>{r.relais || ""}</Cel>
+                        <Cel getal>{r.dimmers || ""}</Cel>
+                        <Cel getal>{r.led || ""}</Cel>
+                        <Cel getal>{r.motoren || ""}</Cel>
+                        <Cel getal>{r.drukknoppen || ""}</Cel>
+                        <Cel getal>{r.melders || ""}</Cel>
+                      </Rij>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td data-label="Totaal">Totaal</td>
-                      <td data-label="Relais" className="getal">
-                        {domotica.relais}
-                      </td>
-                      <td data-label="Dimmers" className="getal">
-                        {domotica.dimmers}
-                      </td>
-                      <td data-label="Led" className="getal">
-                        {domotica.led}
-                      </td>
-                      <td data-label="Motoren" className="getal">
-                        {domotica.motoren}
-                      </td>
-                      <td data-label="Drukknoppen" className="getal">
-                        {domotica.drukknoppen}
-                      </td>
-                      <td data-label="Melders" className="getal">
-                        {domotica.melders}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-              <div className="tabel-omhulsel">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Module</th>
-                      <th className="getal">Aantal</th>
-                      <th className="getal">Modules</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                  </Tabelromp>
+                  <Tabelvoet>
+                    <Rij>
+                      <Cel>Totaal</Cel>
+                      <Cel getal>{domotica.relais}</Cel>
+                      <Cel getal>{domotica.dimmers}</Cel>
+                      <Cel getal>{domotica.led}</Cel>
+                      <Cel getal>{domotica.motoren}</Cel>
+                      <Cel getal>{domotica.drukknoppen}</Cel>
+                      <Cel getal>{domotica.melders}</Cel>
+                    </Rij>
+                  </Tabelvoet>
+                </Tabel>
+                <Tabel>
+                  <Tabelkop>
+                    <Rij>
+                      <Kopcel>Module</Kopcel>
+                      <Kopcel getal>Aantal</Kopcel>
+                      <Kopcel getal>Modules</Kopcel>
+                    </Rij>
+                  </Tabelkop>
+                  <Tabelromp>
                     {domotica.kast.regels.map((r) => (
-                      <tr key={r.wat}>
-                        <td data-label="Module">{r.wat}</td>
-                        <td data-label="Aantal" className="getal">
-                          {r.aantal}
-                        </td>
-                        <td data-label="Modules" className="getal">
-                          {r.aantal * r.breedte}
-                        </td>
-                      </tr>
+                      <Rij key={r.wat}>
+                        <Cel loopt>{r.wat}</Cel>
+                        <Cel getal>{r.aantal}</Cel>
+                        <Cel getal>{r.aantal * r.breedte}</Cel>
+                      </Rij>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td data-label="Samen">
+                  </Tabelromp>
+                  <Tabelvoet>
+                    <Rij>
+                      <Cel loopt>
                         Samen, met {domotica.kast.reserve} vrij: {domotica.kast.rijen} rijen van 13 modules
-                      </td>
-                      <td />
-                      <td data-label="Modules" className="getal">
-                        {domotica.kast.modules + domotica.kast.reserve}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                      </Cel>
+                      <Cel />
+                      <Cel getal>{domotica.kast.modules + domotica.kast.reserve}</Cel>
+                    </Rij>
+                  </Tabelvoet>
+                </Tabel>
+                <Hulp>
+                  Kabels naar de kast: {domotica.kabels.map(domoticakabelTekst).join(", ")}.
+                  {domotica.knx ? "" : " Bij een bus (KNX, Loxone Tree) lussen de drukknoppen en melders door op één buskabel."}
+                </Hulp>
               </div>
-              <p className="hulp">
-                Kabels naar de kast: {domotica.kabels.map(domoticakabelTekst).join(", ")}.
-                {domotica.knx ? "" : " Bij een bus (KNX, Loxone Tree) lussen de drukknoppen en melders door op één buskabel."}
-              </p>
-            </>
+            </Paneel>
           ) : null}
 
-          <h2>Netwerkkast</h2>
-          {netwerk.totaal === 0 ? (
-            <div className="kaart">
-              <p className="leeg">Nog geen netwerkpunten, wifi of camera&apos;s op het plan.</p>
-            </div>
-          ) : (
-            <>
-              <div className="tabel-omhulsel">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Wat</th>
-                      <th className="getal">Poorten</th>
-                      <th>PoE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+          <Paneel titel="Netwerkkast">
+            {netwerk.totaal === 0 ? (
+              <Leeg>Nog geen netwerkpunten, wifi of camera&apos;s op het plan.</Leeg>
+            ) : (
+              <>
+                <Tabel>
+                  <Tabelkop>
+                    <Rij>
+                      <Kopcel>Wat</Kopcel>
+                      <Kopcel getal>Poorten</Kopcel>
+                      <Kopcel>PoE</Kopcel>
+                    </Rij>
+                  </Tabelkop>
+                  <Tabelromp>
                     {netwerk.poorten.map((p) => (
-                      <tr key={p.wat}>
-                        <td data-label="Wat">{p.wat}</td>
-                        <td data-label="Poorten" className="getal">
-                          {p.aantal}
-                        </td>
-                        <td data-label="PoE">{p.poe ? "ja" : ""}</td>
-                      </tr>
+                      <Rij key={p.wat}>
+                        <Cel loopt>{p.wat}</Cel>
+                        <Cel getal>{p.aantal}</Cel>
+                        <Cel>{p.poe ? "ja" : ""}</Cel>
+                      </Rij>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td data-label="Totaal">Totaal</td>
-                      <td data-label="Poorten" className="getal">
-                        {netwerk.totaal}
-                      </td>
-                      <td data-label="PoE">{netwerk.poe} met PoE</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-              <p className="hulp">{netwerkTekst(netwerk)}</p>
-            </>
-          )}
+                  </Tabelromp>
+                  <Tabelvoet>
+                    <Rij>
+                      <Cel>Totaal</Cel>
+                      <Cel getal>{netwerk.totaal}</Cel>
+                      <Cel>{netwerk.poe} met PoE</Cel>
+                    </Rij>
+                  </Tabelvoet>
+                </Tabel>
+                <Hulp className="mt-3">{netwerkTekst(netwerk)}</Hulp>
+              </>
+            )}
+          </Paneel>
 
-          <h2>Kabels</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kabel</th>
-                  <th className="getal">Lengte</th>
-                </tr>
-              </thead>
-              <tbody>
+          <Paneel titel="Kabels">
+            <Tabel>
+              <Tabelkop>
+                <Rij>
+                  <Kopcel>Kabel</Kopcel>
+                  <Kopcel getal>Lengte</Kopcel>
+                </Rij>
+              </Tabelkop>
+              <Tabelromp>
                 {voorstel.kabels.map((k) => (
-                  <tr key={k.soort}>
-                    <td data-label="Kabel">{k.soort}</td>
-                    <td data-label="Lengte" className="getal">
-                      ± {k.lengte} m
-                    </td>
-                  </tr>
+                  <Rij key={k.soort}>
+                    <Cel loopt>{k.soort}</Cel>
+                    <Cel getal>± {k.lengte} m</Cel>
+                  </Rij>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="hulp">
-            Geschat: van de kast langs de muren naar elk punt (waterpas en haaks), de hoogte tussen de verdiepingen, telkens 1,5 m in de muur
-            omhoog of omlaag, en 10% speling. Een kabel naar een ander gebouw telt niet mee.
-          </p>
+              </Tabelromp>
+            </Tabel>
+            <Hulp className="mt-3">
+              Geschat: van de kast langs de muren naar elk punt (waterpas en haaks), de hoogte tussen de verdiepingen, telkens 1,5 m in de muur
+              omhoog of omlaag, en 10% speling. Een kabel naar een ander gebouw telt niet mee.
+            </Hulp>
+          </Paneel>
         </>
       )}
-    </>
+    </Pagina>
   );
 }

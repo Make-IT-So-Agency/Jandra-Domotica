@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { Melding } from "@/components/jandra/melding";
+import { buttonVariants } from "@/components/ui/button";
 import { huispad } from "@/lib/bouw/paden";
 
 /**
@@ -12,25 +14,29 @@ export function Omzetoproep({ huisId, aantal, verouderd = 0 }: { huisId: number;
   return (
     <>
       {aantal > 0 ? (
-        <div className="melding info omzetoproep">
-          <span>
-            {aantal === 1 ? "1 grondplan is nog niet omgezet naar ruimtes." : `${aantal} grondplannen zijn nog niet omgezet naar ruimtes.`}
-          </span>
-          <Link className="knop" href={huispad(huisId, "/plannen/omzetten")}>
-            Alle grondplannen omzetten
-          </Link>
-        </div>
+        <Melding
+          soort="info"
+          actie={
+            <Link className={buttonVariants()} href={huispad(huisId, "/plannen/omzetten")}>
+              Alle grondplannen omzetten
+            </Link>
+          }
+        >
+          {aantal === 1 ? "1 grondplan is nog niet omgezet naar ruimtes." : `${aantal} grondplannen zijn nog niet omgezet naar ruimtes.`}
+        </Melding>
       ) : null}
       {verouderd > 0 ? (
-        <div className="melding info omzetoproep">
-          <span>
-            {verouderd === 1 ? "1 grondplan werd omgezet met oudere regels." : `${verouderd} grondplannen werden omgezet met oudere regels.`}{" "}
-            Opnieuw omzetten geeft de ramen met hun borstwering, de deuren en de luifels. Alles blijft op zijn plaats.
-          </span>
-          <Link className="knop" href={huispad(huisId, "/plannen/omzetten?opnieuw=1")}>
-            Opnieuw omzetten
-          </Link>
-        </div>
+        <Melding
+          soort="info"
+          actie={
+            <Link className={buttonVariants()} href={huispad(huisId, "/plannen/omzetten?opnieuw=1")}>
+              Opnieuw omzetten
+            </Link>
+          }
+        >
+          {verouderd === 1 ? "1 grondplan werd omgezet met oudere regels." : `${verouderd} grondplannen werden omgezet met oudere regels.`}{" "}
+          Opnieuw omzetten geeft de ramen met hun borstwering, de deuren en de luifels. Alles blijft op zijn plaats.
+        </Melding>
       ) : null}
     </>
   );

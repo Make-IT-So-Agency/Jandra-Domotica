@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const SOORTEN = {
   goed: { klasse: "border-primary/30 bg-secondary text-foreground", Teken: CircleCheck, tekenklasse: "text-primary" },
   fout: { klasse: "border-destructive/30 bg-fout-zacht text-foreground", Teken: CircleAlert, tekenklasse: "text-destructive" },
+  info: { klasse: "bg-card text-foreground", Teken: Info, tekenklasse: "text-muted-foreground" },
   "let-op": { klasse: "border-let-op/30 bg-let-op-zacht text-foreground", Teken: TriangleAlert, tekenklasse: "text-let-op" },
 } as const;
 
@@ -19,4 +20,10 @@ export function Melding({ soort = "goed", actie, children }: { soort?: keyof typ
       {actie}
     </div>
   );
+}
+
+/** De melding die een actie via het adres meegeeft (?soort=goed|fout&melding=…). Zonder melding: niets. */
+export function Urlmelding({ soort, melding }: { soort?: string; melding?: string }) {
+  if (!melding) return null;
+  return <Melding soort={soort === "fout" ? "fout" : "goed"}>{melding}</Melding>;
 }

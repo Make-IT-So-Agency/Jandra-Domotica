@@ -1,14 +1,19 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Stappen, Tussenkop, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { botMagHier, laadKoppeling, leesToegang, type Botstand, type Toegang } from "@/lib/bouw/telegram-koppeling";
 import { COMMANDOS } from "@/lib/bouw/telegramregels";
 import { datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import {
   herinneringenHierActie,
   idToevoegenActie,
@@ -20,68 +25,74 @@ import {
   toelatenActie,
   vergeetAanvraagActie,
 } from "./acties";
+import { Klapkaart, opsomming, tekstlink } from "../klapkaart";
 
 export const dynamic = "force-dynamic";
+
+const tussentitel = "font-heading text-base font-semibold";
+/** Wie de bot mag gebruiken, of erom vroeg: naam links, knoppen rechts. */
+const chatlijst = "divide-y rounded-xl border bg-card";
+const chatrij = "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]";
+const letOp = "border-let-op/40 bg-let-op-zacht text-let-op";
 
 /** Stap 1 en 2: een bot maken bij BotFather, en zijn token hier plakken. */
 function Koppelen({ hier }: { hier: boolean }) {
   return (
     <>
-      <h2>Stap 1: maak een bot in Telegram</h2>
-      <div className="kaart">
-        <ol className="stappen">
-          <li>
-            Open Telegram en zoek <strong>@BotFather</strong>, of tik op{" "}
-            <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">
-              t.me/BotFather
-            </a>
-            . Dat is de bot van Telegram zelf om bots te maken; hij heeft een blauw vinkje.
-          </li>
-          <li>
-            Stuur <code>/newbot</code>.
-          </li>
-          <li>
-            Geef een naam die iedereen mag zien, <strong>zonder straatnaam of adres</strong>, bv. <em>Jandra Bouw</em>.
-          </li>
-          <li>
-            Geef een gebruikersnaam die op <code>bot</code> eindigt, bv. <em>jandra_bouw_bot</em>. Is ze al bezet, kies
-            dan een andere.
-          </li>
-          <li>
-            BotFather antwoordt met een <strong>token</strong>: een lange code zoals <code>123456789:AAH…</code>. Tik erop
-            om het te kopiëren.
-          </li>
-        </ol>
-        <p className="melding let-op" style={{ marginBottom: 0 }}>
-          Het token is het wachtwoord van de bot. Plak het enkel hieronder: niet in een chat, een mail of een gesprek met
-          Claude. Kwam het toch ergens terecht, vraag dan bij BotFather een nieuw met <code>/revoke</code> en koppel
-          opnieuw.
-        </p>
-      </div>
-
-      <h2>Stap 2: koppel de bot</h2>
-      <form action={koppelActie} className="kaart">
-        <label htmlFor="token">Token van BotFather</label>
-        <input
-          id="token"
-          name="token"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          required
-          placeholder="123456789:AAH…"
-          disabled={!hier}
-        />
-        <p className="hulp">
-          De app kijkt het token na bij Telegram, zet de webhook en de commando&apos;s, en bewaart het token versleuteld in
-          de databank. Het is een andere bot dan die van Opvang: dat token weigert de app.
-        </p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit" disabled={!hier}>
-            Koppelen
-          </button>
+      <Paneel titel="Stap 1: maak een bot in Telegram">
+        <div className="flex flex-col gap-3">
+          <Stappen>
+            <li>
+              Open Telegram en zoek <strong>@BotFather</strong>, of tik op{" "}
+              <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className={tekstlink}>
+                t.me/BotFather
+              </a>
+              . Dat is de bot van Telegram zelf om bots te maken; hij heeft een blauw vinkje.
+            </li>
+            <li>
+              Stuur <code>/newbot</code>.
+            </li>
+            <li>
+              Geef een naam die iedereen mag zien, <strong>zonder straatnaam of adres</strong>, bv. <em>Jandra Bouw</em>.
+            </li>
+            <li>
+              Geef een gebruikersnaam die op <code>bot</code> eindigt, bv. <em>jandra_bouw_bot</em>. Is ze al bezet, kies
+              dan een andere.
+            </li>
+            <li>
+              BotFather antwoordt met een <strong>token</strong>: een lange code zoals <code>123456789:AAH…</code>. Tik erop
+              om het te kopiëren.
+            </li>
+          </Stappen>
+          <Melding soort="let-op">
+            Het token is het wachtwoord van de bot. Plak het enkel hieronder: niet in een chat, een mail of een gesprek met
+            Claude. Kwam het toch ergens terecht, vraag dan bij BotFather een nieuw met <code>/revoke</code> en koppel
+            opnieuw.
+          </Melding>
         </div>
-      </form>
+      </Paneel>
+
+      <Paneel titel="Stap 2: koppel de bot">
+        <form action={koppelActie} className="flex flex-col gap-3">
+          <Veld
+            naam="Token van BotFather"
+            voor="token"
+            uitleg={
+              <>
+                De app kijkt het token na bij Telegram, zet de webhook en de commando&apos;s, en bewaart het token versleuteld in
+                de databank. Het is een andere bot dan die van Opvang: dat token weigert de app.
+              </>
+            }
+          >
+            <Input id="token" name="token" type="password" autoComplete="off" spellCheck={false} required placeholder="123456789:AAH…" disabled={!hier} />
+          </Veld>
+          <Knoppenrij>
+            <Button type="submit" disabled={!hier}>
+              Koppelen
+            </Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
     </>
   );
 }
@@ -90,61 +101,65 @@ function Stand({ stand, toegang }: { stand: Botstand; toegang: Toegang }) {
   const bot = stand.bot ? `https://t.me/${stand.bot}` : null;
   const herinneringen = toegang.toegelaten.find((chat) => chat.id === toegang.chat);
   return (
-    <div className="kaart">
-      <p style={{ marginTop: 0 }}>
-        Gekoppeld met{" "}
-        {bot ? (
-          <a href={bot} target="_blank" rel="noopener noreferrer">
-            @{stand.bot}
-          </a>
-        ) : (
-          "de bot"
-        )}
-        .
-      </p>
-      {stand.fout ? <p className="melding fout">{stand.fout}</p> : null}
-      {stand.webhook ? (
-        <ul className="weeklijst">
-          <li>
-            {stand.webhook.juist ? (
-              <span className="label-vlag goed">berichten komen in de app toe</span>
-            ) : (
-              <span className="label-vlag let-op">berichten gaan naar {stand.webhook.url || "nergens"}: koppel opnieuw</span>
-            )}
-          </li>
-          {stand.webhook.wachtend > 0 ? (
-            <li>{stand.webhook.wachtend === 1 ? "1 bericht wacht" : `${stand.webhook.wachtend} berichten wachten`} bij Telegram</li>
-          ) : null}
-          {stand.webhook.laatsteFout ? (
+    <Paneel titel="Stand">
+      <div className="flex flex-col gap-3 text-sm">
+        <p>
+          Gekoppeld met{" "}
+          {bot ? (
+            <a href={bot} target="_blank" rel="noopener noreferrer" className={tekstlink}>
+              @{stand.bot}
+            </a>
+          ) : (
+            "de bot"
+          )}
+          .
+        </p>
+        {stand.fout ? <Melding soort="fout">{stand.fout}</Melding> : null}
+        {stand.webhook ? (
+          <ul className="flex flex-col gap-1">
             <li>
-              Laatste fout{stand.webhook.laatsteFoutOp ? ` (${datumTijd(stand.webhook.laatsteFoutOp)})` : ""}:{" "}
-              {stand.webhook.laatsteFout}
+              {stand.webhook.juist ? (
+                <Badge variant="secondary">berichten komen in de app toe</Badge>
+              ) : (
+                <Badge variant="outline" className={`h-auto whitespace-normal ${letOp}`}>
+                  berichten gaan naar {stand.webhook.url || "nergens"}: koppel opnieuw
+                </Badge>
+              )}
             </li>
-          ) : null}
-        </ul>
-      ) : null}
-      <p>
-        Herinneringen gaan naar:{" "}
-        {herinneringen ? (
-          <strong>{herinneringen.naam}</strong>
-        ) : (
-          <span className="hulp">nog geen chat gekozen (zie stap 3)</span>
-        )}
-      </p>
-      <form className="knoppenrij">
-        <button type="submit" className="stil" formAction={opnieuwKoppelenActie}>
-          Opnieuw koppelen
-        </button>
-        {herinneringen ? (
-          <button type="submit" className="stil" formAction={testberichtActie}>
-            Testbericht sturen
-          </button>
+            {stand.webhook.wachtend > 0 ? (
+              <li>{stand.webhook.wachtend === 1 ? "1 bericht wacht" : `${stand.webhook.wachtend} berichten wachten`} bij Telegram</li>
+            ) : null}
+            {stand.webhook.laatsteFout ? (
+              <li>
+                Laatste fout{stand.webhook.laatsteFoutOp ? ` (${datumTijd(stand.webhook.laatsteFoutOp)})` : ""}:{" "}
+                {stand.webhook.laatsteFout}
+              </li>
+            ) : null}
+          </ul>
         ) : null}
-        <BevestigKnop vraag="De bot ontkoppelen? Hij stuurt dan niets meer tot je opnieuw koppelt." formAction={ontkoppelActie}>
-          Ontkoppelen
-        </BevestigKnop>
-      </form>
-    </div>
+        <p>
+          Herinneringen gaan naar:{" "}
+          {herinneringen ? (
+            <strong>{herinneringen.naam}</strong>
+          ) : (
+            <span className="text-xs text-muted-foreground">nog geen chat gekozen (zie stap 3)</span>
+          )}
+        </p>
+        <form className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="outline" formAction={opnieuwKoppelenActie}>
+            Opnieuw koppelen
+          </Button>
+          {herinneringen ? (
+            <Button type="submit" variant="outline" formAction={testberichtActie}>
+              Testbericht sturen
+            </Button>
+          ) : null}
+          <Bevestigknop vraag="De bot ontkoppelen? Hij stuurt dan niets meer tot je opnieuw koppelt." formAction={ontkoppelActie}>
+            Ontkoppelen
+          </Bevestigknop>
+        </form>
+      </div>
+    </Paneel>
   );
 }
 
@@ -152,13 +167,12 @@ function Toegangslijsten({ toegang, bot }: { toegang: Toegang; bot: string | nul
   const link = bot ? `https://t.me/${bot}` : null;
   return (
     <>
-      <h2 id="toegang">Stap 3: wie de bot mag gebruiken</h2>
-      <div className="kaart">
-        <ol className="stappen">
+      <Paneel titel="Stap 3: wie de bot mag gebruiken" id="toegang">
+        <Stappen>
           <li>
             Open{" "}
             {link ? (
-              <a href={link} target="_blank" rel="noopener noreferrer">
+              <a href={link} target="_blank" rel="noopener noreferrer" className={tekstlink}>
                 @{bot}
               </a>
             ) : (
@@ -177,105 +191,110 @@ function Toegangslijsten({ toegang, bot }: { toegang: Toegang; bot: string | nul
             , en typ in de groep <code>/start</code>.
           </li>
           <li>
-            <Link href="/vastgoed/telegram#toegang">Vernieuw deze pagina</Link>: wie vroeg, staat hieronder. Laat jullie
-            allebei <strong>en</strong> de groep toe: in een groep moeten de groep en elke persoon toegelaten zijn.
+            <Link href="/vastgoed/telegram#toegang" className={tekstlink}>
+              Vernieuw deze pagina
+            </Link>
+            : wie vroeg, staat hieronder. Laat jullie allebei <strong>en</strong> de groep toe: in een groep moeten de groep en elke
+            persoon toegelaten zijn.
           </li>
           <li>
             Kies bij de groep <strong>Herinneringen hierheen</strong>. <code>/hier</code> typen in de groep doet hetzelfde.
           </li>
-        </ol>
-      </div>
+        </Stappen>
+      </Paneel>
 
-      <h3>Wacht op toegang</h3>
+      <h3 className={tussentitel}>Wacht op toegang</h3>
       {toegang.aanvragen.length === 0 ? (
-        <p className="leeg">Niemand.</p>
+        <Leeg>Niemand.</Leeg>
       ) : (
-        <ul className="chatlijst">
+        <ul className={chatlijst}>
           {toegang.aanvragen.map((aanvraag) => (
             <li key={aanvraag.id}>
-              <form action={toelatenActie}>
+              <form action={toelatenActie} className={chatrij}>
                 <input type="hidden" name="chat_id" value={aanvraag.id} />
                 <span>
                   <strong>{aanvraag.naam}</strong>{" "}
-                  <span className="hulp">
+                  <span className="text-xs text-muted-foreground">
                     {aanvraag.soort} · {datumTijd(aanvraag.op)} · id {aanvraag.id}
                   </span>
                 </span>
-                <span className="knoppenrij">
-                  <button type="submit">Toelaten</button>
+                <Knoppenrij>
+                  <Button type="submit" size="sm">
+                    Toelaten
+                  </Button>
                   {aanvraag.soort === "groep" ? (
-                    <button type="submit" name="herinneringen" value="ja" className="stil">
+                    <Button type="submit" name="herinneringen" value="ja" variant="outline" size="sm">
                       Toelaten, met de herinneringen
-                    </button>
+                    </Button>
                   ) : null}
-                  <button type="submit" className="stil" formAction={vergeetAanvraagActie}>
+                  <Button type="submit" variant="outline" size="sm" formAction={vergeetAanvraagActie}>
                     Negeren
-                  </button>
-                </span>
+                  </Button>
+                </Knoppenrij>
               </form>
             </li>
           ))}
         </ul>
       )}
 
-      <h3>Toegelaten</h3>
+      <h3 className={tussentitel}>Toegelaten</h3>
       {toegang.toegelaten.length === 0 ? (
-        <p className="leeg">Nog niemand.</p>
+        <Leeg>Nog niemand.</Leeg>
       ) : (
-        <ul className="chatlijst">
+        <ul className={chatlijst}>
           {toegang.toegelaten.map((chat) => (
             <li key={chat.id}>
-              <form action={intrekkenActie}>
+              <form action={intrekkenActie} className={chatrij}>
                 <input type="hidden" name="chat_id" value={chat.id} />
                 <span>
                   <strong>{chat.naam}</strong>{" "}
-                  <span className="hulp">
+                  <span className="text-xs text-muted-foreground">
                     {chat.soort} · id {chat.id}
                   </span>{" "}
-                  {toegang.chat === chat.id ? <span className="label-vlag goed">herinneringen</span> : null}
-                </span>
-                <span className="knoppenrij">
-                  {toegang.chat !== chat.id ? (
-                    <button type="submit" className="stil" formAction={herinneringenHierActie}>
-                      Herinneringen hierheen
-                    </button>
+                  {toegang.chat === chat.id ? (
+                    <Badge variant="secondary" className="align-middle">
+                      herinneringen
+                    </Badge>
                   ) : null}
-                  <BevestigKnop vraag={`${chat.naam} de toegang tot de bot afnemen?`} className="stil">
-                    Intrekken
-                  </BevestigKnop>
                 </span>
+                <Knoppenrij>
+                  {toegang.chat !== chat.id ? (
+                    <Button type="submit" variant="outline" size="sm" formAction={herinneringenHierActie}>
+                      Herinneringen hierheen
+                    </Button>
+                  ) : null}
+                  <Bevestigknop vraag={`${chat.naam} de toegang tot de bot afnemen?`} variant="outline" size="sm">
+                    Intrekken
+                  </Bevestigknop>
+                </Knoppenrij>
               </form>
             </li>
           ))}
         </ul>
       )}
 
-      <details className="kaart">
-        <summary>Een id met de hand toevoegen</summary>
-        <form action={idToevoegenActie} style={{ marginTop: 12 }}>
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="telegram_id">Telegram-id</label>
-              <input id="telegram_id" name="telegram_id" inputMode="numeric" required placeholder="-100123456789" />
-            </div>
-            <div>
-              <label htmlFor="chatnaam">Naam</label>
-              <input id="chatnaam" name="naam" required maxLength={80} placeholder="Sandra" />
-            </div>
-            <div>
-              <label htmlFor="chatsoort">Soort</label>
-              <select id="chatsoort" name="soort" defaultValue="persoon">
-                <option value="persoon">Persoon</option>
-                <option value="groep">Groep</option>
-              </select>
-            </div>
-          </div>
-          <p className="hulp">De bot geeft het id met /id. Dat van een groep begint met een minteken.</p>
-          <div className="knoppenrij" style={{ marginTop: 12 }}>
-            <button type="submit">Toelaten</button>
-          </div>
+      <Klapkaart kop="Een id met de hand toevoegen">
+        <form action={idToevoegenActie} className="flex flex-col gap-3">
+          <Veldenrij kolommen={3}>
+            <Veld naam="Telegram-id" voor="telegram_id">
+              <Input id="telegram_id" name="telegram_id" inputMode="numeric" required placeholder="-100123456789" />
+            </Veld>
+            <Veld naam="Naam" voor="chatnaam">
+              <Input id="chatnaam" name="naam" required maxLength={80} placeholder="Sandra" />
+            </Veld>
+            <Veld naam="Soort" voor="chatsoort">
+              <NativeSelect id="chatsoort" name="soort" defaultValue="persoon">
+                <NativeSelectOption value="persoon">Persoon</NativeSelectOption>
+                <NativeSelectOption value="groep">Groep</NativeSelectOption>
+              </NativeSelect>
+            </Veld>
+          </Veldenrij>
+          <Hulp>De bot geeft het id met /id. Dat van een groep begint met een minteken.</Hulp>
+          <Knoppenrij>
+            <Button type="submit">Toelaten</Button>
+          </Knoppenrij>
         </form>
-      </details>
+      </Klapkaart>
     </>
   );
 }
@@ -296,48 +315,41 @@ export default async function Telegrampagina({
     [stand, toegang] = await Promise.all([laadKoppeling(), leesToegang()]);
   } catch (fout) {
     return (
-      <>
-        <h1>Telegram</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel="Telegram" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
   const gekoppeld = stand.token === "leesbaar";
 
   return (
-    <>
-      <h1>Telegram</h1>
-      <p className="inleiding">
-        De bot van Bouw stuurt elke ochtend naar jullie groep in Telegram wat er moet gebeuren: keuzes met een deadline,
-        facturen, actiepunten, onderhoud en garanties, wat morgen begint, en op maandag de week. Het is een andere bot dan
-        die van Opvang. Je koppelt hem hier, in drie stappen; enkel de bot zelf maak je in Telegram. Zonder bot werkt de
-        rest van Bouw gewoon.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Telegram"
+        onder="De bot van Bouw stuurt elke ochtend naar jullie groep in Telegram wat er moet gebeuren: keuzes met een deadline, facturen, actiepunten, onderhoud en garanties, wat morgen begint, en op maandag de week. Het is een andere bot dan die van Opvang. Je koppelt hem hier, in drie stappen; enkel de bot zelf maak je in Telegram. Zonder bot werkt de rest van Bouw gewoon."
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {!hier ? (
-        <div className="melding let-op">
-          Dit is een testversie van de app. De bot werkt enkel in de gewone app: koppel en beheer hem daar.
-        </div>
+        <Melding soort="let-op">Dit is een testversie van de app. De bot werkt enkel in de gewone app: koppel en beheer hem daar.</Melding>
       ) : null}
 
       {stand.token === "onleesbaar" ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           Er staat een token, maar het is niet meer te lezen: wellicht veranderde de geheime sleutel van de app
           (AUTH_SECRET). Plak het token hieronder opnieuw.
-        </div>
+        </Melding>
       ) : null}
 
       {gekoppeld ? (
         <>
-          <h2>Stand</h2>
           <Stand stand={stand} toegang={toegang} />
           <Toegangslijsten toegang={toegang} bot={stand.bot} />
-          <details className="kaart" style={{ marginTop: 16 }}>
-            <summary>Een andere bot koppelen</summary>
+          <Klapkaart kop="Een andere bot koppelen">
             <Koppelen hier={hier} />
-          </details>
+          </Klapkaart>
         </>
       ) : (
         <>
@@ -348,11 +360,10 @@ export default async function Telegrampagina({
         </>
       )}
 
-      <h2>Hoe het werkt</h2>
-      <details className="kaart">
-        <summary>Wat de bot stuurt</summary>
-        <p>Elke ochtend om half negen (in de winter half acht), naar de chat voor de herinneringen:</p>
-        <ul>
+      <Tussenkop>Hoe het werkt</Tussenkop>
+      <Klapkaart kop="Wat de bot stuurt">
+        <p className="text-sm">Elke ochtend om half negen (in de winter half acht), naar de chat voor de herinneringen:</p>
+        <ul className={opsomming}>
           <li>een keuze waarvan de deadline nadert: 14, 7, 3 en 1 dag vooraf, op de dag zelf en de dag erna;</li>
           <li>een factuur: 3 dagen voor de vervaldag, op de dag zelf en de dag erna;</li>
           <li>een actiepunt: de dag ervoor, op de dag zelf en de dag erna;</li>
@@ -360,32 +371,30 @@ export default async function Telegrampagina({
           <li>een garantie die afloopt: twee maanden, een maand en een week vooraf;</li>
           <li>wat morgen begint, een mijlpaal van vandaag, en op maandag de week.</li>
         </ul>
-        <p>
+        <p className="text-sm">
           Elke melding vertrekt maar één keer. Meteen, zonder te wachten op de ochtend: wat een architect of aannemer via
           zijn link instuurt, en wat een aannemer hersteld meldt.
         </p>
-      </details>
-      <details className="kaart">
-        <summary>Commando&apos;s</summary>
-        <ul>
+      </Klapkaart>
+      <Klapkaart kop={<>Commando&apos;s</>}>
+        <ul className={opsomming}>
           {COMMANDOS.map(({ commando, uitleg }) => (
             <li key={commando}>
               <code>/{commando}</code>: {uitleg}
             </li>
           ))}
         </ul>
-        <p className="hulp">Typ ze met de schuine streep ervoor: gewone berichten leest de bot niet.</p>
-      </details>
-      <details className="kaart">
-        <summary>Komt er niets aan?</summary>
-        <ul>
+        <Hulp>Typ ze met de schuine streep ervoor: gewone berichten leest de bot niet.</Hulp>
+      </Klapkaart>
+      <Klapkaart kop="Komt er niets aan?">
+        <ul className={opsomming}>
           <li>Staat er bij Stand een fout, of gaan de berichten naar een ander adres? Tik op Opnieuw koppelen.</li>
           <li>Staan jullie allebei én de groep bij Toegelaten?</li>
           <li>Is er een chat gekozen voor de herinneringen? Stuur dan een testbericht.</li>
           <li>Werd de bot uit de groep gezet? Voeg hem opnieuw toe.</li>
           <li>Een nieuw token, na /revoke bij BotFather? Plak het bij Een andere bot koppelen.</li>
         </ul>
-      </details>
-    </>
+      </Klapkaart>
+    </Pagina>
   );
 }

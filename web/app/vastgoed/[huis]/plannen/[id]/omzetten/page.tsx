@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Pagina, Paginakop, Teruglink } from "@/components/jandra/paneel";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { kiesReferentie, leesKalibratie } from "@/lib/bouw/omzetting/referentie";
@@ -41,17 +42,12 @@ export default async function Omzettenpagina({
   if (!plan) notFound();
   const versie = plan.versies.find((v) => String(v.id) === gekozen) ?? plan.versies.at(-1);
 
-  const terugLink = (
-    <p className="hulp" style={{ marginBottom: 4 }}>
-      <Link href={huispad(huis.id, `/plannen/${plan.id}${versie ? `?versie=${versie.id}` : ""}`)}>← {plan.titel}</Link>
-    </p>
-  );
+  const terugLink = <Teruglink href={huispad(huis.id, `/plannen/${plan.id}${versie ? `?versie=${versie.id}` : ""}`)}>{plan.titel}</Teruglink>;
   const zonder = (tekst: string) => (
-    <>
-      {terugLink}
-      <h1>Omzetten</h1>
-      <div className="melding let-op">{tekst}</div>
-    </>
+    <Pagina>
+      <Paginakop terug={terugLink} titel="Omzetten" />
+      <Melding soort="let-op">{tekst}</Melding>
+    </Pagina>
   );
 
   if (!versie) return zonder("Dit plan heeft nog geen versie. Laad eerst de PDF op.");
@@ -82,45 +78,52 @@ export default async function Omzettenpagina({
   );
 
   return (
-    <>
-      {terugLink}
-      <h1>Omzetten: {plan.titel}</h1>
-      <p className="inleiding">
-        {gebouw && gebouwen.length > 1 ? `${gebouw.naam} · ` : ""}
-        {verdieping.naam} · versie {versie.label}
-        {eigen ? ` · bevestigd op ${datumTijd(eigen.bevestigd_op)}` : ""}. De app leest de ruimtes uit de PDF;
-        kijk ze na en bevestig. Wat bevestigd is, komt bij Ruimtes.
-      </p>
-
-      <NakijkenLader
-        gegevens={{
-          huisId: huis.id,
-          planId: plan.id,
-          versie: {
-            id: versie.id,
-            label: versie.label,
-            bestandId: versie.bestand_id,
-            pagina: versie.pagina,
-            kalibratie: eigen ? leesKalibratie(versie.kalibratie) : null,
-            handschaal: eigen && versie.kalibratie?.bron === "hand" ? (leesKalibratie(versie.kalibratie)?.meterPerPunt ?? null) : null,
-          },
-          verdieping: {
-            id: verdieping.id,
-            naam: verdieping.naam,
-            vloerpeil_m: verdieping.vloerpeil_m,
-            plafondhoogte_m: verdieping.plafondhoogte_m,
-          },
-          bestaand: ruimtes.map((ruimte) => ({
-            id: ruimte.id,
-            naam: ruimte.naam,
-            soort: ruimte.soort,
-            ringen: ruimte.veelhoek,
-            oppervlakte: ruimte.oppervlakte_m2,
-          })),
-          bevestigd: eigen !== null,
-          referentie,
-        }}
+    // Zonder grens op de breedte: het nakijkscherm zet het plan en de stappen naast elkaar.
+    <div className="ui flex flex-col gap-4 pt-4">
+      <Paginakop
+        terug={terugLink}
+        titel={`Omzetten: ${plan.titel}`}
+        onder={
+          <span className="max-w-[760px]">
+            {gebouw && gebouwen.length > 1 ? `${gebouw.naam} · ` : ""}
+            {verdieping.naam} · versie {versie.label}
+            {eigen ? ` · bevestigd op ${datumTijd(eigen.bevestigd_op)}` : ""}. De app leest de ruimtes uit de PDF; kijk ze na en bevestig. Wat
+            bevestigd is, komt bij Ruimtes.
+          </span>
+        }
       />
-    </>
+
+      <div className="oud min-w-0">
+        <NakijkenLader
+          gegevens={{
+            huisId: huis.id,
+            planId: plan.id,
+            versie: {
+              id: versie.id,
+              label: versie.label,
+              bestandId: versie.bestand_id,
+              pagina: versie.pagina,
+              kalibratie: eigen ? leesKalibratie(versie.kalibratie) : null,
+              handschaal: eigen && versie.kalibratie?.bron === "hand" ? (leesKalibratie(versie.kalibratie)?.meterPerPunt ?? null) : null,
+            },
+            verdieping: {
+              id: verdieping.id,
+              naam: verdieping.naam,
+              vloerpeil_m: verdieping.vloerpeil_m,
+              plafondhoogte_m: verdieping.plafondhoogte_m,
+            },
+            bestaand: ruimtes.map((ruimte) => ({
+              id: ruimte.id,
+              naam: ruimte.naam,
+              soort: ruimte.soort,
+              ringen: ruimte.veelhoek,
+              oppervlakte: ruimte.oppervlakte_m2,
+            })),
+            bevestigd: eigen !== null,
+            referentie,
+          }}
+        />
+      </div>
+    </div>
   );
 }

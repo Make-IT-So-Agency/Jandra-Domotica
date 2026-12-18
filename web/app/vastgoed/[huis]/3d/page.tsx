@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Leeg, Pagina, Paginakop, Paneel } from "@/components/jandra/paneel";
 import { laadDrie, type Driegegevens } from "@/lib/bouw/drie/laden";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id } from "@/lib/bouw/invoer";
@@ -28,10 +30,10 @@ export default async function Driepagina({ params, searchParams }: { params: Pro
     });
   } catch (fout) {
     return (
-      <>
-        <h1>3D</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel="3D" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -40,40 +42,59 @@ export default async function Driepagina({ params, searchParams }: { params: Pro
 
   return (
     // De 3D-pagina gebruikt de volle breedte van het venster; zie .drie-pagina in globals.css.
-    <div className="drie-pagina">
-      <h1>3D</h1>
-      <p className="inleiding">
-        Het huis uit de omgezette grondplannen
-        {heeftOnderdeel(huis.soort, "keuzes") ? (
-          <>
-            , met de materialen uit de <Link href={huispad(huis.id, "/keuzes")}>keuzes</Link>
-          </>
-        ) : null}
-        .
-      </p>
+    <div className="ui drie-pagina flex flex-col gap-4 pt-4">
+      <Paginakop
+        titel="3D"
+        onder={
+          <span>
+            Het huis uit de omgezette grondplannen
+            {heeftOnderdeel(huis.soort, "keuzes") ? (
+              <>
+                , met de materialen uit de{" "}
+                <Link href={huispad(huis.id, "/keuzes")} className="underline underline-offset-2">
+                  keuzes
+                </Link>
+              </>
+            ) : null}
+            .
+          </span>
+        }
+      />
 
       {metRuimtes.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
-            Nog niets om te tonen. Zet eerst een grondplan om bij <Link href={huispad(huis.id, "/plannen")}>Plannen</Link>.
-          </p>
-        </div>
+        <Paneel className="max-w-[760px]">
+          <Leeg>
+            Nog niets om te tonen. Zet eerst een grondplan om bij{" "}
+            <Link href={huispad(huis.id, "/plannen")} className="underline underline-offset-2">
+              Plannen
+            </Link>
+            .
+          </Leeg>
+        </Paneel>
       ) : (
         <>
           {zonderMuren.length > 0 ? (
-            <div className="melding let-op">
+            <Melding soort="let-op">
               {zonderMuren.map((v) => v.naam).join(", ")} {zonderMuren.length === 1 ? "heeft" : "hebben"} nog geen muren:
               die komen bij het omzetten mee sinds deze versie van de app. Zet{" "}
               {zonderMuren.map((v, i) => (
                 <span key={v.id}>
                   {i > 0 ? ", " : ""}
-                  {v.grondplanId ? <Link href={huispad(huis.id, `/plannen/${v.grondplanId}/omzetten`)}>{v.naam.toLowerCase()}</Link> : v.naam.toLowerCase()}
+                  {v.grondplanId ? (
+                    <Link href={huispad(huis.id, `/plannen/${v.grondplanId}/omzetten`)} className="underline underline-offset-2">
+                      {v.naam.toLowerCase()}
+                    </Link>
+                  ) : (
+                    v.naam.toLowerCase()
+                  )}
                 </span>
               ))}{" "}
               opnieuw om en bevestig.
-            </div>
+            </Melding>
           ) : null}
-          <DrieLader huisId={huis.id} gegevens={gegevens} beeldId={beeldId} />
+          <div className="oud min-w-0">
+            <DrieLader huisId={huis.id} gegevens={gegevens} beeldId={beeldId} />
+          </div>
         </>
       )}
     </div>

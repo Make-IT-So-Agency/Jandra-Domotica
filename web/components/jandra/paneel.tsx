@@ -82,7 +82,7 @@ export function Uitklap({ titel, children }: { titel: ReactNode; children: React
 /** Een veld met zijn naam erboven, voor een gewoon formulier. */
 export function Veld({ naam, voor, uitleg, children }: { naam: string; voor: string; uitleg?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
+    <div className="flex min-w-0 flex-col gap-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
       <label htmlFor={voor} className="text-sm font-semibold">
         {naam}
       </label>
@@ -124,11 +124,11 @@ export function Keuzebalk({ wat, keuzes }: { wat: string; keuzes: { href: string
 }
 
 /** Eén cijfer met zijn naam erboven en wat uitleg eronder. */
-export function Tegel({ naam, waarde, kleur, children }: { naam: string; waarde: ReactNode; kleur?: "jan" | "sandra" | null; children?: ReactNode }) {
+export function Tegel({ naam, waarde, kleur, children, klein, className }: { naam: string; waarde?: ReactNode; kleur?: "jan" | "sandra" | null; children?: ReactNode; /** Een waarde in woorden in plaats van een cijfer. */ klein?: boolean; className?: string }) {
   return (
-    <div className={cn("flex flex-col gap-0.5 rounded-xl border bg-card p-4 shadow-xs", kleur === "jan" && "border-jan/30 bg-jan-zacht/50", kleur === "sandra" && "border-sandra/30 bg-sandra-zacht/50")}>
+    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card p-4 shadow-xs", kleur === "jan" && "border-jan/30 bg-jan-zacht/50", kleur === "sandra" && "border-sandra/30 bg-sandra-zacht/50", className)}>
       <span className={cn("text-xs font-bold tracking-wide uppercase", kleur === "jan" ? "text-jan" : kleur === "sandra" ? "text-sandra" : "text-muted-foreground")}>{naam}</span>
-      <span className="font-heading text-3xl leading-tight font-bold tabular-nums">{waarde}</span>
+      {waarde !== undefined ? <span className={cn("font-heading leading-tight font-bold tabular-nums", klein ? "text-lg" : "text-3xl")}>{waarde}</span> : null}
       {children ? <div className="flex flex-col text-xs text-muted-foreground">{children}</div> : null}
     </div>
   );
@@ -157,4 +157,34 @@ export function Tussenkop({ children }: { children: ReactNode }) {
 /** Genummerde stappen, voor een uitleg die je in volgorde doorloopt. */
 export function Stappen({ children }: { children: ReactNode }) {
   return <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground marker:font-semibold [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:break-all [&_strong]:break-all [&_strong]:text-foreground">{children}</ol>;
+}
+
+/** Een paar knoppen naast elkaar, die naar een volgende regel gaan als ze niet passen. */
+export function Knoppenrij({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>;
+}
+
+/** Een paar velden naast elkaar: op een smal scherm onder elkaar. `kolommen` zegt hoeveel er op een breed scherm naast elkaar staan. */
+export function Veldenrij({ children, kolommen = 2 }: { children: ReactNode; kolommen?: 2 | 3 | 4 }) {
+  return <div className={cn("grid grid-cols-1 items-start gap-3", kolommen === 2 && "sm:grid-cols-2", kolommen === 3 && "sm:grid-cols-2 breed:grid-cols-3", kolommen === 4 && "sm:grid-cols-2 breed:grid-cols-4")}>{children}</div>;
+}
+
+/** Wat er staat als een lijst of tabel nog leeg is. */
+export function Leeg({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+/** Een korte uitleg onder een veld, een titel of een blok. */
+export function Hulp({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("text-xs text-muted-foreground", className)}>{children}</p>;
+}
+
+/** Een rij tegels met cijfers: twee naast elkaar op een gsm, meer op een breed scherm. */
+export function Tegels({ children, kolommen = 3 }: { children: ReactNode; kolommen?: 2 | 3 | 4 }) {
+  return <div className={cn("grid grid-cols-2 gap-3", kolommen === 3 && "breed:grid-cols-3", kolommen === 4 && "breed:grid-cols-4")}>{children}</div>;
+}
+
+/** De gewone verpakking van een pagina die met de bouwstenen gemaakt is. `breed` voor een pagina met brede tabellen. */
+export function Pagina({ children, breed }: { children: ReactNode; breed?: boolean }) {
+  return <div className={cn("ui flex flex-col gap-4 pt-4", breed ? "max-w-[1100px]" : "max-w-[760px]")}>{children}</div>;
 }

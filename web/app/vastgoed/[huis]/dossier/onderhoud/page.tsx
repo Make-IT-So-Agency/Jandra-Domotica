@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { sleutelVan, id as leesId } from "@/lib/bouw/invoer";
 import { dagenTekst, korteDatum, vandaag } from "@/lib/bouw/kalender";
@@ -12,9 +19,8 @@ import type { Partij } from "@/lib/bouw/types";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
+import { Vlag, zacht } from "../../geld/opmaak";
 import { Partijkeuze } from "../../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import {
   beurtActie,
   verwijderBeurtActie,
@@ -31,14 +37,12 @@ const VLAG = { te_laat: "fout", binnenkort: "let-op", later: "" } as const;
 
 function Onderhoudvelden({ onderhoud, partijen, voorvoegsel }: { onderhoud?: Onderhoud; partijen: Partij[]; voorvoegsel: string }) {
   return (
-    <div className="veldenrij">
-      <div>
-        <label htmlFor={`${voorvoegsel}-wat`}>Wat</label>
-        <input id={`${voorvoegsel}-wat`} name="wat" defaultValue={onderhoud?.wat ?? ""} required maxLength={200} placeholder="Filters van de ventilatie vervangen" />
-      </div>
-      <div>
-        <label htmlFor={`${voorvoegsel}-interval`}>Om de hoeveel maanden</label>
-        <input
+    <Veldenrij kolommen={3}>
+      <Veld naam="Wat" voor={`${voorvoegsel}-wat`}>
+        <Input id={`${voorvoegsel}-wat`} name="wat" defaultValue={onderhoud?.wat ?? ""} required maxLength={200} placeholder="Filters van de ventilatie vervangen" />
+      </Veld>
+      <Veld naam="Om de hoeveel maanden" voor={`${voorvoegsel}-interval`}>
+        <Input
           id={`${voorvoegsel}-interval`}
           name="interval_maanden"
           type="number"
@@ -47,9 +51,9 @@ function Onderhoudvelden({ onderhoud, partijen, voorvoegsel }: { onderhoud?: Ond
           defaultValue={onderhoud?.interval_maanden ?? 12}
           required
         />
-      </div>
+      </Veld>
       <Partijkeuze voorvoegsel={voorvoegsel} naam="partij_id" label="Door" partijen={partijen} gekozen={onderhoud?.partij_id} />
-    </div>
+    </Veldenrij>
   );
 }
 
@@ -80,182 +84,181 @@ export default async function Onderhoudspagina({
   const beurtenVan = (onderhoudId: number) => beurten.filter((beurt) => beurt.onderhoud_id === onderhoudId);
 
   return (
-    <>
-      <h1>Onderhoud</h1>
-      <p className="inleiding">
-        Wat regelmatig moet gebeuren, en wanneer het weer aan de beurt is. Noteer een beurt met één tik; de bot van
-        Bouw herinnert een week vooraf en op de dag zelf.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Onderhoud"
+        onder="Wat regelmatig moet gebeuren, en wanneer het weer aan de beurt is. Noteer een beurt met één tik; de bot van Bouw herinnert een week vooraf en op de dag zelf."
+      />
 
       <Dossiermenu huisId={huis.id} actief="/dossier/onderhoud" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {teWijzigen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{teWijzigen.wat}</h2>
-          <form action={wijzigOnderhoudActie.bind(null, huis.id)}>
+        <Paneel titel={teWijzigen.wat} id="wijzigen">
+          <form action={wijzigOnderhoudActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="onderhoud_id" value={teWijzigen.id} />
             <Onderhoudvelden onderhoud={teWijzigen} partijen={partijen} voorvoegsel="wijzig" />
-            <div>
-              <label htmlFor="wijzig-opmerking">Opmerking</label>
-              <input id="wijzig-opmerking" name="opmerking" defaultValue={teWijzigen.opmerking ?? ""} />
-            </div>
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop
+            <Veld naam="Opmerking" voor="wijzig-opmerking">
+              <Input id="wijzig-opmerking" name="opmerking" defaultValue={teWijzigen.opmerking ?? ""} />
+            </Veld>
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
                 vraag={`${teWijzigen.wat} verwijderen, met alle beurten?`}
                 formAction={verwijderOnderhoudActie.bind(null, huis.id)}
               >
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/dossier/onderhoud")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/dossier/onderhoud")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
           {beurtenVan(teWijzigen.id).length > 0 ? (
-            <>
-              <h3>Beurten</h3>
-              <ul className="beurtenlijst">
+            <div className="mt-4 flex flex-col gap-2 border-t pt-4">
+              <h3 className="font-heading text-base font-semibold">Beurten</h3>
+              <ul className="flex flex-col divide-y text-sm">
                 {beurtenVan(teWijzigen.id).map((beurt) => (
                   <li key={beurt.id}>
-                    <form action={verwijderBeurtActie.bind(null, huis.id)}>
+                    <form action={verwijderBeurtActie.bind(null, huis.id)} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
                       <input type="hidden" name="beurt_id" value={beurt.id} />
                       <span>
                         {korteDatum(beurt.datum, nu)}
-                        <span className="hulp">{[beurt.door, beurt.opmerking].filter(Boolean).map((x) => ` · ${x}`)}</span>
+                        <span className={zacht}>{[beurt.door, beurt.opmerking].filter(Boolean).map((x) => ` · ${x}`)}</span>
                       </span>
-                      <BevestigKnop vraag={`De beurt van ${korteDatum(beurt.datum, nu)} schrappen?`} className="stil">
+                      <Bevestigknop vraag={`De beurt van ${korteDatum(beurt.datum, nu)} schrappen?`} variant="outline" size="sm">
                         Schrappen
-                      </BevestigKnop>
+                      </Bevestigknop>
                     </form>
                   </li>
                 ))}
               </ul>
-              <p className="hulp">Een beurt die bij het verkeerde onderhoud staat, schrap je hier. Laatst gedaan wordt dan weer de vorige beurt.</p>
-            </>
+              <Hulp>Een beurt die bij het verkeerde onderhoud staat, schrap je hier. Laatst gedaan wordt dan weer de vorige beurt.</Hulp>
+            </div>
           ) : null}
-        </section>
+        </Paneel>
       ) : null}
 
       {onderhoud.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog niets gepland.</p>
-          <form action={voegStandaardonderhoudToeActie.bind(null, huis.id)}>
-            <button type="submit">Begin met het gewone onderhoud</button>
-          </form>
-          <p className="hulp" style={{ marginTop: 8 }}>
-            Ventilatiefilters, warmtepomp, rookmelders, dakgoten, sifons, siliconevoegen en zo verder (
-            {STANDAARDONDERHOUD.length} in totaal). Wat je niet hebt, verwijder je.
-          </p>
-        </div>
+        <Paneel>
+          <div className="flex flex-col items-start gap-2">
+            <Leeg>Nog niets gepland.</Leeg>
+            <form action={voegStandaardonderhoudToeActie.bind(null, huis.id)}>
+              <Button type="submit">Begin met het gewone onderhoud</Button>
+            </form>
+            <Hulp>
+              Ventilatiefilters, warmtepomp, rookmelders, dakgoten, sifons, siliconevoegen en zo verder (
+              {STANDAARDONDERHOUD.length} in totaal). Wat je niet hebt, verwijder je.
+            </Hulp>
+          </div>
+        </Paneel>
       ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Wat</th>
-                <th>Hoe vaak</th>
-                <th>Laatst</th>
-                <th>Volgende keer</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Wat</Kopcel>
+                <Kopcel>Hoe vaak</Kopcel>
+                <Kopcel>Laatst</Kopcel>
+                <Kopcel>Volgende keer</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {metStand.map(({ item, volgende, dagen, stand }) => {
                 const eigen = beurtenVan(item.id);
                 return (
-                  <tr key={item.id}>
-                    <td data-label="Wat">
+                  <Rij key={item.id}>
+                    <Cel loopt>
                       {item.wat}
                       {partijnaam(item.partij_id) || item.opmerking ? (
-                        <div className="hulp">{[partijnaam(item.partij_id), item.opmerking].filter(Boolean).join(" · ")}</div>
+                        <div className={zacht}>{[partijnaam(item.partij_id), item.opmerking].filter(Boolean).join(" · ")}</div>
                       ) : null}
-                    </td>
-                    <td data-label="Hoe vaak">{intervalTekst(item.interval_maanden)}</td>
-                    <td data-label="Laatst">
-                      {item.laatst_gedaan ? korteDatum(item.laatst_gedaan, nu) : <span className="hulp">nog nooit</span>}
-                      {eigen.length > 1 ? <div className="hulp">{eigen.length} keer</div> : null}
-                    </td>
-                    <td data-label="Volgende keer">
+                    </Cel>
+                    <Cel>{intervalTekst(item.interval_maanden)}</Cel>
+                    <Cel>
+                      {item.laatst_gedaan ? korteDatum(item.laatst_gedaan, nu) : <span className={zacht}>nog nooit</span>}
+                      {eigen.length > 1 ? <div className={zacht}>{eigen.length} keer</div> : null}
+                    </Cel>
+                    <Cel>
                       {item.laatst_gedaan ? (
                         <span>
-                          {korteDatum(volgende, nu)} <span className={`label-vlag ${VLAG[stand]}`}>{dagenTekst(dagen)}</span>
+                          {korteDatum(volgende, nu)} <Vlag soort={VLAG[stand]}>{dagenTekst(dagen)}</Vlag>
                         </span>
                       ) : (
-                        <span className="hulp">na de eerste beurt</span>
+                        <span className={zacht}>na de eerste beurt</span>
                       )}
-                    </td>
-                    <td>
-                      <form action={beurtActie.bind(null, huis.id)} className="knoppenrij">
+                    </Cel>
+                    <Cel>
+                      <form action={beurtActie.bind(null, huis.id)} className="flex items-center justify-end gap-2">
                         <input type="hidden" name="onderhoud_id" value={item.id} />
-                        <button type="submit">Vandaag gedaan</button>
-                        <Link className="knop stil" href={huispad(huis.id, `/dossier/onderhoud?onderhoud=${item.id}#wijzigen`)}>
+                        <Button type="submit" size="sm">
+                          Vandaag gedaan
+                        </Button>
+                        <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={huispad(huis.id, `/dossier/onderhoud?onderhoud=${item.id}#wijzigen`)}>
                           Wijzigen
                         </Link>
                       </form>
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       )}
 
       {onderhoud.length > 0 ? (
-        <details className="kaart" style={{ marginTop: 16 }}>
-          <summary>Een beurt van een andere dag noteren</summary>
-          <form action={beurtActie.bind(null, huis.id)} style={{ marginTop: 12 }}>
-            <div className="veldenrij">
-              <div>
-                <label htmlFor="beurt-onderhoud">Wat</label>
-                <select id="beurt-onderhoud" name="onderhoud_id" required>
-                  {onderhoud.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.wat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="beurt-datum">Op</label>
-                <input id="beurt-datum" name="datum" type="date" max={nu} defaultValue={nu} required />
-              </div>
-              <div>
-                <label htmlFor="beurt-opmerking">Opmerking</label>
-                <input id="beurt-opmerking" name="opmerking" placeholder="Filter G4 en F7" />
-              </div>
-            </div>
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Noteren</button>
-            </div>
-          </form>
-        </details>
+        <Paneel>
+          <Uitklap titel="Een beurt van een andere dag noteren">
+            <form action={beurtActie.bind(null, huis.id)} className="flex flex-col gap-3">
+              <Veldenrij kolommen={3}>
+                <Veld naam="Wat" voor="beurt-onderhoud">
+                  <NativeSelect id="beurt-onderhoud" name="onderhoud_id" required>
+                    {onderhoud.map((item) => (
+                      <NativeSelectOption key={item.id} value={item.id}>
+                        {item.wat}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Veld>
+                <Veld naam="Op" voor="beurt-datum">
+                  <Input id="beurt-datum" name="datum" type="date" max={nu} defaultValue={nu} required />
+                </Veld>
+                <Veld naam="Opmerking" voor="beurt-opmerking">
+                  <Input id="beurt-opmerking" name="opmerking" placeholder="Filter G4 en F7" />
+                </Veld>
+              </Veldenrij>
+              <Button type="submit" className="self-start">
+                Noteren
+              </Button>
+            </form>
+          </Uitklap>
+        </Paneel>
       ) : null}
 
-      <h2>Onderhoud toevoegen</h2>
-      <form action={voegOnderhoudToeActie.bind(null, huis.id)} className="kaart">
-        <Onderhoudvelden partijen={partijen} voorvoegsel="nieuw" />
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="nieuw-laatst">Laatst gedaan</label>
-            <input id="nieuw-laatst" name="laatst_gedaan" type="date" max={nu} />
-          </div>
-        </div>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
+      <Paneel titel="Onderhoud toevoegen">
+        <form action={voegOnderhoudToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Onderhoudvelden partijen={partijen} voorvoegsel="nieuw" />
+          <Veldenrij kolommen={3}>
+            <Veld naam="Laatst gedaan" voor="nieuw-laatst">
+              <Input id="nieuw-laatst" name="laatst_gedaan" type="date" max={nu} />
+            </Veld>
+          </Veldenrij>
+          <Button type="submit" className="self-start">
+            Toevoegen
+          </Button>
+        </form>
+      </Paneel>
 
       {onderhoud.length > 0 && ontbrekend.length > 0 ? (
-        <form action={voegStandaardonderhoudToeActie.bind(null, huis.id)} className="hulp" style={{ marginTop: 12 }}>
+        <form action={voegStandaardonderhoudToeActie.bind(null, huis.id)} className={zacht}>
           Nog niet in de lijst: {ontbrekend.map((s) => s.wat).join(", ")}.{" "}
-          <button type="submit" className="link">
+          <Button type="submit" variant="link" className="inline h-auto p-0 text-xs whitespace-normal">
             Zet ze erbij
-          </button>
+          </Button>
         </form>
       ) : null}
-    </>
+    </Pagina>
   );
 }

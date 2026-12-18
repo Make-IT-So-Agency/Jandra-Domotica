@@ -1,3 +1,4 @@
+import { Tegel } from "@/components/jandra/paneel";
 import { kwh } from "@/lib/format";
 import type { Laadsessie } from "@/lib/types";
 
@@ -81,28 +82,25 @@ function percent(aandeel: number): string {
   return `${Math.round(aandeel * 100)} %`;
 }
 
+// De tegel is altijd twee kolommen breed, ook zonder balk: zo blijft de rij
+// tegels op de pagina in elk geval gevuld.
 export function VerdelingPerLaadpaal({ sessies }: { sessies: Laadsessie[] }) {
   const delen = verdeelPerLaadpaal(sessies);
 
   if (delen.length === 0) {
     return (
-      <div className="tegel">
-        <div className="label">Verdeling per laadpaal</div>
-        <p className="bij" style={{ marginTop: 8 }}>
-          Deze maand nog geen afgeronde sessies.
-        </p>
-      </div>
+      <Tegel naam="Verdeling per laadpaal" className="col-span-2">
+        <span className="mt-2">Deze maand nog geen afgeronde sessies.</span>
+      </Tegel>
     );
   }
 
   // Eén laadpaal is geen verhouding. Dan is het getal het hele verhaal.
   if (delen.length === 1) {
     return (
-      <div className="tegel">
-        <div className="label">Verdeling per laadpaal</div>
-        <div className="waarde">100 %</div>
-        <div className="bij">alles via {delen[0].laadpaal}</div>
-      </div>
+      <Tegel naam="Verdeling per laadpaal" waarde="100 %" className="col-span-2">
+        <span>alles via {delen[0].laadpaal}</span>
+      </Tegel>
     );
   }
 
@@ -111,8 +109,7 @@ export function VerdelingPerLaadpaal({ sessies }: { sessies: Laadsessie[] }) {
     .join(", ");
 
   return (
-    <div className="tegel tegel-breed">
-      <div className="label">Verdeling per laadpaal</div>
+    <Tegel naam="Verdeling per laadpaal" className="col-span-2">
 
       {/* Geen SVG maar gewone vakken naast elkaar. De balk wordt uitgerekt tot
           de tegelbreedte; in een SVG rekt dan ook de afronding van de hoeken
@@ -121,14 +118,14 @@ export function VerdelingPerLaadpaal({ sessies }: { sessies: Laadsessie[] }) {
           de minimumbreedte gewoon pixels, en verdeelt de browser zelf wat er
           van de grote stukken af moet om de kleine hun minimum te geven. */}
       <div
-        className="verdeling-balk"
+        className="mt-2.5 mb-3 flex h-2.5 w-full gap-0.5"
         role="img"
         aria-label={`Verdeling van het verbruik deze maand: ${samenvatting}`}
       >
         {delen.map((deel) => (
           <div
             key={deel.laadpaal}
-            className="verdeling-stuk"
+            className="min-w-1.5 shrink grow-0 rounded-[3px]"
             style={{ flexBasis: `${deel.aandeel * 100}%`, background: deel.kleur }}
             title={`${deel.laadpaal}: ${kwh(deel.kwh)} (${percent(deel.aandeel)})`}
           />
@@ -137,20 +134,20 @@ export function VerdelingPerLaadpaal({ sessies }: { sessies: Laadsessie[] }) {
 
       {/* De namen en getallen staan er voluit bij: de verhouding mag nooit
           alleen aan de kleur hangen. */}
-      <dl className="verdeling-legende">
+      <dl className="grid gap-1 text-[0.8rem] text-foreground">
         {delen.map((deel) => (
-          <div key={deel.laadpaal}>
-            <dt>
-              <span className="verdeling-stip" style={{ background: deel.kleur }} aria-hidden="true" />
-              {deel.laadpaal}
+          <div key={deel.laadpaal} className="flex flex-wrap items-baseline justify-between gap-x-2.5">
+            <dt className="flex min-w-0 items-baseline gap-1.5">
+              <span className="size-2.5 shrink-0 translate-y-px rounded-xs" style={{ background: deel.kleur }} aria-hidden="true" />
+              <span className="min-w-0 break-words">{deel.laadpaal}</span>
             </dt>
-            <dd>
+            <dd className="whitespace-nowrap tabular-nums">
               {percent(deel.aandeel)}
-              <span className="verdeling-kwh">{kwh(deel.kwh)}</span>
+              <span className="ml-2 text-muted-foreground">{kwh(deel.kwh)}</span>
             </dd>
           </div>
         ))}
       </dl>
-    </div>
+    </Tegel>
   );
 }

@@ -1,6 +1,14 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Veld, Veldenrij, Vinkveld } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
 import { lijstPartijen } from "@/lib/bouw/opslag";
@@ -23,9 +31,7 @@ import { datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
 import { Partijkeuze } from "../../keuzes/velden";
-import { Melding } from "@/components/bouw/melding";
 import {
   meldAllesActie,
   verwijderOpleverpuntActie,
@@ -40,18 +46,23 @@ import { Werfmenu } from "../werfmenu";
 
 export const dynamic = "force-dynamic";
 
-const VLAG: Record<StatusOpleverpunt, string> = { open: "", gemeld: "", hersteld: "let-op", gecontroleerd: "goed" };
+/** De kleur van het label per status: na te kijken valt op, in orde is groen. */
+const VLAG: Record<StatusOpleverpunt, string> = {
+  open: "",
+  gemeld: "",
+  hersteld: "border-let-op/40 bg-let-op-zacht text-let-op",
+  gecontroleerd: "border-primary/30 bg-secondary text-foreground",
+};
 /** Wat eerst nagekeken moet worden, eerst. */
 const VOLGORDE: Record<StatusOpleverpunt, number> = { hersteld: 0, open: 1, gemeld: 2, gecontroleerd: 3 };
 
 function Puntvelden({ punt, partijen, voorvoegsel }: { punt?: Opleverpunt; partijen: Partij[]; voorvoegsel: string }) {
   return (
     <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voorvoegsel}-titel`}>Wat is er niet in orde</label>
-          <input id={`${voorvoegsel}-titel`} name="titel" defaultValue={punt?.titel ?? ""} required maxLength={200} placeholder="Barst in de voeg naast de deur" />
-        </div>
+      <Veldenrij kolommen={3}>
+        <Veld naam="Wat is er niet in orde" voor={`${voorvoegsel}-titel`}>
+          <Input id={`${voorvoegsel}-titel`} name="titel" defaultValue={punt?.titel ?? ""} required maxLength={200} placeholder="Barst in de voeg naast de deur" />
+        </Veld>
         <Partijkeuze
           voorvoegsel={voorvoegsel}
           naam="partij_id"
@@ -59,21 +70,19 @@ function Puntvelden({ punt, partijen, voorvoegsel }: { punt?: Opleverpunt; parti
           partijen={partijen.filter((p) => p.soort === "aannemer" || p.soort === "leverancier" || p.id === punt?.partij_id)}
           gekozen={punt?.partij_id}
         />
-        <div>
-          <label htmlFor={`${voorvoegsel}-ronde`}>Ronde</label>
-          <select id={`${voorvoegsel}-ronde`} name="ronde" defaultValue={punt?.ronde ?? "voorlopig"}>
+        <Veld naam="Ronde" voor={`${voorvoegsel}-ronde`}>
+          <NativeSelect id={`${voorvoegsel}-ronde`} name="ronde" defaultValue={punt?.ronde ?? "voorlopig"}>
             {RONDES.map((ronde) => (
-              <option key={ronde} value={ronde}>
+              <NativeSelectOption key={ronde} value={ronde}>
                 {RONDENAMEN[ronde]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </div>
-      </div>
-      <div>
-        <label htmlFor={`${voorvoegsel}-omschrijving`}>Meer uitleg</label>
-        <input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={punt?.omschrijving ?? ""} />
-      </div>
+          </NativeSelect>
+        </Veld>
+      </Veldenrij>
+      <Veld naam="Meer uitleg" voor={`${voorvoegsel}-omschrijving`}>
+        <Input id={`${voorvoegsel}-omschrijving`} name="omschrijving" defaultValue={punt?.omschrijving ?? ""} />
+      </Veld>
     </>
   );
 }
@@ -115,20 +124,18 @@ export default async function Opleveringpagina({
   const hier = huispad(huis.id, `/werf/oplevering${query ? `?${query}` : ""}`);
 
   return (
-    <>
-      <h1>Oplevering</h1>
-      <p className="inleiding">
-        Wat een aannemer nog moet herstellen, per aannemer. Een punt is pas in orde als jullie het nagekeken hebben, niet
-        als de aannemer zegt dat het hersteld is.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Oplevering"
+        onder="Wat een aannemer nog moet herstellen, per aannemer. Een punt is pas in orde als jullie het nagekeken hebben, niet als de aannemer zegt dat het hersteld is."
+      />
 
       <Werfmenu huisId={huis.id} actief="/werf/oplevering" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {teWijzigen ? (
-        <section id="wijzigen" className="kaart">
-          <h2 style={{ marginTop: 0 }}>{teWijzigen.titel}</h2>
-          <form action={wijzigOpleverpuntActie.bind(null, huis.id)}>
+        <Paneel titel={teWijzigen.titel} id="wijzigen">
+          <form action={wijzigOpleverpuntActie.bind(null, huis.id)} className="flex flex-col gap-3">
             <input type="hidden" name="punt_id" value={teWijzigen.id} />
             <Puntvelden punt={teWijzigen} partijen={partijen} voorvoegsel="wijzig" />
             <Plaatskeuze
@@ -136,126 +143,136 @@ export default async function Opleveringpagina({
               start={{ verdieping_id: teWijzigen.verdieping_id, ruimte_id: teWijzigen.ruimte_id, x_m: teWijzigen.x_m, y_m: teWijzigen.y_m }}
               voorvoegsel="wijzig-plaats"
             />
-            <div className="knoppenrij" style={{ marginTop: 12 }}>
-              <button type="submit">Bewaren</button>
-              <BevestigKnop
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
                 vraag={`"${teWijzigen.titel}" verwijderen?`}
                 formAction={verwijderOpleverpuntActie.bind(null, huis.id)}
               >
                 Verwijderen
-              </BevestigKnop>
-              <Link className="knop stil" href={huispad(huis.id, "/werf/oplevering")}>
+              </Bevestigknop>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, "/werf/oplevering")}>
                 Sluiten
               </Link>
-            </div>
+            </Knoppenrij>
           </form>
-        </section>
+        </Paneel>
       ) : null}
 
       {stand.length > 0 ? (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Aannemer</th>
-                <th className="getal">Open</th>
-                <th className="getal">Gemeld</th>
-                <th className="getal">Na te kijken</th>
-                <th className="getal">In orde</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+        <Paneel>
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Aannemer</Kopcel>
+                <Kopcel getal>Open</Kopcel>
+                <Kopcel getal>Gemeld</Kopcel>
+                <Kopcel getal>Na te kijken</Kopcel>
+                <Kopcel getal>In orde</Kopcel>
+                <Kopcel smal />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {stand.map(([id, cijfers]) => (
-                <tr key={id ?? "geen"}>
-                  <td data-label="Aannemer">
-                    {id ? <Link href={huispad(huis.id, `/werf/oplevering?partij=${id}`)}>{partijnaam(id) ?? "?"}</Link> : "Zonder aannemer"}
-                  </td>
-                  <td data-label="Open" className="getal">
-                    {cijfers.open}
-                  </td>
-                  <td data-label="Gemeld" className="getal">
-                    {cijfers.gemeld}
-                  </td>
-                  <td data-label="Na te kijken" className="getal">
-                    {cijfers.hersteld > 0 ? <span className="label-vlag let-op">{cijfers.hersteld}</span> : 0}
-                  </td>
-                  <td data-label="In orde" className="getal">
-                    {cijfers.gecontroleerd}
-                  </td>
-                  <td>
+                <Rij key={id ?? "geen"}>
+                  <Cel>
                     {id ? (
-                      <form action={meldAllesActie.bind(null, huis.id)} className="knoppenrij">
+                      <Link href={huispad(huis.id, `/werf/oplevering?partij=${id}`)} className="font-medium underline underline-offset-2">
+                        {partijnaam(id) ?? "?"}
+                      </Link>
+                    ) : (
+                      "Zonder aannemer"
+                    )}
+                  </Cel>
+                  <Cel getal>{cijfers.open}</Cel>
+                  <Cel getal>{cijfers.gemeld}</Cel>
+                  <Cel getal>
+                    {cijfers.hersteld > 0 ? (
+                      <Badge variant="outline" className="border-let-op/40 bg-let-op-zacht text-let-op">
+                        {cijfers.hersteld}
+                      </Badge>
+                    ) : (
+                      0
+                    )}
+                  </Cel>
+                  <Cel getal>{cijfers.gecontroleerd}</Cel>
+                  <Cel smal>
+                    {id ? (
+                      <form action={meldAllesActie.bind(null, huis.id)} className="flex items-center gap-2">
                         <input type="hidden" name="partij_id" value={id} />
                         <input type="hidden" name="terug" value={hier} />
-                        <a className="knop stil" href={`/api/bouw/oplevering/${id}/pdf?huis=${huis.id}`}>
+                        <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/bouw/oplevering/${id}/pdf?huis=${huis.id}`}>
                           PDF
                         </a>
                         {cijfers.open > 0 ? (
-                          <button type="submit" className="stil" title="Als je de aannemer de lijst bezorgd hebt">
+                          <Button type="submit" variant="outline" size="sm" title="Als je de aannemer de lijst bezorgd hebt">
                             Alles gemeld
-                          </button>
+                          </Button>
                         ) : null}
                       </form>
                     ) : null}
-                  </td>
-                </tr>
+                  </Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       ) : null}
 
-      <form method="get" className="knoppenrij filter" style={{ margin: "16px 0" }}>
-        <select name="partij" defaultValue={partijId ?? ""} aria-label="Aannemer">
-          <option value="">alle aannemers</option>
+      <form method="get" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <NativeSelect name="partij" defaultValue={partijId ?? ""} aria-label="Aannemer" className="min-w-44">
+          <NativeSelectOption value="">alle aannemers</NativeSelectOption>
           {partijen.map((p) => (
-            <option key={p.id} value={p.id}>
+            <NativeSelectOption key={p.id} value={p.id}>
               {p.naam}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select name="ronde" defaultValue={gekozenRonde ?? ""} aria-label="Ronde">
-          <option value="">alle rondes</option>
+        </NativeSelect>
+        <NativeSelect name="ronde" defaultValue={gekozenRonde ?? ""} aria-label="Ronde" className="min-w-44">
+          <NativeSelectOption value="">alle rondes</NativeSelectOption>
           {RONDES.map((r) => (
-            <option key={r} value={r}>
+            <NativeSelectOption key={r} value={r}>
               {RONDENAMEN[r]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <label className="keuzevak">
-          <input type="checkbox" name="alles" value="ja" defaultChecked={metAfgewerkt} /> ook wat in orde is
-        </label>
-        <button type="submit" className="stil">
+        </NativeSelect>
+        <Vinkveld name="alles" value="ja" defaultChecked={metAfgewerkt}>
+          ook wat in orde is
+        </Vinkveld>
+        <Button type="submit" variant="outline">
           Toon
-        </button>
+        </Button>
       </form>
 
       {getoond.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">{punten.length === 0 ? "Nog geen opleverpunten." : "Niets dat hier past."}</p>
-        </div>
+        <Paneel>
+          <Leeg>{punten.length === 0 ? "Nog geen opleverpunten." : "Niets dat hier past."}</Leeg>
+        </Paneel>
       ) : (
-        <ol className="opleverpunten">
+        <ol className="flex flex-col gap-3">
           {getoond.map((punt) => {
             const eigen = fotos.filter((f) => f.opleverpunt_id === punt.id);
             const stappen = stappenVoor(punt.status, "wij");
             return (
-              <li key={punt.id} className="kaart">
-                <div className="opleverpunt-kop">
-                  <strong>{punt.titel}</strong>{" "}
-                  <span className={`label-vlag ${VLAG[punt.status]}`}>{STATUSNAMEN_OPLEVERPUNT[punt.status]}</span>
+              <li key={punt.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs breed:p-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="font-heading text-base font-semibold">{punt.titel}</strong>{" "}
+                    <Badge variant="outline" className={VLAG[punt.status]}>
+                      {STATUSNAMEN_OPLEVERPUNT[punt.status]}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[partijnaam(punt.partij_id), ruimtenaam(punt.ruimte_id), RONDENAMEN[punt.ronde]].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
-                <p className="hulp">
-                  {[partijnaam(punt.partij_id), ruimtenaam(punt.ruimte_id), RONDENAMEN[punt.ronde]].filter(Boolean).join(" · ")}
-                </p>
-                {punt.omschrijving ? <p>{punt.omschrijving}</p> : null}
+                {punt.omschrijving ? <p className="text-sm">{punt.omschrijving}</p> : null}
                 {punt.herstelopmerking ? (
-                  <p className="hulp">
+                  <p className="text-xs text-muted-foreground">
                     {punt.status === "hersteld" ? `${punt.hersteld_door ?? "De aannemer"}: ` : ""}&quot;{punt.herstelopmerking}&quot;
                   </p>
                 ) : null}
-                <p className="hulp">
+                <p className="text-xs text-muted-foreground">
                   {[
                     punt.gemeld_op ? `gemeld ${datumTijd(punt.gemeld_op)}` : null,
                     punt.hersteld_op ? `hersteld ${datumTijd(punt.hersteld_op)}` : null,
@@ -265,28 +282,28 @@ export default async function Opleveringpagina({
                     .join(" · ")}
                 </p>
                 {eigen.length > 0 ? <Galerij huisId={huis.id} fotos={eigen} urls={urls} ruimtenaam={ruimtenaam} /> : null}
-                <form action={zetOpleverstapActie.bind(null, huis.id)} className="knoppenrij" style={{ marginTop: 8 }}>
+                <form action={zetOpleverstapActie.bind(null, huis.id)} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="punt_id" value={punt.id} />
                   <input type="hidden" name="terug" value={hier} />
                   {stappen.includes("afkeuren") ? (
-                    <input name="opmerking" aria-label="Wat is er niet in orde" placeholder="Wat is er nog niet in orde?" />
+                    <Input name="opmerking" aria-label="Wat is er niet in orde" placeholder="Wat is er nog niet in orde?" className="w-auto flex-[1_1_220px]" />
                   ) : null}
                   {stappen.map((stap) => (
-                    <button
+                    <Button
                       key={stap}
                       type="submit"
                       name="stap"
                       value={stap}
-                      className={stap === "goedkeuren" || (stap === "melden" && punt.status === "open") ? undefined : "stil"}
+                      variant={stap === "goedkeuren" || (stap === "melden" && punt.status === "open") ? "default" : "outline"}
                     >
                       {STAPNAMEN[stap]}
-                    </button>
+                    </Button>
                   ))}
-                  <Link className="knop stil" href={huispad(huis.id, `/werf/oplevering?punt=${punt.id}#wijzigen`)}>
+                  <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, `/werf/oplevering?punt=${punt.id}#wijzigen`)}>
                     Wijzigen
                   </Link>
                 </form>
-                <div style={{ marginTop: 8 }}>
+                <div>
                   <Werffotoknop
                     huisId={huis.id}
                     opleverpuntId={punt.id}
@@ -301,15 +318,16 @@ export default async function Opleveringpagina({
         </ol>
       )}
 
-      <h2>Opleverpunt toevoegen</h2>
-      <form action={voegOpleverpuntToeActie.bind(null, huis.id)} className="kaart">
-        <input type="hidden" name="terug" value={hier} />
-        <Puntvelden partijen={partijen} voorvoegsel="nieuw" />
-        <Plaatskeuze plaatsen={plaatsen} start={{ verdieping_id: null, ruimte_id: null, x_m: null, y_m: null }} voorvoegsel="nieuw-plaats" />
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Opleverpunt toevoegen" id="toevoegen">
+        <form action={voegOpleverpuntToeActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <input type="hidden" name="terug" value={hier} />
+          <Puntvelden partijen={partijen} voorvoegsel="nieuw" />
+          <Plaatskeuze plaatsen={plaatsen} start={{ verdieping_id: null, ruimte_id: null, x_m: null, y_m: null }} voorvoegsel="nieuw-plaats" />
+          <Knoppenrij>
+            <Button type="submit">Toevoegen</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

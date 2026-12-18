@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Knoppenrij, Paginakop, Paneel } from "@/components/jandra/paneel";
+import { buttonVariants } from "@/components/ui/button";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { ONDERDEELNAMEN, nietVoorSoort, type Bouwonderdeel } from "@/lib/bouw/onderdelen";
 import { VASTGOED, huispad } from "@/lib/bouw/paden";
@@ -22,20 +24,21 @@ export async function Onderdeelpoort({
   const huis = await vereistHuis(params);
   const nee = nietVoorSoort(huis, onderdeel);
   if (!nee) return <>{children}</>;
+  // De klasse "ui" staat hier zelf: de poort toont dit in plaats van de pagina, omgezet of niet.
   return (
-    <>
-      <h1>{ONDERDEELNAMEN[onderdeel]}</h1>
-      <div className="kaart">
-        <p>{nee}</p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <Link className="knop" href={huispad(huis.id)}>
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop titel={ONDERDEELNAMEN[onderdeel]} />
+      <Paneel>
+        <p className="text-sm">{nee}</p>
+        <Knoppenrij className="mt-3">
+          <Link className={buttonVariants()} href={huispad(huis.id)}>
             Naar het overzicht
           </Link>
-          <Link className="knop stil" href={VASTGOED}>
+          <Link className={buttonVariants({ variant: "outline" })} href={VASTGOED}>
             Huizen
           </Link>
-        </div>
-      </div>
-    </>
+        </Knoppenrij>
+      </Paneel>
+    </div>
   );
 }

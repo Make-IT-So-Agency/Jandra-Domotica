@@ -1,57 +1,71 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { ListChecks, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
-const SLEUTEL = "jandra-lade-dicht";
-
 /**
- * "Open voor jou": wat nog van jou verwacht wordt, vast bovenaan de stroom.
- * Dichtklappen kan, en de app onthoudt dat op dit toestel; komt er iets
- * nieuws bij, dan gaat ze vanzelf weer open.
+ * "Open voor jou": wat nog van jou verwacht wordt, als een bolletje rechts
+ * boven het invoerveld. Een tik schuift de lijst naar boven open; nog een tik,
+ * Escape of een tik ernaast sluit ze weer. Staat er niets open, dan is er geen
+ * bolletje.
  */
-export function Lade({ aantal, kop, eerste, children, className }: { aantal: number; kop: string; eerste?: string; children: ReactNode; className?: string }) {
-  // Dicht tot de browser weet hoe breed het scherm is: op een gsm is er geen plaats om ze standaard open te zetten.
+export function Lade({ aantal, children }: { aantal: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const doos = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const breed = window.matchMedia("(min-width: 900px)").matches;
-    try {
-      const bewaard = window.localStorage.getItem(SLEUTEL);
-      // Wie ze zelf dichtklapte: dicht zolang er niets bijkomt. Anders: open op een breed scherm.
-      setOpen(bewaard === null ? breed : aantal > Number(bewaard));
-    } catch {
-      setOpen(breed);
-    }
-  }, [aantal]);
+    if (!open) return;
+    const ernaast = (gebeurtenis: PointerEvent) => {
+      // Een menu van een rij (drie puntjes, wie draagt het) tekent buiten de lade: dat telt niet als ernaast.
+      const doel = gebeurtenis.target as Element | null;
+      if (doel?.closest('[data-slot^="dropdown-menu"]')) return;
+      if (doos.current && doel && !doos.current.contains(doel)) setOpen(false);
+    };
+    const toets = (gebeurtenis: KeyboardEvent) => {
+      if (gebeurtenis.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", ernaast);
+    document.addEventListener("keydown", toets);
+    return () => {
+      document.removeEventListener("pointerdown", ernaast);
+      document.removeEventListener("keydown", toets);
+    };
+  }, [open]);
 
-  function wissel(nieuw: boolean) {
-    setOpen(nieuw);
-    try {
-      // Zelf geopend: bij een volgende keer weer open, wat het aantal ook is.
-      window.localStorage.setItem(SLEUTEL, nieuw ? "-1" : String(aantal));
-    } catch {
-      // Zonder opslag werkt het ook, enkel niet onthouden.
-    }
-  }
-
+  if (aantal === 0) return null;
   return (
-    <Collapsible open={open} onOpenChange={wissel} render={<section aria-labelledby="lade-kop" />} className={cn("rounded-xl border bg-card shadow-xs", className)}>
-      <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        {aantal > 0 ? <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{aantal}</span> : null}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <strong id="lade-kop" className="font-heading text-sm font-semibold">
-            {kop}
-          </strong>
-          {!open && eerste ? <span className="truncate text-xs text-muted-foreground">{eerste}</span> : null}
-        </span>
-        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
-        <span className="sr-only">{open ? "Inklappen" : "Tonen"}</span>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="max-h-[60dvh] overflow-y-auto border-t px-3.5 py-3 ruim:max-h-[calc(100dvh-140px)]">{children}</CollapsibleContent>
-    </Collapsible>
+    <div ref={doos} className="pointer-events-none absolute right-4 bottom-full z-10 mb-2 flex w-[min(calc(100%-2rem),24rem)] flex-col items-end gap-2 breed:right-0 breed:w-[min(100%,24rem)]">
+      <section
+        id="lade-inhoud"
+        aria-labelledby="lade-kop"
+        // Dicht staat de lijst onder het bolletje, onzichtbaar en niet aan te raken; open schuift ze naar boven.
+        inert={!open}
+        className={cn(
+          "w-full origin-bottom-right rounded-2xl border bg-card shadow-lg transition-[opacity,transform] duration-200 motion-reduce:transition-none",
+          open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "translate-y-4 scale-95 opacity-0",
+        )}
+      >
+        <h2 id="lade-kop" className="border-b px-3.5 py-2.5 font-heading text-sm font-semibold">
+          Open voor jou
+        </h2>
+        <div className="max-h-[min(55dvh,28rem)] overflow-y-auto px-3.5 py-1">{children}</div>
+      </section>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="lade-inhoud"
+        aria-label={open ? "Open voor jou sluiten" : `Open voor jou: ${aantal}`}
+        onClick={() => setOpen((was) => !was)}
+        className={cn(
+          "pointer-events-auto flex h-11 items-center gap-2 rounded-full border pr-3.5 pl-3 text-sm font-semibold shadow-md outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+          open ? "bg-card text-foreground" : "border-primary bg-primary text-primary-foreground",
+        )}
+      >
+        {open ? <X className="size-4.5" aria-hidden="true" /> : <ListChecks className="size-4.5" aria-hidden="true" />}
+        {open ? "Sluiten" : <span className="tabular-nums">{aantal} open</span>}
+      </button>
+    </div>
   );
 }

@@ -1,8 +1,12 @@
 import Link from "next/link";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tussenkop, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { heeftGegevens, lijstHuizen } from "@/lib/bouw/huizen";
 import { huispad } from "@/lib/bouw/paden";
 import { HUISSOORTNAMEN, SOORTEN_HUIS, type Huis } from "@/lib/bouw/types";
@@ -10,6 +14,7 @@ import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
 import { archiveerHuisActie, verwijderHuisActie, voegHuisToeActie, wijzigHuisActie, zetHuisTerugActie } from "./acties";
+import { Klapkaart, tekstlink } from "./klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -18,73 +23,73 @@ const SOORTUITLEG = "Een bestaand huis heeft geen keuzes, planning en werf. Het 
 
 function Soortkeuze({ id, huis }: { id: string; huis?: Huis }) {
   return (
-    <select id={id} name="soort" defaultValue={huis?.soort ?? "bestaand"}>
+    <NativeSelect id={id} name="soort" defaultValue={huis?.soort ?? "bestaand"}>
       {SOORTEN_HUIS.map((soort) => (
-        <option key={soort} value={soort}>
+        <NativeSelectOption key={soort} value={soort}>
           {HUISSOORTNAMEN[soort]}
-        </option>
+        </NativeSelectOption>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
 function Huisbeheer({ huis, leeg }: { huis: Huis; leeg: boolean }) {
   const gearchiveerd = huis.gearchiveerd_op !== null;
   return (
-    <details className="kaart">
-      <summary>
-        <strong>{huis.naam}</strong>
-        <span className="hulp">
-          {" "}
-          · {HUISSOORTNAMEN[huis.soort]}
-          {gearchiveerd ? " · gearchiveerd" : ""}
-        </span>
-      </summary>
-      <p style={{ marginTop: 10 }}>
-        <Link href={huispad(huis.id)}>Naar {huis.naam}</Link>
+    <Klapkaart
+      kop={
+        <>
+          <strong>{huis.naam}</strong>
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            · {HUISSOORTNAMEN[huis.soort]}
+            {gearchiveerd ? " · gearchiveerd" : ""}
+          </span>
+        </>
+      }
+    >
+      <p className="text-sm">
+        <Link href={huispad(huis.id)} className={tekstlink}>
+          Naar {huis.naam}
+        </Link>
       </p>
-      <form action={wijzigHuisActie} style={{ marginTop: 14 }}>
+      <form action={wijzigHuisActie} className="flex flex-col gap-3">
         <input type="hidden" name="id" value={huis.id} />
-        <div className="veldenrij">
-          <div>
-            <label htmlFor={`h${huis.id}-naam`}>Naam in het menu</label>
-            <input id={`h${huis.id}-naam`} name="naam" defaultValue={huis.naam} maxLength={60} required />
-          </div>
-          <div>
-            <label htmlFor={`h${huis.id}-soort`}>Soort</label>
+        <Veldenrij kolommen={3}>
+          <Veld naam="Naam in het menu" voor={`h${huis.id}-naam`}>
+            <Input id={`h${huis.id}-naam`} name="naam" defaultValue={huis.naam} maxLength={60} required />
+          </Veld>
+          <Veld naam="Soort" voor={`h${huis.id}-soort`}>
             <Soortkeuze id={`h${huis.id}-soort`} huis={huis} />
-          </div>
-          <div>
-            <label htmlFor={`h${huis.id}-volgorde`}>Volgorde</label>
-            <input id={`h${huis.id}-volgorde`} name="volgorde" inputMode="numeric" defaultValue={String(huis.volgorde)} />
-          </div>
-        </div>
-        <div className="knoppenrij">
-          <button type="submit">Bewaren</button>
+          </Veld>
+          <Veld naam="Volgorde" voor={`h${huis.id}-volgorde`}>
+            <Input id={`h${huis.id}-volgorde`} name="volgorde" inputMode="numeric" defaultValue={String(huis.volgorde)} />
+          </Veld>
+        </Veldenrij>
+        <Knoppenrij>
+          <Button type="submit">Bewaren</Button>
           {gearchiveerd ? (
-            <button type="submit" className="stil" formAction={zetHuisTerugActie} formNoValidate>
+            <Button type="submit" variant="outline" formAction={zetHuisTerugActie} formNoValidate>
               Terugzetten
-            </button>
+            </Button>
           ) : (
-            <BevestigKnop
+            <Bevestigknop
               vraag={`${huis.naam} archiveren? Het verdwijnt uit het menu en uit de bot, en zijn links werken niet meer. Alles blijft bewaard.`}
               formAction={archiveerHuisActie}
-              className="stil"
+              variant="outline"
             >
               Archiveren
-            </BevestigKnop>
+            </Bevestigknop>
           )}
           {leeg ? (
-            <BevestigKnop vraag={`${huis.naam} verwijderen? Het huis is leeg.`} formAction={verwijderHuisActie}>
+            <Bevestigknop vraag={`${huis.naam} verwijderen? Het huis is leeg.`} formAction={verwijderHuisActie}>
               Verwijderen
-            </BevestigKnop>
+            </Bevestigknop>
           ) : null}
-        </div>
+        </Knoppenrij>
       </form>
-      {leeg ? null : (
-        <p className="hulp">Verwijderen kan enkel met een leeg huis. Een huis met gegevens archiveer je.</p>
-      )}
-    </details>
+      {leeg ? null : <Hulp>Verwijderen kan enkel met een leeg huis. Een huis met gegevens archiveer je.</Hulp>}
+    </Klapkaart>
   );
 }
 
@@ -105,68 +110,64 @@ export default async function Huizenpagina({
     leeg = new Map(await Promise.all(huizen.map(async (huis) => [huis.id, !(await heeftGegevens(huis.id))] as const)));
   } catch (fout) {
     return (
-      <>
-        <h1>Huizen</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel="Huizen" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
   const actief = huizen.filter((huis) => huis.gearchiveerd_op === null);
   const gearchiveerd = huizen.filter((huis) => huis.gearchiveerd_op !== null);
 
   return (
-    <>
-      <h1>Huizen</h1>
-      <p className="inleiding">
-        Elk huis heeft zijn eigen plannen, partijen, geld, werf en onderhoud. Het menu toont de actieve huizen, in
-        deze volgorde; de bot volgt ze allemaal.
-      </p>
+    <Pagina>
+      <Paginakop
+        titel="Huizen"
+        onder="Elk huis heeft zijn eigen plannen, partijen, geld, werf en onderhoud. Het menu toont de actieve huizen, in deze volgorde; de bot volgt ze allemaal."
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {actief.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Geen actieve huizen.</p>
-        </div>
+        <Paneel>
+          <Leeg>Geen actieve huizen.</Leeg>
+        </Paneel>
       ) : (
         actief.map((huis) => <Huisbeheer key={huis.id} huis={huis} leeg={leeg.get(huis.id) ?? false} />)
       )}
 
       {gearchiveerd.length > 0 ? (
         <>
-          <h2>Gearchiveerd</h2>
-          <p className="hulp">
+          <Tussenkop>Gearchiveerd</Tussenkop>
+          <Hulp>
             Niet in het menu en niet bij de bot, en hun links werken niet. Alles is nog te bekijken, en terugzetten
             kan altijd.
-          </p>
+          </Hulp>
           {gearchiveerd.map((huis) => (
             <Huisbeheer key={huis.id} huis={huis} leeg={leeg.get(huis.id) ?? false} />
           ))}
         </>
       ) : null}
 
-      <hr className="scheiding" />
-
-      <h2>Huis toevoegen</h2>
-      <form action={voegHuisToeActie} className="kaart">
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="nieuw-naam">Naam in het menu</label>
-            <input id="nieuw-naam" name="naam" maxLength={60} placeholder="Huidig huis" required />
-          </div>
-          <div>
-            <label htmlFor="nieuw-soort">Soort</label>
-            <Soortkeuze id="nieuw-soort" />
-          </div>
-        </div>
-        <p className="hulp">
-          {SOORTUITLEG} De naam staat enkel in de databank; het adres en de projectnaam vul je in op het overzicht
-          van het huis.
-        </p>
-        <div className="knoppenrij">
-          <button type="submit">Toevoegen</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Huis toevoegen">
+        <form action={voegHuisToeActie} className="flex flex-col gap-3">
+          <Veldenrij>
+            <Veld naam="Naam in het menu" voor="nieuw-naam">
+              <Input id="nieuw-naam" name="naam" maxLength={60} placeholder="Huidig huis" required />
+            </Veld>
+            <Veld naam="Soort" voor="nieuw-soort">
+              <Soortkeuze id="nieuw-soort" />
+            </Veld>
+          </Veldenrij>
+          <Hulp>
+            {SOORTUITLEG} De naam staat enkel in de databank; het adres en de projectnaam vul je in op het overzicht
+            van het huis.
+          </Hulp>
+          <Knoppenrij>
+            <Button type="submit">Toevoegen</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

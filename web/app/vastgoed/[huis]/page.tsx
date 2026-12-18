@@ -1,6 +1,10 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Pagina, Paginakop, Paneel, Tegel, Tegels, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { leesbareGrootte } from "@/lib/bouw/bestanden";
 import { factuurWat, openFacturen, poststanden, totalen } from "@/lib/bouw/geld";
 import { lijstFacturen, lijstMeerwerken, lijstOffertes, lijstPosten } from "@/lib/bouw/geld-opslag";
@@ -21,7 +25,7 @@ import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
 import { bewaarProjectActie } from "./acties";
-import { Melding } from "@/components/bouw/melding";
+import { tekstlink } from "../klapkaart";
 
 export const dynamic = "force-dynamic";
 
@@ -99,10 +103,10 @@ export default async function Bouwoverzicht({
     };
   } catch (fout) {
     return (
-      <>
-        <h1>{huis.naam}</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina>
+        <Paginakop titel={huis.naam} />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -145,90 +149,79 @@ export default async function Bouwoverzicht({
   );
 
   return (
-    <>
-      <h1>{stand.project.projectnaam ?? huis.naam}</h1>
-      <p className="inleiding">
-        {met.planning
-          ? "Ons bouwproject: de plannen van de architect, omgezet naar ruimtes per verdieping, de keuzes en de planning, en iedereen met wie we te maken hebben."
-          : "Het huis: de plannen en de ruimtes, het geld, het dossier met het onderhoud, en iedereen met wie we te maken hebben."}
-      </p>
+    <Pagina>
+      <Paginakop
+        titel={stand.project.projectnaam ?? huis.naam}
+        onder={
+          met.planning
+            ? "Ons bouwproject: de plannen van de architect, omgezet naar ruimtes per verdieping, de keuzes en de planning, en iedereen met wie we te maken hebben."
+            : "Het huis: de plannen en de ruimtes, het geld, het dossier met het onderhoud, en iedereen met wie we te maken hebben."
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {taken.length > 0 ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           <p>
             <strong>Nog te doen</strong>
           </p>
-          <ul>
+          <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
             {taken.map((taak) => (
               <li key={taak.link + taak.tekst}>
-                {taak.tekst} <Link href={taak.link}>{taak.knop}</Link>
+                {taak.tekst}{" "}
+                <Link href={taak.link} className={tekstlink}>
+                  {taak.knop}
+                </Link>
               </li>
             ))}
           </ul>
-        </div>
+        </Melding>
       ) : null}
 
-      <div className="tegels">
-        <div className="tegel">
-          <div className="label">Plannen</div>
-          <div className="waarde">{stand.plannen.length}</div>
-          <div className="bij">{versies === 1 ? "1 versie" : `${versies} versies`}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Ruimtes</div>
-          <div className="waarde">{stand.ruimtes.aantal}</div>
-          <div className="bij">
+      <Tegels kolommen={3}>
+        <Tegel naam="Plannen" waarde={stand.plannen.length}>
+          <span>{versies === 1 ? "1 versie" : `${versies} versies`}</span>
+        </Tegel>
+        <Tegel naam="Ruimtes" waarde={stand.ruimtes.aantal}>
+          <span>
             {stand.ruimtes.aantal > 0
               ? `samen ${stand.ruimtes.oppervlakte.toFixed(1).replace(".", ",")} m² netto`
               : `${stand.verdiepingen} ${stand.verdiepingen === 1 ? "verdieping" : "verdiepingen"}`}
-          </div>
-        </div>
+          </span>
+        </Tegel>
         {met.keuzes ? (
-          <div className="tegel">
-            <div className="label">Keuzes</div>
-            <div className="waarde">{keuzes.length - beslist}</div>
-            <div className="bij">
-              {keuzes.length === 0 ? "nog geen" : `te beslissen, ${beslist} beslist`}
-            </div>
-          </div>
+          <Tegel naam="Keuzes" waarde={keuzes.length - beslist}>
+            <span>{keuzes.length === 0 ? "nog geen" : `te beslissen, ${beslist} beslist`}</span>
+          </Tegel>
         ) : null}
         {met.planning ? (
-          <div className="tegel">
-            <div className="label">Planning</div>
-            <div className="waarde">{mijlpaal ? dagenTekst(dagenTussen(nu, mijlpaal.begindatum)) : "—"}</div>
-            <div className="bij">{mijlpaal ? mijlpaal.titel : planning.length === 0 ? "nog geen planning" : "geen mijlpaal meer"}</div>
-          </div>
+          <Tegel naam="Planning" waarde={mijlpaal ? dagenTekst(dagenTussen(nu, mijlpaal.begindatum)) : "—"} klein={Boolean(mijlpaal)}>
+            <span>{mijlpaal ? mijlpaal.titel : planning.length === 0 ? "nog geen planning" : "geen mijlpaal meer"}</span>
+          </Tegel>
         ) : null}
-        <div className="tegel">
-          <div className="label">Geld</div>
-          <div className="waarde">{cijfers.posten.length === 0 ? "—" : euroRond(cijfers.totaal.verwacht)}</div>
-          <div className="bij">
+        <Tegel naam="Geld" waarde={cijfers.posten.length === 0 ? "—" : euroRond(cijfers.totaal.verwacht)} klein={cijfers.posten.length > 0}>
+          <span>
             {cijfers.posten.length === 0
               ? "nog geen posten"
               : teBetalen.length > 0
                 ? `verwacht, ${euroRond(cijfers.totaal.open)} te betalen`
                 : `verwacht, ${euroRond(cijfers.totaal.betaald)} betaald`}
-          </div>
-        </div>
+          </span>
+        </Tegel>
         {met.werf ? (
-          <div className="tegel">
-            <div className="label">Werf</div>
-            <div className="waarde">{cijfers.fotos === 1 ? "1 foto" : `${cijfers.fotos} foto's`}</div>
-            <div className="bij">
+          <Tegel naam="Werf" waarde={cijfers.fotos === 1 ? "1 foto" : `${cijfers.fotos} foto's`} klein>
+            <span>
               {cijfers.actiepunten.length === 0
                 ? "geen actiepunten open"
                 : cijfers.actiepunten.length === 1
                   ? "1 actiepunt open"
                   : `${cijfers.actiepunten.length} actiepunten open`}
-            </div>
-          </div>
+            </span>
+          </Tegel>
         ) : null}
-        <div className="tegel">
-          <div className="label">Dossier</div>
-          <div className="waarde">{cijfers.documenten === 1 ? "1 document" : `${cijfers.documenten} documenten`}</div>
-          <div className="bij">
+        <Tegel naam="Dossier" waarde={cijfers.documenten === 1 ? "1 document" : `${cijfers.documenten} documenten`} klein>
+          <span>
             {cijfers.onderhoud.length === 0
               ? "nog geen onderhoud gepland"
               : onderhoudTeLaat > 0
@@ -236,68 +229,55 @@ export default async function Bouwoverzicht({
                 : nazorg.onderhoud.length > 0
                   ? `volgend onderhoud ${dagenTekst(volgendOnderhoud)}`
                   : "onderhoud: nog niets genoteerd"}
-          </div>
-        </div>
-        <div className="tegel">
-          <div className="label">Partijen</div>
-          <div className="waarde">{stand.partijen.length}</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Opslag</div>
-          <div className="waarde">{stand.bytes > 0 ? leesbareGrootte(stand.bytes) : "0 MB"}</div>
+          </span>
+        </Tegel>
+        <Tegel naam="Partijen" waarde={stand.partijen.length} />
+        <Tegel naam="Opslag" waarde={stand.bytes > 0 ? leesbareGrootte(stand.bytes) : "0 MB"} klein>
           {/* Het gratis niveau van Supabase, zie docs/UITROL.md. */}
-          <div className="bij">van 1 GB</div>
-        </div>
-      </div>
+          <span>van 1 GB</span>
+        </Tegel>
+      </Tegels>
 
       {week.regels.length > 0 ? (
-        <>
-          <h2>Deze en volgende week</h2>
-          <div className="kaart">
-            <ul className="weeklijst">
-              {week.regels.map((regel) => (
-                <li key={`${regel.datum}-${regel.soort}-${regel.tekst}`}>
-                  <span className="hulp">{dagMetWeekdag(regel.datum)}</span> {WEEKSOORTEN[regel.soort]} {regel.tekst}
-                </li>
-              ))}
-            </ul>
-            <p className="hulp" style={{ marginTop: 8 }}>
-              <Link href={huispad(huis.id, "/planning")}>Naar de planning</Link>
-            </p>
-          </div>
-        </>
+        <Paneel titel="Deze en volgende week">
+          <ul className="flex flex-col gap-1 text-sm">
+            {week.regels.map((regel) => (
+              <li key={`${regel.datum}-${regel.soort}-${regel.tekst}`}>
+                <span className="inline-block min-w-[6.5em] text-xs text-muted-foreground">{dagMetWeekdag(regel.datum)}</span> {WEEKSOORTEN[regel.soort]} {regel.tekst}
+              </li>
+            ))}
+          </ul>
+          <Hulp className="mt-2">
+            <Link href={huispad(huis.id, "/planning")} className={tekstlink}>
+              Naar de planning
+            </Link>
+          </Hulp>
+        </Paneel>
       ) : null}
 
-      <h2 id="project">Project</h2>
-      <form action={bewaarProjectActie.bind(null, huis.id)} className="kaart">
-        <div className="veldenrij">
-          <div>
-            <label htmlFor="projectnaam">Naam</label>
-            <input
-              id="projectnaam"
-              name="projectnaam"
-              defaultValue={stand.project.projectnaam ?? ""}
-              placeholder="Ons nieuwe huis"
-            />
-          </div>
-          <div>
-            <label htmlFor="adres">Adres</label>
-            <input id="adres" name="adres" defaultValue={stand.project.adres ?? ""} />
-          </div>
-          <div>
-            <label htmlFor="perceel">Perceelnummer</label>
-            <input id="perceel" name="perceel" defaultValue={stand.project.perceel ?? ""} placeholder="12345A0678/00B000" />
-          </div>
-        </div>
-        <p className="hulp">
-          Kent Digitaal Vlaanderen het adres nog niet, zoals bij nieuwbouw, vul dan het perceelnummer in: de CaPaKey die Geopunt
-          toont als je het perceel aantikt, of die op de omgevingsvergunning staat. Dan zoekt 3D de omgeving bij het perceel. Naam,
-          adres en perceel staan enkel in de databank, nooit in de code: de repository is publiek.
-        </p>
-        <div className="knoppenrij" style={{ marginTop: 12 }}>
-          <button type="submit">Bewaren</button>
-        </div>
-      </form>
-    </>
+      <Paneel titel="Project" id="project">
+        <form action={bewaarProjectActie.bind(null, huis.id)} className="flex flex-col gap-3">
+          <Veldenrij kolommen={3}>
+            <Veld naam="Naam" voor="projectnaam">
+              <Input id="projectnaam" name="projectnaam" defaultValue={stand.project.projectnaam ?? ""} placeholder="Ons nieuwe huis" />
+            </Veld>
+            <Veld naam="Adres" voor="adres">
+              <Input id="adres" name="adres" defaultValue={stand.project.adres ?? ""} />
+            </Veld>
+            <Veld naam="Perceelnummer" voor="perceel">
+              <Input id="perceel" name="perceel" defaultValue={stand.project.perceel ?? ""} placeholder="12345A0678/00B000" />
+            </Veld>
+          </Veldenrij>
+          <Hulp>
+            Kent Digitaal Vlaanderen het adres nog niet, zoals bij nieuwbouw, vul dan het perceelnummer in: de CaPaKey die Geopunt
+            toont als je het perceel aantikt, of die op de omgevingsvergunning staat. Dan zoekt 3D de omgeving bij het perceel. Naam,
+            adres en perceel staan enkel in de databank, nooit in de code: de repository is publiek.
+          </Hulp>
+          <Knoppenrij>
+            <Button type="submit">Bewaren</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
+    </Pagina>
   );
 }

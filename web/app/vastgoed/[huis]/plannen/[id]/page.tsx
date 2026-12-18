@@ -2,6 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Bevestigknop } from "@/components/jandra/bevestigknop";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Teruglink, Uitklap, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { leesbareGrootte } from "@/lib/bouw/bestanden";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { id as leesId } from "@/lib/bouw/invoer";
@@ -21,8 +28,6 @@ import { datum, datumTijd } from "@/lib/format";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { BevestigKnop } from "@/components/bouw/bevestig-knop";
-import { Melding } from "@/components/bouw/melding";
 import { downloadVersieActie, verwijderPlanActie, verwijderVersieActie, wijzigPlanActie } from "../acties";
 import { NieuweVersie } from "./nieuwe-versie";
 import { ViewerLader } from "./viewer-lader";
@@ -63,133 +68,136 @@ export default async function Plandetail({
   const getoond = plan.versies.find((v) => String(v.id) === gekozen) ?? plan.versies.at(-1);
 
   return (
-    <>
-      <p className="hulp" style={{ marginBottom: 4 }}>
-        <Link href={huispad(huis.id, "/plannen")}>← Plannen</Link>
-      </p>
-      <h1>{plan.titel}</h1>
-      <p className="inleiding">
-        {PLANNAMEN[plan.soort]}
-        {gebouw && gebouwen.length > 1 ? ` · ${gebouw.naam}` : ""}
-        {verdieping ? ` · ${verdieping.naam}` : ""}
-        {plan.bladcode ? ` · ${plan.bladcode}` : ""}
-        {plan.opmerking ? ` · ${plan.opmerking}` : ""}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        terug={<Teruglink href={huispad(huis.id, "/plannen")}>Plannen</Teruglink>}
+        titel={plan.titel}
+        onder={
+          <span>
+            {PLANNAMEN[plan.soort]}
+            {gebouw && gebouwen.length > 1 ? ` · ${gebouw.naam}` : ""}
+            {verdieping ? ` · ${verdieping.naam}` : ""}
+            {plan.bladcode ? ` · ${plan.bladcode}` : ""}
+            {plan.opmerking ? ` · ${plan.opmerking}` : ""}
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {hoortBijVerdieping(plan.soort) && !plan.verdieping_id ? (
-        <div className="melding let-op">
+        <Melding soort="let-op">
           Dit {PLANNAMEN[plan.soort].toLowerCase()} hangt nog aan geen verdieping. Kies er een hieronder bij
           &laquo;Plan wijzigen&raquo;.
-        </div>
+        </Melding>
       ) : null}
 
       {getoond ? (
-        <section aria-label="Plan bekijken">
-          <div className="viewer-kop">
-            <strong>{getoond.label}</strong>
-            <span className="hulp">
+        <section aria-label="Plan bekijken" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+            <strong className="font-semibold">{getoond.label}</strong>
+            <span className="text-xs text-muted-foreground">
               {getoond.datum ? `${datum(getoond.datum)} · ` : ""}blad {getoond.pagina}
               {omzettingVan.has(getoond.id)
                 ? ` · ruimtes bevestigd op ${datumTijd(omzettingVan.get(getoond.id)!.bevestigd_op)}${oud(getoond.id) ? ", met oudere regels" : ""}`
                 : ""}
             </span>
             {plan.soort === "grondplan" ? (
-              <Link className="knop omzetknop" href={huispad(huis.id, `/plannen/${plan.id}/omzetten?versie=${getoond.id}`)}>
+              <Link className={buttonVariants({ className: "ml-auto" })} href={huispad(huis.id, `/plannen/${plan.id}/omzetten?versie=${getoond.id}`)}>
                 {omzettingVan.has(getoond.id) ? (oud(getoond.id) ? "Opnieuw omzetten" : "Ruimtes nakijken") : "Omzetten naar ruimtes"}
               </Link>
             ) : null}
             {plan.soort === "grondplan" && plan.verdieping_id && omzettingVan.has(getoond.id) ? (
-              <Link className="knop stil" href={huispad(huis.id, `/3d/verbeteren?verdieping=${plan.verdieping_id}`)}>
+              <Link className={buttonVariants({ variant: "outline" })} href={huispad(huis.id, `/3d/verbeteren?verdieping=${plan.verdieping_id}`)}>
                 Muren, ramen en deuren verbeteren
               </Link>
             ) : null}
           </div>
-          <ViewerLader
-            key={getoond.id}
-            huisId={huis.id}
-            versieId={getoond.id}
-            bestandId={getoond.bestand_id}
-            pagina={getoond.pagina}
-          />
+          <div className="oud min-w-0">
+            <ViewerLader
+              key={getoond.id}
+              huisId={huis.id}
+              versieId={getoond.id}
+              bestandId={getoond.bestand_id}
+              pagina={getoond.pagina}
+            />
+          </div>
         </section>
       ) : (
-        <div className="kaart">
-          <p className="leeg">Dit plan heeft nog geen versie. Laad hieronder de PDF van de architect op.</p>
-        </div>
+        <Paneel>
+          <Leeg>Dit plan heeft nog geen versie. Laad hieronder de PDF van de architect op.</Leeg>
+        </Paneel>
       )}
 
       {plan.versies.length > 0 ? (
-        <>
-          <h2>Versies</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Versie</th>
-                  <th>Datum</th>
-                  <th className="getal">Blad</th>
-                  <th>Bestand</th>
-                  <th>Opgeladen</th>
-                  {plan.soort === "grondplan" ? <th>Ruimtes</th> : null}
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[...plan.versies].reverse().map((versie) => {
-                  const bestand = bestandVan.get(versie.bestand_id);
-                  return (
-                    <tr key={versie.id}>
-                      <td data-label="Versie">
-                        {versie.id === getoond?.id ? (
-                          <strong>{versie.label}</strong>
-                        ) : (
-                          <Link href={huispad(huis.id, `/plannen/${plan.id}?versie=${versie.id}`)}>{versie.label}</Link>
-                        )}
-                      </td>
-                      <td data-label="Datum">{versie.datum ? datum(versie.datum) : "—"}</td>
-                      <td data-label="Blad" className="getal">
-                        {versie.pagina}
-                      </td>
-                      <td data-label="Bestand">
-                        {bestand
-                          ? `${bestand.oorspronkelijke_naam}${bestand.grootte_bytes ? ` · ${leesbareGrootte(bestand.grootte_bytes)}` : ""}`
-                          : "—"}
-                      </td>
-                      <td data-label="Opgeladen">{datumTijd(versie.created_at)}</td>
-                      {plan.soort === "grondplan" ? (
-                        <td data-label="Ruimtes">
-                          <Link href={huispad(huis.id, `/plannen/${plan.id}/omzetten?versie=${versie.id}`)}>
-                            {omzettingVan.has(versie.id) ? (oud(versie.id) ? "opnieuw omzetten" : "bevestigd") : "omzetten"}
-                          </Link>
-                        </td>
-                      ) : null}
-                      <td>
-                        <div className="knoppenrij">
-                          <form action={downloadVersieActie.bind(null, huis.id)}>
-                            <input type="hidden" name="versie_id" value={versie.id} />
-                            <button type="submit" className="stil">
-                              Downloaden
-                            </button>
-                          </form>
-                          <form action={verwijderVersieActie.bind(null, huis.id)}>
-                            <input type="hidden" name="versie_id" value={versie.id} />
-                            <input type="hidden" name="plan_id" value={plan.id} />
-                            <BevestigKnop vraag={`Versie ${versie.label} verwijderen?`}>Verwijderen</BevestigKnop>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <Paneel titel="Versies" id="versies">
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Versie</Kopcel>
+                <Kopcel>Datum</Kopcel>
+                <Kopcel getal>Blad</Kopcel>
+                <Kopcel>Bestand</Kopcel>
+                <Kopcel>Opgeladen</Kopcel>
+                {plan.soort === "grondplan" ? <Kopcel>Ruimtes</Kopcel> : null}
+                <Kopcel smal />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
+              {[...plan.versies].reverse().map((versie) => {
+                const bestand = bestandVan.get(versie.bestand_id);
+                return (
+                  <Rij key={versie.id}>
+                    <Cel>
+                      {versie.id === getoond?.id ? (
+                        <strong>{versie.label}</strong>
+                      ) : (
+                        <Link href={huispad(huis.id, `/plannen/${plan.id}?versie=${versie.id}`)} className="font-medium underline underline-offset-2">
+                          {versie.label}
+                        </Link>
+                      )}
+                    </Cel>
+                    <Cel>{versie.datum ? datum(versie.datum) : "—"}</Cel>
+                    <Cel getal>{versie.pagina}</Cel>
+                    <Cel>
+                      {bestand
+                        ? `${bestand.oorspronkelijke_naam}${bestand.grootte_bytes ? ` · ${leesbareGrootte(bestand.grootte_bytes)}` : ""}`
+                        : "—"}
+                    </Cel>
+                    <Cel>{datumTijd(versie.created_at)}</Cel>
+                    {plan.soort === "grondplan" ? (
+                      <Cel>
+                        <Link href={huispad(huis.id, `/plannen/${plan.id}/omzetten?versie=${versie.id}`)} className="underline underline-offset-2">
+                          {omzettingVan.has(versie.id) ? (oud(versie.id) ? "opnieuw omzetten" : "bevestigd") : "omzetten"}
+                        </Link>
+                      </Cel>
+                    ) : null}
+                    <Cel smal>
+                      <div className="flex items-center gap-2">
+                        <form action={downloadVersieActie.bind(null, huis.id)}>
+                          <input type="hidden" name="versie_id" value={versie.id} />
+                          <Button type="submit" variant="outline" size="sm">
+                            Downloaden
+                          </Button>
+                        </form>
+                        <form action={verwijderVersieActie.bind(null, huis.id)}>
+                          <input type="hidden" name="versie_id" value={versie.id} />
+                          <input type="hidden" name="plan_id" value={plan.id} />
+                          <Bevestigknop vraag={`Versie ${versie.label} verwijderen?`} size="sm">
+                            Verwijderen
+                          </Bevestigknop>
+                        </form>
+                      </div>
+                    </Cel>
+                  </Rij>
+                );
+              })}
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       ) : null}
 
-      <h2>Nieuwe versie</h2>
+      {/* De titel "Nieuwe versie" staat in het paneel van NieuweVersie zelf. */}
       <NieuweVersie
         huisId={huis.id}
         planId={plan.id}
@@ -201,67 +209,59 @@ export default async function Plandetail({
         }))}
       />
 
-      <details className="kaart" style={{ marginTop: 28 }}>
-        <summary>
-          <strong>Plan wijzigen of verwijderen</strong>
-        </summary>
-        <form action={wijzigPlanActie.bind(null, huis.id)} style={{ marginTop: 14 }}>
-          <input type="hidden" name="id" value={plan.id} />
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="titel">Titel</label>
-              <input id="titel" name="titel" defaultValue={plan.titel} required />
-            </div>
-            <div>
-              <label htmlFor="soort">Soort</label>
-              <select id="soort" name="soort" defaultValue={plan.soort}>
-                {SOORTEN_PLAN.map((s) => (
-                  <option key={s} value={s}>
-                    {PLANNAMEN[s]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="gebouw_id">Gebouw</label>
-              <select id="gebouw_id" name="gebouw_id" defaultValue={plan.gebouw_id ?? ""}>
-                {gebouwen.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.naam}
-                  </option>
-                ))}
-                <option value="">Hele project</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="verdieping_id">Verdieping</label>
-              <select id="verdieping_id" name="verdieping_id" defaultValue={plan.verdieping_id ?? ""}>
-                <option value="">Geen</option>
-                {sorteerVerdiepingen(verdiepingen, gebouwen).map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {verdiepingNaam(v, gebouwen)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="veldenrij">
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label htmlFor="opmerking">Opmerking</label>
-              <input id="opmerking" name="opmerking" defaultValue={plan.opmerking ?? ""} />
-            </div>
-          </div>
-          <div className="knoppenrij">
-            <button type="submit">Bewaren</button>
-            <BevestigKnop
-              vraag={`"${plan.titel}" en alle versies verwijderen? Dat kan niet ongedaan gemaakt worden.`}
-              formAction={verwijderPlanActie.bind(null, huis.id)}
-            >
-              Plan en alle versies verwijderen
-            </BevestigKnop>
-          </div>
-        </form>
-      </details>
-    </>
+      <Paneel>
+        <Uitklap titel="Plan wijzigen of verwijderen">
+          <form action={wijzigPlanActie.bind(null, huis.id)} className="flex flex-col gap-3">
+            <input type="hidden" name="id" value={plan.id} />
+            <Veldenrij>
+              <Veld naam="Titel" voor="titel">
+                <Input id="titel" name="titel" defaultValue={plan.titel} required />
+              </Veld>
+              <Veld naam="Soort" voor="soort">
+                <NativeSelect id="soort" name="soort" defaultValue={plan.soort}>
+                  {SOORTEN_PLAN.map((s) => (
+                    <NativeSelectOption key={s} value={s}>
+                      {PLANNAMEN[s]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+              <Veld naam="Gebouw" voor="gebouw_id">
+                <NativeSelect id="gebouw_id" name="gebouw_id" defaultValue={plan.gebouw_id ?? ""}>
+                  {gebouwen.map((g) => (
+                    <NativeSelectOption key={g.id} value={g.id}>
+                      {g.naam}
+                    </NativeSelectOption>
+                  ))}
+                  <NativeSelectOption value="">Hele project</NativeSelectOption>
+                </NativeSelect>
+              </Veld>
+              <Veld naam="Verdieping" voor="verdieping_id">
+                <NativeSelect id="verdieping_id" name="verdieping_id" defaultValue={plan.verdieping_id ?? ""}>
+                  <NativeSelectOption value="">Geen</NativeSelectOption>
+                  {sorteerVerdiepingen(verdiepingen, gebouwen).map((v) => (
+                    <NativeSelectOption key={v.id} value={v.id}>
+                      {verdiepingNaam(v, gebouwen)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+            </Veldenrij>
+            <Veld naam="Opmerking" voor="opmerking">
+              <Input id="opmerking" name="opmerking" defaultValue={plan.opmerking ?? ""} />
+            </Veld>
+            <Knoppenrij>
+              <Button type="submit">Bewaren</Button>
+              <Bevestigknop
+                vraag={`"${plan.titel}" en alle versies verwijderen? Dat kan niet ongedaan gemaakt worden.`}
+                formAction={verwijderPlanActie.bind(null, huis.id)}
+              >
+                Plan en alle versies verwijderen
+              </Bevestigknop>
+            </Knoppenrij>
+          </form>
+        </Uitklap>
+      </Paneel>
+    </Pagina>
   );
 }

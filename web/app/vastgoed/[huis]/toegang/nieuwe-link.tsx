@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Melding } from "@/components/jandra/melding";
+import { Knoppenrij, Leeg, Paneel, Veld, Veldenrij, Vinkveld } from "@/components/jandra/paneel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RECHTNAMEN, standaardRechten, type RechtLink } from "@/lib/bouw/linkregels";
 import { PARTIJNAMEN, type SoortPartij } from "@/lib/bouw/types";
 
@@ -68,80 +73,80 @@ export function NieuweLink({
       `${groet}\n\nMet deze persoonlijke link kan je ${rechten.map((recht) => RECHTNAMEN[recht].toLowerCase()).join(", ")}:\n\n${gemaakt.url}\n\nDe link werkt tot ${geldig}. Deel hem niet met anderen.\n\nGroeten,\n${afzender}`,
     )}`;
     return (
-      <div className="kaart">
-        <p>
-          <strong>De link voor {gemaakt.partij.naam}</strong>, geldig tot {geldig}:
-        </p>
-        <input readOnly value={gemaakt.url} onFocus={(g) => g.currentTarget.select()} aria-label="De link" />
-        <div className="melding let-op" style={{ marginTop: 10 }}>
-          Kopieer of mail hem nu: de app bewaart hem niet, en toont hem niet nog eens. Kwijt? Trek hem in en maak een
-          nieuwe.
+      <Paneel>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            <strong>De link voor {gemaakt.partij.naam}</strong>, geldig tot {geldig}:
+          </p>
+          <Input readOnly value={gemaakt.url} onFocus={(g) => g.currentTarget.select()} aria-label="De link" />
+          <Melding soort="let-op">
+            Kopieer of mail hem nu: de app bewaart hem niet, en toont hem niet nog eens. Kwijt? Trek hem in en maak een
+            nieuwe.
+          </Melding>
+          <Knoppenrij>
+            <Button
+              type="button"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(gemaakt.url)
+                  .then(() => setGekopieerd(true))
+                  .catch(() => setFout("Kopiëren lukt niet in deze browser; selecteer de link en kopieer hem zelf."))
+              }
+            >
+              {gekopieerd ? "Gekopieerd" : "Kopiëren"}
+            </Button>
+            <a className={buttonVariants({ variant: "outline", className: "h-auto min-h-10 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]" })} href={mail}>
+              Mailen{gemaakt.partij.email ? ` naar ${gemaakt.partij.email}` : ""}
+            </a>
+            <Button type="button" variant="outline" onClick={() => setGemaakt(null)}>
+              Klaar
+            </Button>
+          </Knoppenrij>
+          {fout ? <Melding soort="fout">{fout}</Melding> : null}
         </div>
-        <div className="knoppenrij" style={{ marginTop: 10 }}>
-          <button
-            type="button"
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(gemaakt.url)
-                .then(() => setGekopieerd(true))
-                .catch(() => setFout("Kopiëren lukt niet in deze browser; selecteer de link en kopieer hem zelf."))
-            }
-          >
-            {gekopieerd ? "Gekopieerd" : "Kopiëren"}
-          </button>
-          <a className="knop stil" href={mail}>
-            Mailen{gemaakt.partij.email ? ` naar ${gemaakt.partij.email}` : ""}
-          </a>
-          <button type="button" className="stil" onClick={() => setGemaakt(null)}>
-            Klaar
-          </button>
-        </div>
-        {fout ? <div className="melding fout">{fout}</div> : null}
-      </div>
+      </Paneel>
     );
   }
 
   if (partijen.length === 0) {
     return (
-      <div className="kaart">
-        <p className="leeg">Voeg eerst de architect toe bij de partijen.</p>
-      </div>
+      <Paneel>
+        <Leeg>Voeg eerst de architect toe bij de partijen.</Leeg>
+      </Paneel>
     );
   }
 
   return (
-    <div className="kaart">
-      <div className="veldenrij">
-        <div>
-          <label htmlFor="link-partij">Voor</label>
-          <select
-            id="link-partij"
-            value={partijId}
-            disabled={bezig}
-            onChange={(g) => {
-              const gekozen = partijen.find((p) => p.id === Number(g.currentTarget.value));
-              setPartijId(Number(g.currentTarget.value));
-              if (gekozen) setRechten(standaard(gekozen.soort));
-            }}
-          >
-            {partijen.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.naam} ({PARTIJNAMEN[p.soort].toLowerCase()})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="link-tot">Werkt tot en met</label>
-          <input id="link-tot" type="date" value={tot} disabled={bezig} onChange={(g) => setTot(g.currentTarget.value)} />
-        </div>
-      </div>
-      <fieldset className="keuzerij">
-        <legend>Wat de link mag</legend>
-        {mogelijk.map((recht) => (
-          <label key={recht} className="keuzevak">
-            <input
-              type="checkbox"
+    <Paneel>
+      <div className="flex flex-col gap-3">
+        <Veldenrij>
+          <Veld naam="Voor" voor="link-partij">
+            <NativeSelect
+              id="link-partij"
+              value={partijId}
+              disabled={bezig}
+              onChange={(g) => {
+                const gekozen = partijen.find((p) => p.id === Number(g.currentTarget.value));
+                setPartijId(Number(g.currentTarget.value));
+                if (gekozen) setRechten(standaard(gekozen.soort));
+              }}
+            >
+              {partijen.map((p) => (
+                <NativeSelectOption key={p.id} value={p.id}>
+                  {p.naam} ({PARTIJNAMEN[p.soort].toLowerCase()})
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Veld>
+          <Veld naam="Werkt tot en met" voor="link-tot">
+            <Input id="link-tot" type="date" value={tot} disabled={bezig} onChange={(g) => setTot(g.currentTarget.value)} />
+          </Veld>
+        </Veldenrij>
+        <fieldset className="m-0 flex min-w-0 flex-col p-0">
+          <legend className="mb-1 p-0 text-sm font-semibold">Wat de link mag</legend>
+          {mogelijk.map((recht) => (
+            <Vinkveld
+              key={recht}
               checked={rechten.includes(recht)}
               disabled={bezig}
               onChange={(g) => {
@@ -151,17 +156,18 @@ export function NieuweLink({
                   aan ? mogelijk.filter((r) => r === recht || huidig.includes(r)) : huidig.filter((r) => r !== recht),
                 );
               }}
-            />
-            {RECHTNAMEN[recht]}
-          </label>
-        ))}
-      </fieldset>
-      <div className="knoppenrij" style={{ marginTop: 12 }}>
-        <button type="button" disabled={bezig} onClick={() => void maak()}>
-          {bezig ? "Bezig…" : "Maak de link"}
-        </button>
+            >
+              {RECHTNAMEN[recht]}
+            </Vinkveld>
+          ))}
+        </fieldset>
+        <Knoppenrij>
+          <Button type="button" disabled={bezig} onClick={() => void maak()}>
+            {bezig ? "Bezig…" : "Maak de link"}
+          </Button>
+        </Knoppenrij>
+        {fout ? <Melding soort="fout">{fout}</Melding> : null}
       </div>
-      {fout ? <div className="melding fout">{fout}</div> : null}
-    </div>
+    </Paneel>
   );
 }

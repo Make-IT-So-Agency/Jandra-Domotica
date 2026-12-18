@@ -1,6 +1,10 @@
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Leeg, Pagina, Paginakop, Paneel } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { vereistHuis } from "@/lib/bouw/huistoegang";
 import { datum as leesDatum, id as leesId } from "@/lib/bouw/invoer";
 import { vandaag } from "@/lib/bouw/kalender";
@@ -11,7 +15,6 @@ import { lijstWerffotos, type Werffoto } from "@/lib/bouw/werf-opslag";
 import { magBouwZien } from "@/lib/rollen";
 import { vereistGebruiker } from "@/lib/toegang";
 
-import { Melding } from "@/components/bouw/melding";
 import { Galerij } from "./galerij";
 import { Werffotoknop } from "./werffotoknop";
 import { Werfmenu } from "./werfmenu";
@@ -41,10 +44,10 @@ export default async function Werfpagina({
     [plaatsen, fotos] = await Promise.all([laadPlaatsen(huis.id), lijstWerffotos(huis.id, ruimteId ? { ruimteId } : {})]);
   } catch (fout) {
     return (
-      <>
-        <h1>Werf</h1>
-        <div className="melding fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</div>
-      </>
+      <Pagina breed>
+        <Paginakop titel="Werf" />
+        <Melding soort="fout">{fout instanceof Error ? fout.message : "Lezen mislukt."}</Melding>
+      </Pagina>
     );
   }
 
@@ -62,52 +65,50 @@ export default async function Werfpagina({
     huispad(huis.id, `/werf?${[ruimteId ? `ruimte=${ruimteId}` : "", extra].filter(Boolean).join("&")}`);
 
   return (
-    <>
-      <h1>Werf</h1>
-      <p className="inleiding">
-        Foto&apos;s van de werf, per dag en per ruimte. Neem ze vóór alles dichtgaat: later wil je weten waar de
-        leidingen in de muur en de vloer zitten.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Werf"
+        onder="Foto's van de werf, per dag en per ruimte. Neem ze vóór alles dichtgaat: later wil je weten waar de leidingen in de muur en de vloer zitten."
+      />
 
       <Werfmenu huisId={huis.id} actief="/werf" />
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       <Werffotoknop huisId={huis.id} groepen={groepen} standaardRuimte={ruimteId} />
 
-      <form method="get" className="knoppenrij filter" style={{ margin: "16px 0" }}>
-        <label htmlFor="filter-ruimte" className="hulp">
+      <form method="get" className="flex flex-wrap items-center gap-2">
+        <label htmlFor="filter-ruimte" className="text-xs text-muted-foreground">
           Toon
         </label>
-        <select id="filter-ruimte" name="ruimte" defaultValue={ruimteId ?? ""}>
-          <option value="">alle foto&apos;s</option>
+        <NativeSelect id="filter-ruimte" name="ruimte" defaultValue={ruimteId ?? ""} className="min-w-44">
+          <NativeSelectOption value="">alle foto&apos;s</NativeSelectOption>
           {groepen
             .filter((groep) => groep.ruimtes.length > 0)
             .map((groep) => (
-              <optgroup key={groep.id} label={groep.naam}>
+              <NativeSelectOptGroup key={groep.id} label={groep.naam}>
                 {groep.ruimtes.map((r) => (
-                  <option key={r.id} value={r.id}>
+                  <NativeSelectOption key={r.id} value={r.id}>
                     {r.naam}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </optgroup>
+              </NativeSelectOptGroup>
             ))}
-        </select>
-        <button type="submit" className="stil">
+        </NativeSelect>
+        <Button type="submit" variant="outline">
           Toon
-        </button>
+        </Button>
       </form>
 
       {getoond.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">
-            {ruimteId ? `Nog geen foto's van ${ruimtenaam(ruimteId) ?? "deze ruimte"}.` : "Nog geen foto's."}
-          </p>
-        </div>
+        <Paneel>
+          <Leeg>{ruimteId ? `Nog geen foto's van ${ruimtenaam(ruimteId) ?? "deze ruimte"}.` : "Nog geen foto's."}</Leeg>
+        </Paneel>
       ) : (
         getoond.map((dag) => (
-          <section key={dag.dag}>
-            <h2>
-              {dagkop(dag.dag, nu)} <span className="hulp">{dag.fotos.length === 1 ? "1 foto" : `${dag.fotos.length} foto's`}</span>
+          <section key={dag.dag} className="flex flex-col gap-2">
+            <h2 className="mt-2 font-heading text-lg leading-tight font-semibold">
+              {dagkop(dag.dag, nu)}{" "}
+              <span className="font-sans text-xs font-normal text-muted-foreground">{dag.fotos.length === 1 ? "1 foto" : `${dag.fotos.length} foto's`}</span>
             </h2>
             <Galerij huisId={huis.id} fotos={dag.fotos} urls={urls} ruimtenaam={ruimtenaam} />
           </section>
@@ -115,15 +116,19 @@ export default async function Werfpagina({
       )}
 
       {dagen.length > DAGEN_PER_PAGINA ? (
-        <p>
-          <Link href={filter(`voor=${getoond.at(-1)!.dag}`)}>Oudere foto&apos;s →</Link>
+        <p className="text-sm">
+          <Link href={filter(`voor=${getoond.at(-1)!.dag}`)} className="font-medium underline underline-offset-2">
+            Oudere foto&apos;s →
+          </Link>
         </p>
       ) : null}
       {voorDag ? (
-        <p>
-          <Link href={filter("")}>← De laatste foto&apos;s</Link>
+        <p className="text-sm">
+          <Link href={filter("")} className="font-medium underline underline-offset-2">
+            ← De laatste foto&apos;s
+          </Link>
         </p>
       ) : null}
-    </>
+    </Pagina>
   );
 }
