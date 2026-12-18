@@ -18,7 +18,11 @@ import { fotoUrls, laadPlaatsen, ruimtenaamIn } from "@/lib/bouw/werf-laden";
 import { lijstOpleverpunten, lijstWerffotos } from "@/lib/bouw/werf-opslag";
 import { datum, datumTijd } from "@/lib/format";
 
-import { Melding } from "@/components/bouw/melding";
+import { Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tussenkop, Uitklap } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 import { meldHersteldActie } from "./acties";
 import { GeldInzenden } from "./geld-inzenden";
@@ -46,12 +50,12 @@ export default async function Externepagina({
   const huis = externe ? await leesHuis(externe.huisId).catch(() => null) : null;
   if (!externe || !huis) {
     return (
-      <>
-        <h1>Deze link werkt niet</h1>
-        <div className="kaart">
-          <p>Deze link is verlopen, ingetrokken of onvolledig. Vraag een nieuwe aan bij wie hem stuurde.</p>
-        </div>
-      </>
+      <Pagina>
+        <Paginakop titel="Deze link werkt niet" />
+        <Paneel>
+          <p className="text-sm">Deze link is verlopen, ingetrokken of onvolledig. Vraag een nieuwe aan bij wie hem stuurde.</p>
+        </Paneel>
+      </Pagina>
     );
   }
 
@@ -61,14 +65,18 @@ export default async function Externepagina({
   const nu = vandaag();
 
   return (
-    <>
-      <h1>{externe.projectnaam ?? "Ons bouwproject"}</h1>
-      <p className="inleiding">
-        Welkom, {externe.partijnaam}. Deze persoonlijke link werkt tot {datum(externe.vervaltOp)}. Deel hem niet: wie
-        hem heeft, ziet wat jij hier ziet.
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel={externe.projectnaam ?? "Ons bouwproject"}
+        onder={
+          <span>
+            Welkom, {externe.partijnaam}. Deze persoonlijke link werkt tot {datum(externe.vervaltOp)}. Deel hem niet: wie
+            hem heeft, ziet wat jij hier ziet.
+          </span>
+        }
+      />
 
-      <Melding soort={soort} melding={melding} />
+      <Urlmelding soort={soort} melding={melding} />
 
       {mag("oplevering") ? <Oplevering huisId={huis.id} token={token} partijId={externe.partijId} /> : null}
       {mag("inzenden") ? <Insturen huisId={huis.id} token={token} linkId={externe.linkId} /> : null}
@@ -85,7 +93,7 @@ export default async function Externepagina({
       {mag("keuzes") ? <Keuzes huisId={huis.id} partijnamen={partijnamen} /> : null}
       {mag("planning") ? <Planning huisId={huis.id} partijnamen={partijnamen} vandaag={nu} /> : null}
       {mag("wensenlijst") ? <Wensenlijst huis={huis} token={token} /> : null}
-    </>
+    </Pagina>
   );
 }
 
@@ -95,27 +103,23 @@ async function Insturen({ huisId, token, linkId }: { huisId: number; token: stri
     (await leesBestanden(huisId, eerder.map((inzending) => inzending.bestand_id))).map((b) => [b.id, b]),
   );
   return (
-    <section>
-      <h2>Insturen</h2>
-      <p className="hulp">
-        Een nieuw dossier of een plan, als PDF tot 50 MB. Het komt bij ons binnen; wij lezen het in.
-      </p>
+    <Paneel titel="Insturen" id="insturen" uitleg="Een nieuw dossier of een plan, als PDF tot 50 MB. Het komt bij ons binnen; wij lezen het in.">
       <Inzenden token={token} />
       {eerder.length > 0 ? (
-        <ul className="wijzigingen">
+        <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-sm">
           {eerder.map((inzending) => {
             const bestand = bestanden.get(inzending.bestand_id);
             return (
               <li key={inzending.id}>
                 {datumTijd(inzending.created_at)}: {bestand?.oorspronkelijke_naam ?? "bestand"}
                 {bestand?.grootte_bytes ? ` (${leesbareGrootte(bestand.grootte_bytes)})` : ""}
-                <span className="hulp"> · {INZENDSTATUS[inzending.status]}</span>
+                <span className="text-xs text-muted-foreground"> · {INZENDSTATUS[inzending.status]}</span>
               </li>
             );
           })}
         </ul>
       ) : null}
-    </section>
+    </Paneel>
   );
 }
 
@@ -147,25 +151,29 @@ async function GeldInsturen({
   );
   const welke = soorten.length === 2 ? "Een offerte of factuur" : soorten[0] === "offerte" ? "Een offerte" : "Een factuur";
   return (
-    <section>
-      <h2>{soorten.length === 2 ? "Offertes en facturen" : soorten[0] === "offerte" ? "Offertes" : "Facturen"}</h2>
-      <p className="hulp">
-        {welke} als PDF tot 20 MB, met het bedrag inclusief btw. Het komt bij ons binnen; wij boeken het in.
-        {soorten.includes("factuur") ? " Zonder vervaldag rekenen we 30 dagen na de factuurdatum." : ""}
-      </p>
+    <Paneel
+      titel={soorten.length === 2 ? "Offertes en facturen" : soorten[0] === "offerte" ? "Offertes" : "Facturen"}
+      id="offertes-en-facturen"
+      uitleg={
+        <>
+          {welke} als PDF tot 20 MB, met het bedrag inclusief btw. Het komt bij ons binnen; wij boeken het in.
+          {soorten.includes("factuur") ? " Zonder vervaldag rekenen we 30 dagen na de factuurdatum." : ""}
+        </>
+      }
+    >
       <GeldInzenden token={token} soorten={soorten} vandaag={nu} />
       {eerder.length > 0 ? (
-        <ul className="wijzigingen">
+        <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-sm">
           {eerder.map((inzending) => (
             <li key={inzending.id}>
               {datumTijd(inzending.created_at)}: {inzending.soort === "offerte" ? "offerte" : `factuur${inzending.nummer ? ` ${inzending.nummer}` : ""}`}
               {inzending.bedrag !== null ? ` van ${euroBedrag(inzending.bedrag)}` : ""}
-              <span className="hulp"> · {geldstand(inzending, betaald)}</span>
+              <span className="text-xs text-muted-foreground"> · {geldstand(inzending, betaald)}</span>
             </li>
           ))}
         </ul>
       ) : null}
-    </section>
+    </Paneel>
   );
 }
 
@@ -188,12 +196,12 @@ async function Oplevering({ huisId, token, partijId }: { huisId: number; token: 
     const eigen = fotos.filter((foto) => foto.opleverpunt_id === puntId);
     if (eigen.length === 0) return null;
     return (
-      <ul className="galerij">
+      <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
         {eigen.map((foto) => (
           <li key={foto.id}>
-            <a href={groot.get(foto.id) ?? klein.get(foto.id)} target="_blank" rel="noopener noreferrer">
+            <a href={groot.get(foto.id) ?? klein.get(foto.id)} target="_blank" rel="noopener noreferrer" className="block">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={klein.get(foto.id)} alt={foto.onderschrift ?? "Foto van het punt"} loading="lazy" />
+              <img src={klein.get(foto.id)} alt={foto.onderschrift ?? "Foto van het punt"} loading="lazy" className="aspect-square w-full rounded-lg border bg-vlak object-cover" />
             </a>
           </li>
         ))}
@@ -202,59 +210,64 @@ async function Oplevering({ huisId, token, partijId }: { huisId: number; token: 
   };
 
   return (
-    <section id="oplevering">
-      <h2>Opleverpunten</h2>
-      <p className="hulp">
-        Wat nog hersteld moet worden. Meld het als het in orde is; wij kijken het daarna na.
-      </p>
-      {teDoen.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Niets meer te herstellen. Dank je!</p>
-        </div>
-      ) : (
-        <ol className="opleverpunten">
-          {teDoen.map((punt) => (
-            <li key={punt.id} className="kaart">
-              <strong>{punt.titel}</strong>
-              <p className="hulp">{[ruimtenaam(punt.ruimte_id), RONDENAMEN[punt.ronde]].filter(Boolean).join(" · ")}</p>
-              {punt.omschrijving ? <p>{punt.omschrijving}</p> : null}
-              {punt.herstelopmerking ? <p className="hulp">&quot;{punt.herstelopmerking}&quot;</p> : null}
-              <Fotos puntId={punt.id} />
-              <form action={actie} className="knoppenrij" style={{ marginTop: 8 }}>
-                <input type="hidden" name="punt_id" value={punt.id} />
-                <input name="opmerking" aria-label="Wat heb je gedaan" placeholder="Wat heb je gedaan? (mag leeg)" maxLength={1000} />
-                <button type="submit">Hersteld</button>
-              </form>
-            </li>
-          ))}
-        </ol>
-      )}
-      {nakijken.length > 0 ? (
-        <>
-          <h3>Wij kijken het na</h3>
-          <ul className="wijzigingen">
-            {nakijken.map((punt) => (
-              <li key={punt.id}>
-                {punt.titel}
-                {punt.hersteld_op ? <span className="hulp"> · hersteld gemeld {datumTijd(punt.hersteld_op)}</span> : null}
+    <Paneel titel="Opleverpunten" id="oplevering" uitleg="Wat nog hersteld moet worden. Meld het als het in orde is; wij kijken het daarna na.">
+      <div className="flex flex-col gap-3">
+        {teDoen.length === 0 ? (
+          <Leeg>Niets meer te herstellen. Dank je!</Leeg>
+        ) : (
+          <ol className="flex flex-col gap-3">
+            {teDoen.map((punt) => (
+              <li key={punt.id} className="flex flex-col gap-1 rounded-xl border bg-vlak p-3">
+                <strong className="font-heading text-[0.95rem] leading-snug font-semibold">{punt.titel}</strong>
+                <Hulp>{[ruimtenaam(punt.ruimte_id), RONDENAMEN[punt.ronde]].filter(Boolean).join(" · ")}</Hulp>
+                {punt.omschrijving ? <p className="text-sm">{punt.omschrijving}</p> : null}
+                {punt.herstelopmerking ? <Hulp>&quot;{punt.herstelopmerking}&quot;</Hulp> : null}
+                <Fotos puntId={punt.id} />
+                <form action={actie} className="mt-2 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="punt_id" value={punt.id} />
+                  <Input
+                    name="opmerking"
+                    aria-label="Wat heb je gedaan"
+                    placeholder="Wat heb je gedaan? (mag leeg)"
+                    maxLength={1000}
+                    className="w-auto flex-[1_1_220px]"
+                  />
+                  <Button type="submit">Hersteld</Button>
+                </form>
               </li>
             ))}
-          </ul>
-        </>
-      ) : null}
-      {inOrde.length > 0 ? (
-        <details>
-          <summary className="hulp">
-            {STATUSNAMEN_OPLEVERPUNT.gecontroleerd}: {inOrde.length}
-          </summary>
-          <ul className="wijzigingen">
-            {inOrde.map((punt) => (
-              <li key={punt.id}>{punt.titel}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-    </section>
+          </ol>
+        )}
+        {nakijken.length > 0 ? (
+          <>
+            <h3 className="font-heading text-base font-semibold">Wij kijken het na</h3>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+              {nakijken.map((punt) => (
+                <li key={punt.id}>
+                  {punt.titel}
+                  {punt.hersteld_op ? <span className="text-xs text-muted-foreground"> · hersteld gemeld {datumTijd(punt.hersteld_op)}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {inOrde.length > 0 ? (
+          <Uitklap
+            titel={
+              <>
+                {STATUSNAMEN_OPLEVERPUNT.gecontroleerd}: {inOrde.length}
+              </>
+            }
+          >
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+              {inOrde.map((punt) => (
+                <li key={punt.id}>{punt.titel}</li>
+              ))}
+            </ul>
+          </Uitklap>
+        ) : null}
+      </div>
+    </Paneel>
   );
 }
 
@@ -278,56 +291,56 @@ async function Plannen({ huisId, token }: { huisId: number; token: string }) {
   const gebouwnaam = (gebouwId: number | null) => gebouwen.find((gebouw) => gebouw.id === gebouwId)?.naam ?? "Hele project";
 
   return (
-    <section>
-      <h2>Plannen</h2>
+    <Paneel titel="Plannen" id="plannen">
       {metVersie.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen plannen.</p>
-        </div>
+        <Leeg>Nog geen plannen.</Leeg>
       ) : (
         <>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Gebouw</th>
-                  <th>Laatste versie</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {metVersie.map((plan) => {
-                  const laatste = plan.versies.at(-1)!;
-                  return (
-                    <tr key={plan.id}>
-                      <td data-label="Plan">
-                        {plan.titel}
-                        <div className="hulp">{PLANNAMEN[plan.soort]}</div>
-                      </td>
-                      <td data-label="Gebouw">{gebouwnaam(plan.gebouw_id)}</td>
-                      <td data-label="Laatste versie">
-                        {laatste.label}
-                        {laatste.datum ? <span className="hulp"> · {datum(laatste.datum)}</span> : null}
-                      </td>
-                      <td>
-                        <a href={`/extern/${token}/bestand/${laatste.bestand_id}`} target="_blank" rel="noreferrer">
-                          Openen
-                        </a>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="hulp">
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Plan</Kopcel>
+                <Kopcel>Gebouw</Kopcel>
+                <Kopcel>Laatste versie</Kopcel>
+                <Kopcel />
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
+              {metVersie.map((plan) => {
+                const laatste = plan.versies.at(-1)!;
+                return (
+                  <Rij key={plan.id}>
+                    <Cel loopt>
+                      {plan.titel}
+                      <div className="text-xs text-muted-foreground">{PLANNAMEN[plan.soort]}</div>
+                    </Cel>
+                    <Cel>{gebouwnaam(plan.gebouw_id)}</Cel>
+                    <Cel>
+                      {laatste.label}
+                      {laatste.datum ? <span className="text-xs text-muted-foreground"> · {datum(laatste.datum)}</span> : null}
+                    </Cel>
+                    <Cel smal>
+                      <a
+                        href={`/extern/${token}/bestand/${laatste.bestand_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-primary underline underline-offset-2"
+                      >
+                        Openen
+                      </a>
+                    </Cel>
+                  </Rij>
+                );
+              })}
+            </Tabelromp>
+          </Tabel>
+          <Hulp className="mt-3">
             Openen toont het hele dossier waar dat blad in zit
             {dossiers.size > 1 ? ` (${dossiers.size} dossiers in totaal)` : ""}.
-          </p>
+          </Hulp>
         </>
       )}
-    </section>
+    </Paneel>
   );
 }
 
@@ -336,47 +349,42 @@ async function Keuzes({ huisId, partijnamen }: { huisId: number; partijnamen: Ma
   const beslist = keuzes.filter((keuze) => keuze.gekozen_optie_id !== null);
   const open = keuzes.filter((keuze) => keuze.gekozen_optie_id === null);
   return (
-    <section>
-      <h2>Keuzes</h2>
+    <Paneel titel="Keuzes" id="keuzes">
       {beslist.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog niets definitief gekozen.</p>
-        </div>
+        <Leeg>Nog niets definitief gekozen.</Leeg>
       ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Wat</th>
-                <th>Gekozen</th>
-                <th>Leverancier</th>
-              </tr>
-            </thead>
-            <tbody>
-              {beslist.map((keuze) => {
-                const optie = opties.find((o) => o.id === keuze.gekozen_optie_id);
-                return (
-                  <tr key={keuze.id}>
-                    <td data-label="Wat">
-                      {keuze.titel}
-                      <div className="hulp">{CATEGORIENAMEN_KEUZE[keuze.categorie]}</div>
-                    </td>
-                    <td data-label="Gekozen">
-                      {optie?.kleur ? <span className="kleurbolletje" style={{ background: optie.kleur }} aria-hidden="true" /> : null}
-                      {optie?.naam ?? "—"}
-                    </td>
-                    <td data-label="Leverancier">{optie?.leverancier_id ? (partijnamen.get(optie.leverancier_id) ?? "—") : "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Tabel>
+          <Tabelkop>
+            <Rij>
+              <Kopcel>Wat</Kopcel>
+              <Kopcel>Gekozen</Kopcel>
+              <Kopcel>Leverancier</Kopcel>
+            </Rij>
+          </Tabelkop>
+          <Tabelromp>
+            {beslist.map((keuze) => {
+              const optie = opties.find((o) => o.id === keuze.gekozen_optie_id);
+              return (
+                <Rij key={keuze.id}>
+                  <Cel loopt>
+                    {keuze.titel}
+                    <div className="text-xs text-muted-foreground">{CATEGORIENAMEN_KEUZE[keuze.categorie]}</div>
+                  </Cel>
+                  <Cel loopt>
+                    {optie?.kleur ? (
+                      <span className="mr-1.5 inline-block size-3 rounded-full border align-[-1px]" style={{ background: optie.kleur }} aria-hidden="true" />
+                    ) : null}
+                    {optie?.naam ?? "—"}
+                  </Cel>
+                  <Cel>{optie?.leverancier_id ? (partijnamen.get(optie.leverancier_id) ?? "—") : "—"}</Cel>
+                </Rij>
+              );
+            })}
+          </Tabelromp>
+        </Tabel>
       )}
-      {open.length > 0 ? (
-        <p className="hulp">Nog te kiezen: {open.map((keuze) => keuze.titel).join(", ")}.</p>
-      ) : null}
-    </section>
+      {open.length > 0 ? <Hulp className="mt-3">Nog te kiezen: {open.map((keuze) => keuze.titel).join(", ")}.</Hulp> : null}
+    </Paneel>
   );
 }
 
@@ -391,24 +399,24 @@ async function Planning({
 }) {
   const planning = await lijstPlanning(huisId);
   return (
-    <section>
-      <h2>Planning</h2>
+    <Paneel titel="Planning" id="planning">
       {planning.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen planning.</p>
-        </div>
+        <Leeg>Nog geen planning.</Leeg>
       ) : (
         <>
-          <Tijdlijn
-            items={planning.map((item) => ({ ...item, opmerking: null }))}
-            partijnamen={partijnamen}
-            deadlines={[]}
-            vandaag={nu}
-          />
-          <p className="hulp">Vandaag is {korteDatum(nu)}: de rode stippellijn.</p>
+          {/* De tijdlijn tekent met haar eigen opmaak. */}
+          <div className="oud min-w-0">
+            <Tijdlijn
+              items={planning.map((item) => ({ ...item, opmerking: null }))}
+              partijnamen={partijnamen}
+              deadlines={[]}
+              vandaag={nu}
+            />
+          </div>
+          <Hulp className="mt-3">Vandaag is {korteDatum(nu)}: de rode stippellijn.</Hulp>
         </>
       )}
-    </section>
+    </Paneel>
   );
 }
 
@@ -420,22 +428,22 @@ async function Wensenlijst({ huis, token }: { huis: Huis; token: string }) {
       {lijsten
         .filter(({ vak, lijst }) => vak === "elektriciteit" || lijst.aantal > 0)
         .map(({ vak, lijst }) => (
-          <section key={vak}>
-            <h2>Wensenlijst {VAKNAMEN[vak].toLowerCase()}</h2>
+          <section key={vak} className="flex min-w-0 flex-col gap-4">
+            <Tussenkop>Wensenlijst {VAKNAMEN[vak].toLowerCase()}</Tussenkop>
             {lijst.aantal === 0 ? (
-              <div className="kaart">
-                <p className="leeg">Nog geen punten.</p>
-              </div>
+              <Paneel>
+                <Leeg>Nog geen punten.</Leeg>
+              </Paneel>
             ) : (
               <>
-                <div className="knoppenrij" style={{ marginBottom: 12 }}>
-                  <a className="knop" href={`/extern/${token}/wensenlijst/pdf?vak=${vak}`}>
+                <Knoppenrij>
+                  <a className={buttonVariants()} href={`/extern/${token}/wensenlijst/pdf?vak=${vak}`}>
                     PDF downloaden
                   </a>
-                  <a className="knop stil" href={`/extern/${token}/wensenlijst/excel?vak=${vak}`}>
+                  <a className={buttonVariants({ variant: "outline" })} href={`/extern/${token}/wensenlijst/excel?vak=${vak}`}>
                     Excel downloaden
                   </a>
-                </div>
+                </Knoppenrij>
                 <Wenstabel lijst={lijst} metVerdieping />
               </>
             )}

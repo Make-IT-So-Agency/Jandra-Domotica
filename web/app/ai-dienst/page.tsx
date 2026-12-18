@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Melding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tegel, Tegels, Veld } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { MAX_ASSISTENTNAAM, noem } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
@@ -64,217 +70,206 @@ export default async function AiDienstpagina({
   const aanwezig = bron === "app" || bron === "omgeving";
 
   return (
-    <>
-      <h1>AI-dienst</h1>
-      <p className="inleiding">Welk model het denkwerk van Gezin doet, of het werkt, en wat het kost.</p>
+    <Pagina breed>
+      <Paginakop titel="AI-dienst" onder="Welk model het denkwerk van Gezin doet, of het werkt, en wat het kost." />
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 
-      <div className="tegels">
+      <Tegels kolommen={3}>
         {DIENSTEN.map((dienst) => (
-          <div key={dienst.id} className="tegel">
-            <div className="label">Sleutel {dienst.naam}</div>
-            <div className="waarde">{aanwezig ? "Ingesteld" : bron === "onleesbaar" ? "Onleesbaar" : "Ontbreekt"}</div>
-            <div className="bij">{bron === "app" ? `in de app, eindigt op ${kluis.zichtbaar}` : bron === "omgeving" ? "een geheim bij Vercel" : "geef hem hieronder in"}</div>
-          </div>
+          <Tegel key={dienst.id} naam={`Sleutel ${dienst.naam}`} waarde={aanwezig ? "Ingesteld" : bron === "onleesbaar" ? "Onleesbaar" : "Ontbreekt"} klein>
+            <span>{bron === "app" ? `in de app, eindigt op ${kluis.zichtbaar}` : bron === "omgeving" ? "een geheim bij Vercel" : "geef hem hieronder in"}</span>
+          </Tegel>
         ))}
-        <div className="tegel">
-          <div className="label">Kost</div>
-          <div className="waarde">{dollar(som.kost)}</div>
-          <div className="bij">laatste {DAGEN} dagen</div>
-        </div>
-        <div className="tegel">
-          <div className="label">Oproepen</div>
-          <div className="waarde">{getal(som.oproepen)}</div>
-          <div className="bij">waarvan mislukt: {getal(som.mislukt)}</div>
-        </div>
-      </div>
+        <Tegel naam="Kost" waarde={dollar(som.kost)}>
+          <span>laatste {DAGEN} dagen</span>
+        </Tegel>
+        <Tegel naam="Oproepen" waarde={getal(som.oproepen)}>
+          <span>waarvan mislukt: {getal(som.mislukt)}</span>
+        </Tegel>
+      </Tegels>
 
       {!aanwezig ? (
-        <div className="melding fout">
+        <Melding soort="fout">
           {bron === "onleesbaar"
             ? "De bewaarde sleutel is niet meer te lezen (AUTH_SECRET is gewijzigd). Geef hem hieronder opnieuw in."
             : "Zonder sleutel doet Gezin geen denkwerk. Maak een sleutel bij de AI-dienst en geef hem hieronder in."}
-        </div>
+        </Melding>
       ) : null}
 
-      <section className="kaart" aria-labelledby="naam-titel">
-        <h2 id="naam-titel" style={{ marginTop: 0 }}>
-          De naam van de assistent
-        </h2>
-        <p className="hulp">
-          Nu: <strong>{hub.naam ?? "de hub"}</strong>. Met een eigen naam heet hij overal zo, en spreek je hem in het gesprek zo aan: “{hub.naam ?? "Bert"}, wat eten we vanavond?”. Kies één woord dat jullie
-          anders niet gebruiken, en niet de naam van iemand van het gezin. Leeg laten zet hem terug op “de hub”.
-        </p>
-        <form action={bewaarAssistentnaamActie} className="veldenrij">
-          <div>
-            <label htmlFor="assistentnaam">Naam</label>
-            <input id="assistentnaam" name="naam" defaultValue={hub.naam ?? ""} maxLength={MAX_ASSISTENTNAAM} autoComplete="off" placeholder="bijvoorbeeld Bert" />
-          </div>
-          <button type="submit">Bewaren</button>
+      <Paneel
+        titel="De naam van de assistent"
+        id="naam-titel"
+        uitleg={
+          <>
+            Nu: <strong>{hub.naam ?? "de hub"}</strong>. Met een eigen naam heet hij overal zo, en spreek je hem in het gesprek zo aan: “{hub.naam ?? "Bert"}, wat eten we vanavond?”. Kies één woord dat jullie
+            anders niet gebruiken, en niet de naam van iemand van het gezin. Leeg laten zet hem terug op “de hub”.
+          </>
+        }
+      >
+        <form action={bewaarAssistentnaamActie}>
+          <Veld naam="Naam" voor="assistentnaam">
+            <div className="flex flex-wrap gap-2">
+              <Input id="assistentnaam" name="naam" defaultValue={hub.naam ?? ""} maxLength={MAX_ASSISTENTNAAM} autoComplete="off" placeholder="bijvoorbeeld Bert" className="min-w-40 flex-1" />
+              <Button type="submit">Bewaren</Button>
+            </div>
+          </Veld>
         </form>
-      </section>
+      </Paneel>
 
-      <section className="kaart" aria-labelledby="sleutel-titel">
-        <h2 id="sleutel-titel" style={{ marginTop: 0 }}>
-          De sleutel
-        </h2>
-        <form action={bewaarAiSleutelActie}>
-          <label htmlFor="sleutel">{bron === "app" ? `Een nieuwe sleutel (de huidige eindigt op ${kluis.zichtbaar})` : "De sleutel van Claude (Anthropic)"}</label>
-          <input id="sleutel" name="sleutel" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="sk-ant-…" required />
-          <div className="knoppenrij">
-            <button type="submit">{bron === "app" ? "Vervangen" : "Bewaren"}</button>
-          </div>
-        </form>
-        <p className="hulp" style={{ margin: "0.75rem 0 0" }}>
-          De sleutel gaat versleuteld de databank in; de sleutel om hem te lezen staat enkel bij Vercel. Na het bewaren zie je alleen nog de laatste vier tekens.
-          {bron === "omgeving" ? " Nu geldt het geheim bij Vercel; wat je hier ingeeft, gaat voor." : ""}
-          {bron === "app" && process.env.ANTHROPIC_API_KEY?.trim() ? " Er staat ook een geheim bij Vercel; dat geldt weer als je deze wist." : ""}
-        </p>
-        {kluis.aanwezig ? (
-          <form action={wisAiSleutelActie} className="knoppenrij" style={{ marginTop: "0.75rem" }}>
-            <button type="submit" className="stil klein gevaar">
-              Sleutel uit de app wissen
-            </button>
+      <Paneel titel="De sleutel" id="sleutel-titel">
+        <div className="flex flex-col gap-3">
+          <form action={bewaarAiSleutelActie}>
+            <Veld naam={bron === "app" ? `Een nieuwe sleutel (de huidige eindigt op ${kluis.zichtbaar})` : "De sleutel van Claude (Anthropic)"} voor="sleutel">
+              <div className="flex flex-wrap gap-2">
+                <Input id="sleutel" name="sleutel" type="password" autoComplete="off" spellCheck={false} maxLength={MAX_SLEUTEL} placeholder="sk-ant-…" required className="min-w-40 flex-1" />
+                <Button type="submit">{bron === "app" ? "Vervangen" : "Bewaren"}</Button>
+              </div>
+            </Veld>
           </form>
-        ) : null}
-      </section>
+          <Hulp>
+            De sleutel gaat versleuteld de databank in; de sleutel om hem te lezen staat enkel bij Vercel. Na het bewaren zie je alleen nog de laatste vier tekens.
+            {bron === "omgeving" ? " Nu geldt het geheim bij Vercel; wat je hier ingeeft, gaat voor." : ""}
+            {bron === "app" && process.env.ANTHROPIC_API_KEY?.trim() ? " Er staat ook een geheim bij Vercel; dat geldt weer als je deze wist." : ""}
+          </Hulp>
+          {kluis.aanwezig ? (
+            <form action={wisAiSleutelActie}>
+              <Button type="submit" size="sm" variant="destructive">
+                Sleutel uit de app wissen
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      </Paneel>
 
-      <form action={bewaarAiInstellingenActie} className="kaart">
-        <h2 style={{ marginTop: 0 }}>Per soort werk</h2>
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Werk</th>
-                <th>Model</th>
-                <th>Inspanning</th>
-                <th>Test</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Per soort werk" id="werk-titel">
+        <form action={bewaarAiInstellingenActie} className="flex flex-col gap-3">
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Werk</Kopcel>
+                <Kopcel>Model</Kopcel>
+                <Kopcel>Inspanning</Kopcel>
+                <Kopcel>Test</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {instellingen.map((instelling) => (
-                <tr key={instelling.werk}>
-                  <td data-label="Werk">
+                <Rij key={instelling.werk}>
+                  <Cel loopt className="min-w-56">
                     <strong>{WERKNAMEN[instelling.werk]}</strong>
-                    <div className="hulp">{noem(WERKUITLEG[instelling.werk], hub)}</div>
-                  </td>
-                  <td data-label="Model">
-                    <select name={`model-${instelling.werk}`} defaultValue={keuzeVan(instelling)} aria-label={`Model voor ${WERKNAMEN[instelling.werk].toLowerCase()}`}>
+                    <div className="text-xs text-muted-foreground">{noem(WERKUITLEG[instelling.werk], hub)}</div>
+                  </Cel>
+                  <Cel>
+                    <NativeSelect name={`model-${instelling.werk}`} defaultValue={keuzeVan(instelling)} aria-label={`Model voor ${WERKNAMEN[instelling.werk].toLowerCase()}`} className="min-w-60">
                       {DIENSTEN.map((dienst) => (
-                        <optgroup key={dienst.id} label={dienst.naam}>
+                        <NativeSelectOptGroup key={dienst.id} label={dienst.naam}>
                           {dienst.modellen.map((model) => (
-                            <option key={model.id} value={keuzeVan({ dienst: dienst.id, model: model.id })}>
+                            <NativeSelectOption key={model.id} value={keuzeVan({ dienst: dienst.id, model: model.id })}>
                               {model.naam} · $ {getal(model.prijsIn)} / $ {getal(model.prijsUit)}
-                            </option>
+                            </NativeSelectOption>
                           ))}
-                        </optgroup>
+                        </NativeSelectOptGroup>
                       ))}
-                    </select>
-                  </td>
-                  <td data-label="Inspanning">
-                    <select
+                    </NativeSelect>
+                  </Cel>
+                  <Cel>
+                    <NativeSelect
                       name={`inspanning-${instelling.werk}`}
                       defaultValue={instelling.inspanning}
                       aria-label={`Inspanning voor ${WERKNAMEN[instelling.werk].toLowerCase()}`}
                     >
                       {INSPANNINGEN.map((inspanning) => (
-                        <option key={inspanning} value={inspanning}>
+                        <NativeSelectOption key={inspanning} value={inspanning}>
                           {INSPANNINGNAMEN[inspanning]}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </td>
-                  <td data-label="Test">
-                    <button
+                    </NativeSelect>
+                  </Cel>
+                  <Cel>
+                    <Button
                       type="submit"
-                      className="stil"
+                      variant="outline"
                       // De soort werk reist mee met de actie zelf: de naam van een knop met een eigen actie is van React.
                       formAction={testAiActie.bind(null, instelling.werk)}
                       disabled={!aanwezig}
                     >
                       Test
-                    </button>
-                  </td>
-                </tr>
+                    </Button>
+                  </Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="hulp" style={{ margin: "0.75rem 0" }}>
-          De prijs is in dollar per miljoen tokens: wat erin gaat / wat eruit komt. Een test stelt één korte vraag met de bewaarde keuze en telt mee in het
-          verbruik. Voor Opus en Sonnet staat de uitwijk van Anthropic aan: weigert het model een vraag, dan antwoordt een ander model van Anthropic.
-        </p>
-        <div className="knoppenrij">
-          <button type="submit">Bewaren</button>
-        </div>
-      </form>
+            </Tabelromp>
+          </Tabel>
+          <Hulp>
+            De prijs is in dollar per miljoen tokens: wat erin gaat / wat eruit komt. Een test stelt één korte vraag met de bewaarde keuze en telt mee in het
+            verbruik. Voor Opus en Sonnet staat de uitwijk van Anthropic aan: weigert het model een vraag, dan antwoordt een ander model van Anthropic.
+          </Hulp>
+          <Knoppenrij>
+            <Button type="submit">Bewaren</Button>
+          </Knoppenrij>
+        </form>
+      </Paneel>
 
-      <h2>Verbruik per model en werk</h2>
-      {regels.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Nog geen oproepen in de laatste {DAGEN} dagen.</p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Model</th>
-                <th>Werk</th>
-                <th>Oproepen</th>
-                <th>Mislukt</th>
-                <th>Tokens in / uit</th>
-                <th>Gemiddelde duur</th>
-                <th>Kost</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel titel="Verbruik per model en werk" id="verbruik-titel">
+        {regels.length === 0 ? (
+          <Leeg>Nog geen oproepen in de laatste {DAGEN} dagen.</Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Model</Kopcel>
+                <Kopcel>Werk</Kopcel>
+                <Kopcel getal>Oproepen</Kopcel>
+                <Kopcel getal>Mislukt</Kopcel>
+                <Kopcel getal>Tokens in / uit</Kopcel>
+                <Kopcel getal>Gemiddelde duur</Kopcel>
+                <Kopcel getal>Kost</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {regels.map((regel) => (
-                <tr key={`${regel.dienst}|${regel.model}|${regel.werk}`}>
-                  <td data-label="Model">{zoekModel(regel.dienst, regel.model)?.naam ?? regel.model}</td>
-                  <td data-label="Werk">{isWerk(regel.werk) ? WERKNAMEN[regel.werk] : regel.werk}</td>
-                  <td data-label="Oproepen">{getal(regel.oproepen)}</td>
-                  <td data-label="Mislukt">{getal(regel.mislukt)}</td>
-                  <td data-label="Tokens in / uit">
+                <Rij key={`${regel.dienst}|${regel.model}|${regel.werk}`}>
+                  <Cel>{zoekModel(regel.dienst, regel.model)?.naam ?? regel.model}</Cel>
+                  <Cel>{isWerk(regel.werk) ? WERKNAMEN[regel.werk] : regel.werk}</Cel>
+                  <Cel getal>{getal(regel.oproepen)}</Cel>
+                  <Cel getal>{getal(regel.mislukt)}</Cel>
+                  <Cel getal>
                     {getal(regel.tokensIn)} / {getal(regel.tokensUit)}
-                  </td>
-                  <td data-label="Gemiddelde duur">{duurTekst(regel.duur)}</td>
-                  <td data-label="Kost">{dollar(regel.kost)}</td>
-                </tr>
+                  </Cel>
+                  <Cel getal>{duurTekst(regel.duur)}</Cel>
+                  <Cel getal>{dollar(regel.kost)}</Cel>
+                </Rij>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
       {dagen.length > 0 ? (
-        <>
-          <h2>Verbruik per dag</h2>
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Dag</th>
-                  <th>Oproepen</th>
-                  <th>Mislukt</th>
-                  <th>Kost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dagen.map((dag) => (
-                  <tr key={dag.dag}>
-                    <td data-label="Dag">{dagTekst(dag.dag)}</td>
-                    <td data-label="Oproepen">{getal(dag.oproepen)}</td>
-                    <td data-label="Mislukt">{getal(dag.mislukt)}</td>
-                    <td data-label="Kost">{dollar(dag.kost)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <Paneel titel="Verbruik per dag" id="dagen-titel">
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Dag</Kopcel>
+                <Kopcel getal>Oproepen</Kopcel>
+                <Kopcel getal>Mislukt</Kopcel>
+                <Kopcel getal>Kost</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
+              {dagen.map((dag) => (
+                <Rij key={dag.dag}>
+                  <Cel>{dagTekst(dag.dag)}</Cel>
+                  <Cel getal>{getal(dag.oproepen)}</Cel>
+                  <Cel getal>{getal(dag.mislukt)}</Cel>
+                  <Cel getal>{dollar(dag.kost)}</Cel>
+                </Rij>
+              ))}
+            </Tabelromp>
+          </Tabel>
+        </Paneel>
       ) : null}
-    </>
+    </Pagina>
   );
 }

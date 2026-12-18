@@ -1,3 +1,10 @@
+import { Melding, Urlmelding } from "@/components/jandra/melding";
+import { Hulp, Knoppenrij, Leeg, Pagina, Paginakop, Paneel, Tussenkop, Veld, Veldenrij } from "@/components/jandra/paneel";
+import { Cel, Kopcel, Rij, Tabel, Tabelkop, Tabelromp } from "@/components/jandra/tabel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { datumTijd } from "@/lib/format";
 import { lijstGebruikers } from "@/lib/gebruikers";
 import {
@@ -28,13 +35,13 @@ export default async function Gebruikerspagina({
 
   if (toewijsbareRollen(ik).length === 0) {
     return (
-      <>
-        <h1>Gebruikers</h1>
-        <div className="melding let-op">
+      <Pagina>
+        <Paginakop titel="Gebruikers" />
+        <Melding soort="let-op">
           Je hebt geen rechten om gebruikers te beheren. Vraag het aan de beheerder van je
           vennootschap.
-        </div>
-      </>
+        </Melding>
+      </Pagina>
     );
   }
 
@@ -59,207 +66,205 @@ export default async function Gebruikerspagina({
     : [];
 
   return (
-    <>
-      <h1>Gebruikers</h1>
-      <p className="inleiding">
-        {isHoofdbeheerder(ik)
-          ? "Wie toegang heeft tot de app, en tot wat. Iemand toevoegen volstaat: die persoon meldt zich aan met Google op hetzelfde e-mailadres."
-          : "Wie van jouw vennootschap toegang heeft tot de app. Iemand toevoegen volstaat: die persoon meldt zich aan met Google op hetzelfde e-mailadres."}
-      </p>
+    <Pagina breed>
+      <Paginakop
+        titel="Gebruikers"
+        onder={
+          isHoofdbeheerder(ik)
+            ? "Wie toegang heeft tot de app, en tot wat. Iemand toevoegen volstaat: die persoon meldt zich aan met Google op hetzelfde e-mailadres."
+            : "Wie van jouw vennootschap toegang heeft tot de app. Iemand toevoegen volstaat: die persoon meldt zich aan met Google op hetzelfde e-mailadres."
+        }
+      />
 
-      {melding ? (
-        <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div>
-      ) : null}
+      <Urlmelding soort={soort} melding={melding} />
 
-      {gebruikers.length === 0 ? (
-        <div className="kaart">
-          <p className="leeg">Er is nog niemand toegevoegd.</p>
-        </div>
-      ) : (
-        <div className="tabel-omhulsel">
-          <table>
-            <thead>
-              <tr>
-                <th>Persoon</th>
-                <th>Rol</th>
-                <th>Vennootschap</th>
-                <th>Laatst aangemeld</th>
-                {gezin.length > 0 ? <th>Gezinslid</th> : null}
-                <th>Wijzigen</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Paneel>
+        {gebruikers.length === 0 ? (
+          <Leeg>Er is nog niemand toegevoegd.</Leeg>
+        ) : (
+          <Tabel>
+            <Tabelkop>
+              <Rij>
+                <Kopcel>Persoon</Kopcel>
+                <Kopcel>Rol</Kopcel>
+                <Kopcel>Vennootschap</Kopcel>
+                <Kopcel>Laatst aangemeld</Kopcel>
+                {gezin.length > 0 ? <Kopcel>Gezinslid</Kopcel> : null}
+                <Kopcel>Wijzigen</Kopcel>
+              </Rij>
+            </Tabelkop>
+            <Tabelromp>
               {gebruikers.map((gebruiker) => {
                 const beheerbaar = magGebruikerBeheren(ik, gebruiker);
                 const benIkDit = gebruiker.email.toLowerCase() === ik.email.toLowerCase();
 
                 return (
-                  <tr key={gebruiker.id}>
-                    <td data-label="Persoon">
+                  <Rij key={gebruiker.id}>
+                    <Cel>
                       <strong>{gebruiker.naam ?? gebruiker.email}</strong>
-                      {gebruiker.naam ? <div className="hulp">{gebruiker.email}</div> : null}
+                      {gebruiker.naam ? <div className="text-xs text-muted-foreground">{gebruiker.email}</div> : null}
                       {benIkDit ? (
-                        <span className="label-vlag goed" style={{ marginTop: 4 }}>
+                        <Badge variant="secondary" className="mt-1 flex">
                           jij
-                        </span>
+                        </Badge>
                       ) : null}
-                    </td>
-                    <td data-label="Rol">
+                    </Cel>
+                    <Cel>
                       {ROLNAMEN[gebruiker.rol]}
                       {gebruiker.vasteBeheerder ? (
-                        <div className="hulp">vast ingesteld op de server</div>
+                        <div className="text-xs text-muted-foreground">vast ingesteld op de server</div>
                       ) : null}
-                    </td>
-                    <td data-label="Vennootschap">
+                    </Cel>
+                    <Cel>
                       {gebruiker.rol === "hoofdbeheerder"
                         ? "alle vennootschappen"
                         : (gebruiker.vennootschap_naam ?? "—")}
-                    </td>
-                    <td data-label="Laatst aangemeld">
+                    </Cel>
+                    <Cel>
                       {gebruiker.laatste_aanmelding
                         ? datumTijd(gebruiker.laatste_aanmelding)
                         : "nog nooit"}
-                    </td>
+                    </Cel>
                     {gezin.length > 0 ? (
-                      <td data-label="Gezinslid">
+                      <Cel>
                         <form action={koppelGezinslidActie}>
                           <input type="hidden" name="id" value={gebruiker.id} />
-                          <div className="knoppenrij onder-elkaar">
-                            <select
+                          <div className="flex flex-col items-start gap-2">
+                            <NativeSelect
                               name="persoon"
                               defaultValue={gezin.find((persoon) => persoon.gebruiker_id === gebruiker.id)?.id ?? ""}
                               aria-label={`Gezinslid achter ${gebruiker.email}`}
                             >
-                              <option value="">— geen gezinslid —</option>
+                              <NativeSelectOption value="">— geen gezinslid —</NativeSelectOption>
                               {gezin.map((persoon) => (
-                                <option key={persoon.id} value={persoon.id}>
+                                <NativeSelectOption key={persoon.id} value={persoon.id}>
                                   {persoon.naam}
-                                </option>
+                                </NativeSelectOption>
                               ))}
-                            </select>
-                            <button type="submit" className="stil">
+                            </NativeSelect>
+                            <Button type="submit" variant="outline">
                               Bewaren
-                            </button>
+                            </Button>
                           </div>
                         </form>
-                      </td>
+                      </Cel>
                     ) : null}
-                    <td data-label="Wijzigen">
+                    <Cel loopt={!beheerbaar.toegestaan || gebruiker.vasteBeheerder}>
                       {!beheerbaar.toegestaan ? (
-                        <span className="hulp">{beheerbaar.reden}</span>
+                        <span className="inline-block min-w-40 text-xs text-muted-foreground">{beheerbaar.reden}</span>
                       ) : gebruiker.vasteBeheerder ? (
-                        <span className="hulp">
+                        <span className="inline-block min-w-40 text-xs text-muted-foreground">
                           Wijzig dit via TOEGELATEN_EMAILS bij je hosting.
                         </span>
                       ) : (
-                        <form action={wijzigGebruikerActie}>
+                        <form action={wijzigGebruikerActie} className="flex flex-col gap-2">
                           <input type="hidden" name="id" value={gebruiker.id} />
-                          <div className="veldenrij" style={{ marginBottom: 8 }}>
-                            <select
+                          <div className="flex flex-wrap gap-2">
+                            <NativeSelect
                               name="rol"
                               defaultValue={gebruiker.rol}
                               aria-label={`Rol van ${gebruiker.email}`}
                             >
                               {rollen.map((rol) => (
-                                <option key={rol} value={rol}>
+                                <NativeSelectOption key={rol} value={rol}>
                                   {ROLNAMEN[rol]}
-                                </option>
+                                </NativeSelectOption>
                               ))}
-                            </select>
-                            <select
+                            </NativeSelect>
+                            <NativeSelect
                               name="vennootschap"
                               defaultValue={gebruiker.vennootschap_id ?? ""}
                               aria-label={`Vennootschap van ${gebruiker.email}`}
                             >
-                              <option value="">— alle vennootschappen —</option>
+                              <NativeSelectOption value="">— alle vennootschappen —</NativeSelectOption>
                               {kiesbareVennootschappen.map((vennootschap) => (
-                                <option key={vennootschap.id} value={vennootschap.id}>
+                                <NativeSelectOption key={vennootschap.id} value={vennootschap.id}>
                                   {vennootschap.name}
-                                </option>
+                                </NativeSelectOption>
                               ))}
-                            </select>
+                            </NativeSelect>
                           </div>
-                          <div className="knoppenrij">
-                            <button type="submit">Bewaren</button>
-                            <button
+                          <Knoppenrij>
+                            <Button type="submit">Bewaren</Button>
+                            <Button
                               type="submit"
-                              className="gevaar"
+                              variant="destructive"
                               formAction={verwijderGebruikerActie}
                               formNoValidate
                             >
                               Toegang intrekken
-                            </button>
-                          </div>
+                            </Button>
+                          </Knoppenrij>
                         </form>
                       )}
-                    </td>
-                  </tr>
+                    </Cel>
+                  </Rij>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </Tabelromp>
+          </Tabel>
+        )}
+      </Paneel>
 
-      <hr className="scheiding" />
-
-      <h2>Iemand toegang geven</h2>
       {kiesbareVennootschappen.length === 0 && !isHoofdbeheerder(ik) ? (
-        <div className="melding let-op">
-          Je bent nog aan geen vennootschap gekoppeld. Vraag dat aan de hoofdbeheerder.
-        </div>
+        <>
+          <Tussenkop>Iemand toegang geven</Tussenkop>
+          <Melding soort="let-op">
+            Je bent nog aan geen vennootschap gekoppeld. Vraag dat aan de hoofdbeheerder.
+          </Melding>
+        </>
       ) : (
-        <form action={nodigGebruikerUit} className="kaart">
-          <div className="veldenrij">
-            <div>
-              <label htmlFor="email">E-mailadres</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                placeholder="boekhouder@kantoor.be"
-              />
-              <p className="hulp">Het adres van hun Google-account.</p>
-            </div>
-            <div>
-              <label htmlFor="rol">Rol</label>
-              <select id="rol" name="rol" defaultValue="kijker">
-                {rollen.map((rol) => (
-                  <option key={rol} value={rol}>
-                    {ROLNAMEN[rol]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="vennootschap">Vennootschap</label>
-              <select
-                id="vennootschap"
-                name="vennootschap"
-                defaultValue={ik.vennootschap_id ?? ""}
-              >
-                <option value="">— alle vennootschappen (hoofdbeheerder) —</option>
-                {kiesbareVennootschappen.map((vennootschap) => (
-                  <option key={vennootschap.id} value={vennootschap.id}>
-                    {vennootschap.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+        <Paneel titel="Iemand toegang geven" id="toegang-geven">
+          <form action={nodigGebruikerUit} className="flex flex-col gap-3">
+            <Veldenrij kolommen={3}>
+              <Veld naam="E-mailadres" voor="email" uitleg="Het adres van hun Google-account.">
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  placeholder="boekhouder@kantoor.be"
+                />
+              </Veld>
+              <Veld naam="Rol" voor="rol">
+                <NativeSelect id="rol" name="rol" defaultValue="kijker">
+                  {rollen.map((rol) => (
+                    <NativeSelectOption key={rol} value={rol}>
+                      {ROLNAMEN[rol]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+              <Veld naam="Vennootschap" voor="vennootschap">
+                <NativeSelect
+                  id="vennootschap"
+                  name="vennootschap"
+                  defaultValue={ik.vennootschap_id ?? ""}
+                >
+                  <NativeSelectOption value="">— alle vennootschappen (hoofdbeheerder) —</NativeSelectOption>
+                  {kiesbareVennootschappen.map((vennootschap) => (
+                    <NativeSelectOption key={vennootschap.id} value={vennootschap.id}>
+                      {vennootschap.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Veld>
+            </Veldenrij>
 
-          <div className="kaart" style={{ background: "var(--vlak)", marginBottom: 14 }}>
-            {rollen.map((rol) => (
-              <p key={rol} className="hulp" style={{ margin: "2px 0" }}>
-                <strong>{ROLNAMEN[rol]}</strong> — {ROLUITLEG[rol]}
-              </p>
-            ))}
-          </div>
+            <div className="flex flex-col gap-1 rounded-lg border bg-vlak p-3">
+              {rollen.map((rol) => (
+                <Hulp key={rol}>
+                  <strong>{ROLNAMEN[rol]}</strong> — {ROLUITLEG[rol]}
+                </Hulp>
+              ))}
+            </div>
 
-          <button type="submit">Toegang geven</button>
-        </form>
+            <Button type="submit" className="self-start">
+              Toegang geven
+            </Button>
+          </form>
+        </Paneel>
       )}
-    </>
+    </Pagina>
   );
 }

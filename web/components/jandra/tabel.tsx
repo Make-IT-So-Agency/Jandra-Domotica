@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
  *   </Tabel>
  */
 export function Tabel({ className, ...rest }: ComponentProps<typeof Table>) {
-  return <Table className={cn("text-sm", className)} {...rest} />;
+  // Een keuzelijst in een cel houdt een leesbare breedte: de tabel schuift dan zijwaarts in plaats van de lijst dicht te knijpen.
+  return <Table className={cn("text-sm [&_[data-slot=native-select-wrapper]]:min-w-36", className)} {...rest} />;
 }
 
 export const Tabelkop = TableHeader;

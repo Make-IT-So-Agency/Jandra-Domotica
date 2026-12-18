@@ -13,5 +13,6 @@ export const metadata: Metadata = {
 };
 
 export default function Externlayout({ children }: { children: ReactNode }) {
-  return <div className="extern">{children}</div>;
+  // Zonder menu ernaast: de pagina staat in het midden.
+  return <div className="mx-auto max-w-[1100px]">{children}</div>;
 }
