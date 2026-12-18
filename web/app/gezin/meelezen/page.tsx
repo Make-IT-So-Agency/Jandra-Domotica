@@ -8,6 +8,8 @@ import { isHoofdbeheerder } from "@/lib/rollen";
 import { gezinslid } from "@/lib/toegang";
 
 import { leesNuActie, zetBronActie } from "./acties";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Meelezen" };
@@ -15,6 +17,7 @@ export const metadata: Metadata = { title: "Meelezen" };
 const moment = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" }).format(new Date(tijd));
 
 export default async function Meeleespagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -26,9 +29,9 @@ export default async function Meeleespagina({ searchParams }: { searchParams: Pr
     <>
       <h1>Meelezen</h1>
       <p className="inleiding">
-        De hub leest mee uit wat andere delen van de app al bijhouden, zodat niemand het twee keer moet ingeven. Wat ze leest, wordt een gewone kaart voor het hele gezin: ze staat op Vandaag en in De week, met haar bron erbij.
+        {hub.De} leest mee uit wat andere delen van de app al bijhouden, zodat niemand het twee keer moet ingeven. Wat ze leest, wordt een gewone kaart voor het hele gezin: ze staat op Vandaag en in De week, met haar bron erbij.
       </p>
-      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</p> : null}
+      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</p> : null}
 
       {bronnen.map((stand) => (
         <section key={stand.bron} className="kaart vandaagblok" aria-labelledby={`bron-${stand.bron}`}>
@@ -59,7 +62,7 @@ export default async function Meeleespagina({ searchParams }: { searchParams: Pr
                 huizen.length === 0 ? (
                   <span className="hulp">Er is nog geen huis in het woningdossier.</span>
                 ) : (
-                  <select name="huis" defaultValue={stand.huis_id ?? huizen[0].id} aria-label="Het huis waarvan de hub meeleest">
+                  <select name="huis" defaultValue={stand.huis_id ?? huizen[0].id} aria-label={`Het huis waarvan ${hub.de} meeleest`}>
                     {huizen.map((huis) => (
                       <option key={huis.id} value={huis.id}>
                         {huis.naam}

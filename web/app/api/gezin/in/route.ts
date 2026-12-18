@@ -1,3 +1,5 @@
+import { noem } from "@/lib/gezin/assistent";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { NextResponse, after } from "next/server";
 
 import { MAX_BIJLAGEN } from "@/lib/gezin/bijlagen";
@@ -12,7 +14,8 @@ export const dynamic = "force-dynamic";
 // Het begrijpen loopt na het antwoord, in dezelfde functie.
 export const maxDuration = 300;
 
-const antwoord = (status: number, melding: string, ok = false) => NextResponse.json({ ok, melding }, { status });
+/** Het antwoord aan de Opdracht, met de naam die het gezin de assistent gaf. */
+const antwoord = async (status: number, melding: string, ok = false) => NextResponse.json({ ok, melding: noem(melding, await leesHub()) }, { status });
 
 /**
  * De ingang voor een Opdracht op iPhone of iPad: tekst, een link of foto's

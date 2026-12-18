@@ -26,6 +26,8 @@ import { gezinslid } from "@/lib/toegang";
 
 import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Kaart" };
@@ -41,6 +43,7 @@ export default async function Kaartpagina({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ melding?: string; soort?: string }>;
 }) {
+  const hub = await leesHub();
   const [{ id }, { melding, soort }] = await Promise.all([params, searchParams]);
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -87,7 +90,7 @@ export default async function Kaartpagina({
         {prive ? <span className="label-vlag let-op">enkel voor jou</span> : null} {ondertitel(kaart, personen, dag)}
       </p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       {kaart.opgevolgd_door ? (
         <div className="melding fout">
@@ -120,7 +123,7 @@ export default async function Kaartpagina({
 
       <h2>Bron</h2>
       <div className="kaart">
-        {kaart.citaat ? <blockquote className="citaat">{kaart.citaat}</blockquote> : null}
+        {kaart.citaat ? <blockquote className="citaat">{hernoem(kaart.citaat, hub)}</blockquote> : null}
         <p className="hulp">
           {vanWie}, {KANAALNAMEN[bron.kanaal]} op {moment(bron.created_at)} · {VERTROUWENNAMEN[bron.vertrouwen]}
           {bron.soort === "verbetering" ? " · een verbetering" : ""}
@@ -128,7 +131,7 @@ export default async function Kaartpagina({
         {bron.tekst && bron.tekst !== kaart.citaat ? (
           <details>
             <summary>De volledige bron</summary>
-            <p style={{ whiteSpace: "pre-wrap" }}>{bron.tekst}</p>
+            <p style={{ whiteSpace: "pre-wrap" }}>{hernoem(bron.tekst, hub)}</p>
           </details>
         ) : null}
         {fotos.length > 0 ? (
@@ -160,7 +163,7 @@ export default async function Kaartpagina({
               {prive ? "Delen met het gezin" : "Enkel voor mij"}
             </button>
             <span className="hulp">
-              {prive ? "Nu ziet enkel jij dit, ook bij zoeken." : "Dan ziet de ander dit niet meer: niet hier, niet bij zoeken, niet in een antwoord van de hub."}
+              {prive ? "Nu ziet enkel jij dit, ook bij zoeken." : `Dan ziet de ander dit niet meer: niet hier, niet bij zoeken, niet in een antwoord van ${hub.de}.`}
             </span>
           </form>
         ) : null}

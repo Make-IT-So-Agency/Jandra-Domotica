@@ -11,6 +11,8 @@ import { isHoofdbeheerder } from "@/lib/rollen";
 import { gezinslid } from "@/lib/toegang";
 
 import { bewaarClientActie, koppelActie, ontkoppelActie, werkBijActie, wisClientActie } from "./acties";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Agenda" };
@@ -18,6 +20,7 @@ export const metadata: Metadata = { title: "Agenda" };
 const moment = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" }).format(new Date(tijd));
 
 export default async function Agendapagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -33,16 +36,16 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
     <>
       <h1>Agenda</h1>
       <p className="inleiding">
-        De hub zet jullie afspraken in een eigen agenda “{AGENDANAAM}” in je Google Agenda, zodat je ze ziet waar je al kijkt. Elk koppelt voor zichzelf, en kan dat altijd weer losmaken.
+        {hub.De} zet jullie afspraken in een eigen agenda “{AGENDANAAM}” in je Google Agenda, zodat je ze ziet waar je al kijkt. Elk koppelt voor zichzelf, en kan dat altijd weer losmaken.
       </p>
-      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</p> : null}
+      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</p> : null}
 
       <section className="kaart vandaagblok" aria-labelledby="mijn">
         <h2 id="mijn">Mijn Google Agenda</h2>
         {mijn ? (
           <>
             {mijn.staat === "verlopen" ? (
-              <p className="melding let-op">De toestemming is verlopen of ingetrokken. De hub werkt je agenda niet meer bij tot je opnieuw koppelt.</p>
+              <p className="melding let-op">De toestemming is verlopen of ingetrokken. {hub.De} werkt je agenda niet meer bij tot je opnieuw koppelt.</p>
             ) : null}
             <div className="tabel-omhulsel">
               <table>
@@ -64,14 +67,14 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                 </tr>
                 <tr>
                   <th scope="row">Wanneer je bezet bent</th>
-                  <td>{mijn.leest_bezet ? <>leest de hub, voor <Link href={WEEK}>De week</Link></> : "leest de hub niet"}</td>
+                  <td>{mijn.leest_bezet ? <>leest {hub.de}, voor <Link href={WEEK}>De week</Link></> : `leest ${hub.de} niet`}</td>
                 </tr>
               </tbody>
               </table>
             </div>
             {mijn.laatste_fout ? <p className="melding fout">De laatste ronde mislukte: {mijn.laatste_fout}</p> : null}
             <p className="hulp">
-              De hub werkt de agenda om het kwartier bij, in twee richtingen. Wijzig je in Google de titel, de dag of het uur van een afspraak in de agenda {AGENDANAAM}, of zet je er zelf een afspraak bij, dan neemt de hub dat over als kaart voor het hele gezin. Wat je in Google wist, zet de hub terug: wissen doe je in de hub.
+              {hub.De} werkt de agenda om het kwartier bij, in twee richtingen. Wijzig je in Google de titel, de dag of het uur van een afspraak in de agenda {AGENDANAAM}, of zet je er zelf een afspraak bij, dan neemt {hub.de} dat over als kaart voor het hele gezin. Wat je in Google wist, zet {hub.de} terug: wissen doe je in {hub.de}.
             </p>
             <div className="knoppenrij">
               {mijn.staat === "actief" ? (
@@ -81,7 +84,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
               ) : null}
             </div>
             <h3>Ontkoppelen</h3>
-            <p className="hulp">De hub trekt de toestemming in bij Google en wist wat ze over je koppeling bijhield.</p>
+            <p className="hulp">{hub.De} trekt de toestemming in bij Google en wist wat ze over je koppeling bijhield.</p>
             <div className="knoppenrij">
               <form action={ontkoppelActie}>
                 <input type="hidden" name="agenda_weg" value="nee" />
@@ -102,23 +105,23 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
         {!mijn || mijn.staat === "verlopen" ? (
           kan ? (
             <form action={koppelActie} style={mijn ? { marginTop: 18 } : undefined}>
-              <h3>{mijn ? "Opnieuw koppelen" : "Wat de hub met je agenda doet"}</h3>
+              <h3>{mijn ? "Opnieuw koppelen" : `Wat ${hub.de} met je agenda doet`}</h3>
               <div className="tabel-omhulsel">
                 <table>
                 <thead>
                   <tr>
-                    <th scope="col">De hub</th>
+                    <th scope="col">{hub.De}</th>
                     <th scope="col">Wat dat betekent</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td>maakt één eigen agenda “{AGENDANAAM}”</td>
-                    <td>Enkel daarin schrijft en leest ze: de afspraken en ritmes die jij in de hub mag zien. Wat je er zelf in zet of wijzigt, wordt een kaart voor het hele gezin.</td>
+                    <td>Enkel daarin schrijft en leest ze: de afspraken en ritmes die jij in Gezin mag zien. Wat je er zelf in zet of wijzigt, wordt een kaart voor het hele gezin.</td>
                   </tr>
                   <tr>
                     <td>leest je andere agenda’s niet</td>
-                    <td>Titels, plaatsen en genodigden van je eigen afspraken ziet de hub nooit. Daar vraagt ze Google geen toestemming voor.</td>
+                    <td>Titels, plaatsen en genodigden van je eigen afspraken ziet {hub.de} nooit. Daar vraagt ze Google geen toestemming voor.</td>
                   </tr>
                   <tr>
                     <td>ziet wanneer je bezet bent, als je dat aanvinkt</td>
@@ -132,7 +135,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
                 </table>
               </div>
               <label className="keuzevak">
-                <input type="checkbox" name="bezet" value="ja" defaultChecked /> Laat de hub ook zien wanneer ik bezet ben
+                <input type="checkbox" name="bezet" value="ja" defaultChecked /> Laat {hub.de} ook zien wanneer ik bezet ben
               </label>
               <label className="keuzevak">
                 <input type="checkbox" name="akkoord" value="ja" required /> Ik heb dit gelezen en wil mijn Google Agenda koppelen
@@ -143,7 +146,7 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
               <p className="hulp">Je gaat naar Google om toestemming te geven en komt daarna hier terug.</p>
             </form>
           ) : (
-            <p className="leeg">Koppelen kan nog niet: de hub kent geen client van Google{terug ? "" : " en geen eigen adres"}. {beheerder ? "Zie hieronder." : "De hoofdbeheerder stelt dat in."}</p>
+            <p className="leeg">Koppelen kan nog niet: {hub.de} kent geen client van Google{terug ? "" : " en geen eigen adres"}. {beheerder ? "Zie hieronder." : "De hoofdbeheerder stelt dat in."}</p>
           )
         ) : null}
       </section>
@@ -178,8 +181,8 @@ export default async function Agendapagina({ searchParams }: { searchParams: Pro
           </ol>
           <p className="hulp">
             {eigenClient.aanwezig
-              ? `De hub gebruikt een eigen client: ${eigenClient.zichtbaar}.`
-              : "De hub gebruikt de client waarmee jullie aanmelden. Een andere client gebruiken kan hieronder; meestal is dat niet nodig."}
+              ? `${hub.De} gebruikt een eigen client: ${eigenClient.zichtbaar}.`
+              : `${hub.De} gebruikt de client waarmee jullie aanmelden. Een andere client gebruiken kan hieronder; meestal is dat niet nodig.`}
           </p>
           <form action={bewaarClientActie}>
             <label htmlFor="client_id">Client-ID</label>

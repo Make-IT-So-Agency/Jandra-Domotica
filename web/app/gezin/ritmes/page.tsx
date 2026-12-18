@@ -12,6 +12,8 @@ import { dragerVan } from "@/lib/gezin/week";
 import { gezinslid } from "@/lib/toegang";
 
 import { jaActie, neeActie, nogNodigActie, terughalenActie } from "./acties";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ritmes" };
@@ -19,6 +21,7 @@ export const metadata: Metadata = { title: "Ritmes" };
 const KEUZES = ["wekelijks", "tweewekelijks", "maandelijks", "jaarlijks"] as const;
 
 export default async function Ritmespagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -49,7 +52,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
     <>
       <h1>Ritmes</h1>
       <p className="inleiding">Wat in jullie gezin terugkomt: elke week, elke maand, elk jaar. De avond voor een ritme valt, staat het op Vandaag bij wie het draagt.</p>
-      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</p> : null}
+      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</p> : null}
 
       <section className="kaart vandaagblok" aria-labelledby="gelden">
         <h2 id="gelden">Jullie ritmes</h2>
@@ -91,7 +94,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
       {nogNodig.length > 0 ? (
         <section className="kaart vandaagblok" aria-labelledby="nognodig">
           <h2 id="nognodig">Nog nodig?</h2>
-          <p className="hulp">Bij deze ritmes zeiden jullie de laatste twee keren “niet nodig”. De hub stopt niets zelf.</p>
+          <p className="hulp">Bij deze ritmes zeiden jullie de laatste twee keren “niet nodig”. {hub.De} stopt niets zelf.</p>
           <ul className="signalen">
             {nogNodig.map(({ kaart }) => (
               <li key={kaart.id} className="signaal">
@@ -127,7 +130,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
         <section className="kaart vandaagblok" aria-labelledby="herkend">
           <h2 id="herkend">Herkend uit wat jullie ingaven</h2>
           <p className="hulp">
-            Wat volgens de hub terugkomt, met het bewijs erbij. Bij elk staat hoe zeker ze is: na twee keer is het “misschien”, na drie of vier keer zonder gat wordt het zekerder. Zeg ja en de hub zet het
+            Wat volgens {hub.de} terugkomt, met het bewijs erbij. Bij elk staat hoe zeker ze is: na twee keer is het “misschien”, na drie of vier keer zonder gat wordt het zekerder. Zeg ja en {hub.de} zet het
             voortaan zelf klaar; zeg nee en ze zwijgt erover.
           </p>
           <ul className="signalen">
@@ -143,7 +146,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
                     {rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op {rij.gezien.map(dagTekst).join(", ")}
                     {rij.overgeslagen > 0 ? ` · ${rij.overgeslagen === 1 ? "één keer" : `${rij.overgeslagen} keer`} overgeslagen` : ""}
                   </span>
-                  {rij.zekerheid === "onzeker" ? <span className="hulp">De hub kon dit niet narekenen: de dagen liggen niet even ver uit elkaar. Het is een vermoeden van de AI.</span> : null}
+                  {rij.zekerheid === "onzeker" ? <span className="hulp">{hub.De} kon dit niet narekenen: de dagen liggen niet even ver uit elkaar. Het is een vermoeden van de AI.</span> : null}
                   {rij.reden ? <span className="hulp">Volgens de AI: {rij.reden}</span> : null}
                 </div>
                 <div className="ritmeknoppen">
@@ -176,7 +179,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
       ) : null}
 
       <section className="kaart vandaagblok" aria-labelledby="voorstellen">
-        <h2 id="voorstellen">Voorstellen van de hub</h2>
+        <h2 id="voorstellen">Voorstellen van {hub.de}</h2>
         {open.length === 0 ? (
           <p className="leeg">Geen voorstellen meer. Over alles is beslist.</p>
         ) : (

@@ -7,6 +7,7 @@ import { gedeeldeTekst } from "@/lib/gezin/delen";
 
 import { stuurBerichtActie } from "../chat/acties";
 import { Fotoveld } from "../geheugen/fotoveld";
+import { useHub } from "../hubnaam";
 
 const BAK = "jandra-gedeeld";
 
@@ -17,6 +18,7 @@ const BAK = "jandra-gedeeld";
  * bijschrijven voor je verstuurt.
  */
 export function Gedeeld({ tekst, zonderFotos, verwacht }: { tekst: string; zonderFotos: boolean; verwacht: boolean }) {
+  const hub = useHub();
   const [bericht, setBericht] = useState(tekst);
   const [fotos, setFotos] = useState<File[]>([]);
   const [geladen, setGeladen] = useState(!verwacht);
@@ -54,7 +56,7 @@ export function Gedeeld({ tekst, zonderFotos, verwacht }: { tekst: string; zonde
 
   return (
     <form action={stuurBerichtActie} className="kaart chatveld">
-      <label htmlFor="bericht">Naar de hub</label>
+      <label htmlFor="bericht">Naar {hub.de}</label>
       <textarea id="bericht" name="bericht" maxLength={MAX_BERICHT} value={bericht} onChange={(gebeurtenis) => setBericht(gebeurtenis.target.value)} placeholder={geladen ? "Typ of plak iets…" : "Ophalen wat je deelde…"} />
       {zonderFotos ? <div className="melding let-op">De foto&apos;s kwamen niet mee. Open Jandra één keer vanaf je beginscherm en deel ze dan opnieuw, of voeg ze hieronder toe.</div> : null}
       <Fotoveld aanbod={fotos} />
@@ -67,7 +69,7 @@ export function Gedeeld({ tekst, zonderFotos, verwacht }: { tekst: string; zonde
           Versturen
         </button>
       </div>
-      <p className="hulp">Je komt daarna in de chat, waar de hub zegt wat hij onthield.</p>
+      <p className="hulp">Je komt daarna in de chat, waar {hub.de} zegt wat hij onthield.</p>
     </form>
   );
 }

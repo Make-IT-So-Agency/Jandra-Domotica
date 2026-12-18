@@ -27,6 +27,8 @@ import { gezinslid } from "@/lib/toegang";
 import { bewaarDragersActie, bewaarTaakActie } from "../acties";
 
 import { Dossierblok } from "../../dossier";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Taak" };
@@ -38,6 +40,7 @@ export default async function Taakpagina({
   params: Promise<{ taak: string }>;
   searchParams: Promise<{ melding?: string; soort?: string }>;
 }) {
+  const hub = await leesHub();
   const [{ taak: taakId }, { melding, soort }] = await Promise.all([params, searchParams]);
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -63,7 +66,7 @@ export default async function Taakpagina({
         {taak.actief ? "" : " · niet meer actief"}
       </p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       <h2>Wie draagt wat</h2>
       <form action={bewaarDragersActie} className="kaart">

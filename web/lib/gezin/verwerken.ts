@@ -1,3 +1,5 @@
+import { hernoem, noem, type Hub } from "./assistent";
+import { leesHub } from "./assistent-opslag";
 import "server-only";
 
 import { db } from "@/lib/supabase";
@@ -147,7 +149,7 @@ async function antwoordOp(context: Context, persoonId: string, bron: Bronrij, fo
     `\nHet bericht van ${context.kijker.naam}:\n${bron.tekst || "(enkel foto's)"}`,
   ].join("");
   const antwoord = await vraagAi("chatten", {
-    systeem: CHAT_SYSTEEM,
+    systeem: metNaam(CHAT_SYSTEEM, await leesHub()),
     berichten: [
       ...beurten.map((beurt) => ({ rol: beurt.rol, delen: [{ soort: "tekst" as const, tekst: beurt.tekst }] })),
       { rol: "gebruiker" as const, delen: bericht(vraag, fotos) },
@@ -333,6 +335,15 @@ export async function herneemBerichten(): Promise<Hernomen> {
 const GEZINSCHAT_SYSTEEM = `${CHAT_SYSTEEM}
 - Je zit in de gezinschat, waar de volwassenen van het gezin met elkaar praten. Je antwoordt enkel op wat aan jou gevraagd is ("hub, …"), in een paar zinnen, en je mengt je niet in de rest.`;
 
+/**
+ * Heeft de assistent een eigen naam, dan weet hij dat: hij noemt zichzelf zo,
+ * en "hub, …" in zijn opdracht wordt de naam waarmee het gezin hem aanspreekt.
+ */
+function metNaam(systeem: string, hub: Hub): string {
+  if (!hub.naam) return systeem;
+  return `${noem(systeem, hub)}\n- Het gezin noemt je ${hub.naam}. Noem jezelf zo, en zeg nooit "de hub".`;
+}
+
 export type Gezinschatuitkomst = "verwerkt" | "geen_sleutel" | "niets" | "mislukt";
 
 /**
@@ -424,11 +435,12 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
 
     // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
     let antwoord = "";
-    if (regels.some((regel) => aangesproken(regel.tekst))) {
+    const hub = await leesHub();
+    if (regels.some((regel) => aangesproken(regel.tekst, hub.roep))) {
       const eerder = (await lijstGezinschat(30)).filter((regel) => !ids.includes(regel.id) && regel.tekst.trim()).slice(-10);
-      const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "De hub";
+      const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? hub.De;
       antwoord = await vraagAi("chatten", {
-        systeem: GEZINSCHAT_SYSTEEM,
+        systeem: metNaam(GEZINSCHAT_SYSTEEM, hub),
         berichten: [
           {
             rol: "gebruiker",
@@ -437,7 +449,7 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
                 geheugenblok(context),
                 nummers.length > 0 ? `\nUit dit stuk net onthouden: ${kaarten.map((kaart) => kaart.kaart.titel).join("; ")}. Herhaal dat niet: de hub toont het zelf.` : "",
                 bewijs.voorstel ? "\nDe hub toont zelf een voorstel om de afspraak te wijzigen, met een knop om te bevestigen. Zeg niet dat het al gewijzigd is." : "",
-                eerder.length > 0 ? `\nWat eerder gezegd is:\n${eerder.map((regel) => `${naam(regel.persoon_id)}: ${regel.tekst.trim().slice(0, 600)}`).join("\n")}` : "",
+                eerder.length > 0 ? `\nWat eerder gezegd is:\n${eerder.map((regel) => `${naam(regel.persoon_id)}: ${hernoem(regel.tekst.trim().slice(0, 600), hub)}`).join("\n")}` : "",
                 `\nHet stuk waar je nu op antwoordt:\n${tekst}`,
               ].join(""),
               [],

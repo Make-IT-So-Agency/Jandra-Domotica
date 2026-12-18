@@ -14,6 +14,8 @@ import { isHoofdbeheerder } from "@/lib/rollen";
 import { gezinslid } from "@/lib/toegang";
 
 import { beslisMailActie, bewaarMailgeheimActie, herneemMailActie, voegAfzenderToeActie, wisAfzenderActie, wisMailgeheimActie } from "./acties";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Mail" };
@@ -36,6 +38,7 @@ function keuzeknop(actie: (formulier: FormData) => Promise<void>, id: string, ke
 const afzender = (mail: Mail) => (mail.van_naam ? `${mail.van_naam} · ${mail.van}` : mail.van);
 
 export default async function Mailpagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -67,10 +70,10 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
     <>
       <h1>Mail</h1>
       <p className="inleiding">
-        Wat jullie naar de hub doorsturen, leest ze zoals een bericht in de chat: een factuur wordt iets te doen met bedrag en vervaldag, een brief van school een gebeurtenis. De mail zelf blijft in jullie mailbox.
+        Wat jullie naar {hub.de} doorsturen, leest ze zoals een bericht in de chat: een factuur wordt iets te doen met bedrag en vervaldag, een brief van school een gebeurtenis. De mail zelf blijft in jullie mailbox.
       </p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
       {!ingesteld ? (
         <div className="melding let-op">
           {geheim.aanwezig ? "Het geheim van Resend is niet meer te lezen (AUTH_SECRET is gewijzigd). Geef het opnieuw in." : "Mail ontvangen is nog niet ingesteld."} {beheerder ? "Dat doe je onderaan deze pagina." : "De hoofdbeheerder doet dat één keer."}
@@ -80,7 +83,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
       {wachtend.length > 0 ? (
         <section className="kaart vandaagblok" aria-labelledby="wacht">
           <h2 id="wacht">Wacht op jullie keuze</h2>
-          <p className="hulp">De hub las deze mails nog niet. Ze kent enkel de afzender en het onderwerp.</p>
+          <p className="hulp">{hub.De} las deze mails nog niet. Ze kent enkel de afzender en het onderwerp.</p>
           <ul className="signalen">
             {wachtend.map((mail) => (
               <li key={mail.id} className="signaal">
@@ -111,7 +114,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
               <li key={mail.id} className={mail.staat === "mislukt" ? "signaal te-laat" : "signaal"}>
                 <div>
                   <strong>{mail.onderwerp || "(geen onderwerp)"}</strong>
-                  <span className="hulp">{[afzender(mail), moment(mail.created_at), mail.staat === "mislukt" ? "lezen mislukt" : "de hub leest ze zo meteen, of vannacht"].join(" · ")}</span>
+                  <span className="hulp">{[afzender(mail), moment(mail.created_at), mail.staat === "mislukt" ? "lezen mislukt" : `${hub.de} leest ze zo meteen, of vannacht`].join(" · ")}</span>
                   {mail.laatste_fout ? <p>{mail.laatste_fout}</p> : null}
                 </div>
                 <div className="knoppenrij">
@@ -127,7 +130,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
       <section className="kaart vandaagblok" aria-labelledby="gelezen">
         <h2 id="gelezen">Gelezen</h2>
         {gelezen.length === 0 ? (
-          <p className="leeg">Nog niets. Stuur een mail door naar het ontvangstadres van de hub.</p>
+          <p className="leeg">Nog niets. Stuur een mail door naar het ontvangstadres van {hub.de}.</p>
         ) : (
           <ul className="signalen">
             {gelezen.map((mail) => {
@@ -150,22 +153,22 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
                         ))}
                       </ul>
                     ) : (
-                      <p className="hulp">{gewist ? "Wat de hub hieruit onthield, is intussen gewist." : mail.bewijs.dubbels.length > 0 ? "Dat wist de hub al." : "Niets om te onthouden."}</p>
+                      <p className="hulp">{gewist ? `Wat ${hub.de} hieruit onthield, is intussen gewist.` : mail.bewijs.dubbels.length > 0 ? `Dat wist ${hub.de} al.` : "Niets om te onthouden."}</p>
                     )}
-                    {mail.overgeslagen > 0 ? <p className="hulp">{mail.overgeslagen === 1 ? "Eén bijlage las de hub niet" : `${mail.overgeslagen} bijlagen las de hub niet`}: te groot, te veel, of geen pdf of foto.</p> : null}
+                    {mail.overgeslagen > 0 ? <p className="hulp">{mail.overgeslagen === 1 ? `Eén bijlage las ${hub.de} niet` : `${mail.overgeslagen} bijlagen las ${hub.de} niet`}: te groot, te veel, of geen pdf of foto.</p> : null}
                   </div>
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="hulp">Klopt er iets niet, open dan de kaart en verbeter of wis ze daar. De hub leest hoogstens {MAX_MAILS_PER_DAG} mails per dag; wat erbovenop komt, leest ze de volgende nacht.</p>
+        <p className="hulp">Klopt er iets niet, open dan de kaart en verbeter of wis ze daar. {hub.De} leest hoogstens {MAX_MAILS_PER_DAG} mails per dag; wat erbovenop komt, leest ze de volgende nacht.</p>
       </section>
 
       <section className="kaart vandaagblok" aria-labelledby="afzenders">
-        <h2 id="afzenders">Van wie de hub mail leest</h2>
+        <h2 id="afzenders">Van wie {hub.de} mail leest</h2>
         <p className="hulp">
-          Wat jullie zelf doorsturen vanaf het adres waarmee jullie aanmelden, leest de hub altijd. Van ieder ander enkel als die hier toegelaten is; al de rest wacht op jullie keuze.
+          Wat jullie zelf doorsturen vanaf het adres waarmee jullie aanmelden, leest {hub.de} altijd. Van ieder ander enkel als die hier toegelaten is; al de rest wacht op jullie keuze.
         </p>
         {afzenders.length > 0 ? (
           <ul className="signalen">
@@ -175,7 +178,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
                   <strong>{regel.adres.startsWith("@") ? `iedereen van ${regel.adres}` : regel.adres}</strong>
                   <span className="hulp">
                     {regel.staat === "toegelaten"
-                      ? "toegelaten: de hub leest wat van hier komt"
+                      ? `toegelaten: ${hub.de} leest wat van hier komt`
                       : regel.staat === "melding"
                         ? `enkel melden: een kaart met een knop naar ${regel.site ?? (regel.adres.startsWith("@") ? regel.adres.slice(1) : domeinVan(regel.adres).slice(1))}${regel.taak_id && taaknaam.get(regel.taak_id) ? `, bij de taak “${taaknaam.get(regel.taak_id)}”` : ", bij geen taak"}`
                         : "geblokkeerd"}
@@ -194,9 +197,9 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
         <form action={voegAfzenderToeActie} style={{ marginTop: 14 }}>
           <label htmlFor="adres">Een adres of een domein</label>
           <input id="adres" name="adres" type="text" inputMode="email" autoComplete="off" spellCheck={false} maxLength={320} placeholder="juf@school.be of @school.be" required />
-          <label htmlFor="staat">Wat de hub ermee doet</label>
+          <label htmlFor="staat">Wat {hub.de} ermee doet</label>
           <select id="staat" name="staat" defaultValue="toegelaten">
-            <option value="toegelaten">Toelaten: de hub leest wat van hier komt</option>
+            <option value="toegelaten">Toelaten: {hub.de} leest wat van hier komt</option>
             <option value="melding">Enkel melden: geen lezen, wel een kaart met een knop naar hun site</option>
             <option value="geblokkeerd">Blokkeren: wat van hier komt, gaat ongelezen weg</option>
           </select>
@@ -237,7 +240,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
               Maak bij Resend een webhook voor “email.received” naar <strong>{adres ? `${adres}${MAILINGANG}` : `het adres van de app, gevolgd door ${MAILINGANG}`}</strong>.
             </li>
             <li>Plak het geheim van die webhook hieronder.</li>
-            <li>Laat de gezinsmailbox alles doorsturen naar het ontvangstadres, of stuur zelf door wat de hub moet lezen.</li>
+            <li>Laat de gezinsmailbox alles doorsturen naar het ontvangstadres, of stuur zelf door wat {hub.de} moet lezen.</li>
           </ol>
           <form action={bewaarMailgeheimActie}>
             <input type="hidden" name="welk" value="geheim" />
@@ -268,10 +271,10 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
           </form>
           <p className="hulp" style={{ margin: "0.75rem 0 0" }}>
             {resend === "app"
-              ? "De hub leest ontvangen mail met de sleutel die hier bewaard is."
+              ? `${hub.De} leest ontvangen mail met de sleutel die hier bewaard is.`
               : resend === "omgeving"
-                ? "De hub gebruikt nu de sleutel waarmee ze mail verstuurt. Mag die enkel versturen, geef hier dan een sleutel met volledige toegang in."
-                : "Er is nog geen sleutel van Resend. Zonder kan de hub geen mail ophalen."}{" "}
+                ? `${hub.De} gebruikt nu de sleutel waarmee ze mail verstuurt. Mag die enkel versturen, geef hier dan een sleutel met volledige toegang in.`
+                : `Er is nog geen sleutel van Resend. Zonder kan ${hub.de} geen mail ophalen.`}{" "}
             Beide gaan versleuteld de databank in; daarna zie je enkel de laatste vier tekens.
           </p>
           {sleutel.aanwezig ? (

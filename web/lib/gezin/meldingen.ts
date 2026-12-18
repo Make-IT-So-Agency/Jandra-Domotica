@@ -54,6 +54,8 @@ export interface Bericht {
   pad: string;
   /** Gaat de melding over precies één signaal, dan staan Gedaan en Later op de melding zelf. */
   signaal?: string;
+  /** Een melding die niets zegt over wat open staat: het cijfer op het icoon blijft dan zoals het is. */
+  zonderTeller?: boolean;
 }
 
 const LANGSTE = 60;

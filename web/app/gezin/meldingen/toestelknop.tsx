@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { bewaarToestelActie } from "./acties";
+import { useHub } from "../hubnaam";
 
 type Stand = "laden" | "kan-niet" | "eerst-installeren" | "geweigerd" | "uit" | "aan";
 
@@ -22,6 +23,7 @@ function naarBytes(sleutel: string): Uint8Array<ArrayBuffer> {
  * het beginscherm.
  */
 export function Toestelknop({ sleutel, bekend }: { sleutel: string; bekend: string[] }) {
+  const hub = useHub();
   const router = useRouter();
   const [stand, setStand] = useState<Stand>("laden");
   const [bezig, setBezig] = useState(false);
@@ -52,7 +54,7 @@ export function Toestelknop({ sleutel, bekend }: { sleutel: string; bekend: stri
       const toestemming = await Notification.requestPermission();
       if (toestemming !== "granted") {
         setStand(toestemming === "denied" ? "geweigerd" : "uit");
-        setMelding({ ok: false, tekst: "Zonder je toestemming kan de hub geen melding sturen." });
+        setMelding({ ok: false, tekst: `Zonder je toestemming kan ${hub.de} geen melding sturen.` });
         return;
       }
       await navigator.serviceWorker.register("/sw.js");

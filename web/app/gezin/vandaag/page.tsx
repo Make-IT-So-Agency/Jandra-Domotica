@@ -23,6 +23,8 @@ import { antwoordVraagActie, bergVraagOpActie, haalTerugActie, hefPauzeOpActie, 
 
 import { Kaartkop } from "../kaartkop";
 import { Teller } from "./teller";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 // Wat je hier ingeeft, wordt na het antwoord aan de browser begrepen, in dezelfde functie.
@@ -32,6 +34,7 @@ export const metadata: Metadata = { title: "Vandaag" };
 const moment = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "long", timeStyle: "short" }).format(new Date(tijd));
 
 export default async function Vandaagpagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -83,7 +86,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             <Kaartkop kaart={kaart} onder={ondertitel(rij)} />
           ) : (
             <>
-              <strong>{signaal.tekst}</strong>
+              <strong>{hernoem(signaal.tekst, hub)}</strong>
               <span className="hulp">{ondertitel(rij)}</span>
             </>
           )}
@@ -123,9 +126,9 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
     <>
       <h1>Vandaag</h1>
       <Teller aantal={nu.length} />
-      <p className="inleiding">{dagVoluit(dag)}. Wat de hub voor jou klaarzette, en niets meer.</p>
+      <p className="inleiding">{dagVoluit(dag)}. Wat {hub.de} voor jou klaarzette, en niets meer.</p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       {lopend.map((pauze) => (
         <form action={hefPauzeOpActie} className="melding pauze" key={pauze.id}>
@@ -154,7 +157,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
 
       {vragenVanHub > 0 ? (
         <p className="melding">
-          <Link href={ONDERHOUD}>{vragenVanHub === 1 ? "1 vraag van de hub" : `${vragenVanHub} vragen van de hub`}</Link> over het geheugen.
+          <Link href={ONDERHOUD}>{vragenVanHub === 1 ? `1 vraag van ${hub.de}` : `${vragenVanHub} vragen van ${hub.de}`}</Link> over het geheugen.
         </p>
       ) : null}
 
@@ -171,7 +174,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             {aanMij.map(({ vraag }) => (
               <li key={vraag.id} className="signaal">
                 <div>
-                  <strong>{vraag.tekst}</strong>
+                  <strong>{hernoem(vraag.tekst, hub)}</strong>
                   <span className="hulp">{persoonsnaam(vraag.van_persoon_id)} vraagt het je · {dagTekst(vraag.created_at.slice(0, 10))}</span>
                 </div>
                 <div className="knoppenrij">
@@ -190,7 +193,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
             {vanMij.map(({ vraag, stand }) => (
               <li key={vraag.id} className={stand === "seintje" ? "signaal te-laat" : "signaal"}>
                 <div>
-                  <strong>{vraag.tekst}</strong>
+                  <strong>{hernoem(vraag.tekst, hub)}</strong>
                   <span className="hulp">
                     {stand === "beantwoord"
                       ? `${persoonsnaam(vraag.aan_persoon_id)} zei ${vraag.antwoord}`
@@ -241,7 +244,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
           <button type="submit">Doorgeven</button>
         </div>
         <p className="hulp">
-          Je komt daarna in de <Link href={CHAT}>chat</Link>, waar de hub zegt wat hij onthield.
+          Je komt daarna in de <Link href={CHAT}>chat</Link>, waar {hub.de} zegt wat hij onthield.
         </p>
       </form>
 
@@ -283,7 +286,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
       <details className="meer-velden">
         <summary>Even pauze</summary>
         <form action={zetPauzeActie} className="kaart">
-          <p className="hulp">Ziek, op reis, of even genoeg: zolang een pauze loopt, zet de hub niets nieuws klaar en zwijgt wat er stond. Niets gaat verloren. Een pauze geldt voor iedereen.</p>
+          <p className="hulp">Ziek, op reis, of even genoeg: zolang een pauze loopt, zet {hub.de} niets nieuws klaar en zwijgt wat er stond. Niets gaat verloren. Een pauze geldt voor iedereen.</p>
           <label htmlFor="wat">Wat</label>
           <select id="wat" name="wat" defaultValue="gezin">
             <option value="gezin">Het hele gezin</option>
@@ -313,7 +316,7 @@ export default async function Vandaagpagina({ searchParams }: { searchParams: Pr
         ))}
       </details>
 
-      <p className="hulp">{rondeTekst(ronde, moment)}</p>
+      <p className="hulp">{noem(rondeTekst(ronde, moment), hub)}</p>
     </>
   );
 }

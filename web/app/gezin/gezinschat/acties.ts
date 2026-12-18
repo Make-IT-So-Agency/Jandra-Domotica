@@ -1,5 +1,6 @@
 "use server";
 
+import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -41,7 +42,7 @@ export async function stuurActie(formulier: FormData): Promise<void> {
   if (tekst.length > MAX_BERICHT) terug("fout", `Dat is te lang: hoogstens ${MAX_BERICHT} tekens.`);
   const fout = await probeer(() => stuurInGezinschat(persoon.id, tekst), "Je bericht bewaren mislukt.");
   if (fout) terug("fout", fout);
-  if (aangesproken(tekst)) after(() => verwerkGezinschat(true));
+  if (aangesproken(tekst, (await leesHub()).roep)) after(() => verwerkGezinschat(true));
   terug();
 }
 

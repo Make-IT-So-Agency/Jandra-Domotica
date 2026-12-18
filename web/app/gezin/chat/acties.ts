@@ -1,5 +1,6 @@
 "use server";
 
+import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -59,7 +60,7 @@ export async function stuurBerichtActie(formulier: FormData): Promise<void> {
   let gevraagdAan = "";
   if (bijlagen.length === 0 && formulier.get("prive") !== "ja") {
     const vraagFout = await probeer(async () => {
-      const vraag = leesVraagAan(tekst, await lijstPersonen(), persoon.id);
+      const vraag = leesVraagAan(tekst, await lijstPersonen(), persoon.id, (await leesHub()).roep);
       if (!vraag) return;
       await stelVraag(persoon.id, vraag.aan.id, vraag.tekst);
       await sluitBericht(bronId);
