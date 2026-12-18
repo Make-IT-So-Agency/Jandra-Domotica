@@ -12,6 +12,7 @@
  *   antwoord krijgt de vrager een seintje, de ander geen tweede.
  */
 
+import { spreektAan } from "./assistent";
 import type { Persoon } from "./afspraak";
 import { plus } from "./signalen";
 import type { Weekdag } from "./week";
@@ -36,9 +37,9 @@ export const MAX_BEGINPUNTEN = 3;
 export const SEINTJE_NA_DAGEN = 2;
 export const MAX_VRAAG = 500;
 
-/** Of een bericht de hub aanspreekt: "hub, …", "@hub", "wat denk je, hub?". */
-export function aangesproken(tekst: string): boolean {
-  return /(^|[^\p{L}\p{N}])@?hub(?![\p{L}\p{N}])/iu.test(tekst);
+/** Of een bericht de assistent aanspreekt, met de naam die nu geldt: "hub, …", "@Bert", "wat denk je, Bert?". */
+export function aangesproken(tekst: string, roep: string): boolean {
+  return spreektAan(tekst, roep);
 }
 
 /** Het stuk gesprek dat de hub leest, als één tekst: elke regel begint met wie het zei. */
@@ -128,8 +129,9 @@ export function leesBeginpunten(ruw: unknown): Beginpunt[] {
  * is. Vaste regel, geen AI: zo vertrekt er nooit iets dat je niet letterlijk
  * vroeg.
  */
-export function leesVraagAan(tekst: string, personen: Persoon[], zelf: string): { aan: Persoon; tekst: string } | null {
-  const gevonden = /^\s*(?:@?hub[,:]?\s+)?vraag\s+(?:eens\s+)?(?:aan\s+)?(\p{L}+)\s+(.+)$/isu.exec(tekst);
+export function leesVraagAan(tekst: string, personen: Persoon[], zelf: string, roep = "hub"): { aan: Persoon; tekst: string } | null {
+  const aanhef = roep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const gevonden = new RegExp(`^\\s*(?:@?${aanhef}[,:]?\\s+)?vraag\\s+(?:eens\\s+)?(?:aan\\s+)?@?(\\p{L}+)\\s+(.+)$`, "isu").exec(tekst);
   if (!gevonden) return null;
   const aan = personen.find((persoon) => persoon.soort === "volwassene" && persoon.id !== zelf && persoon.naam.toLowerCase() === gevonden[1].toLowerCase());
   // "of ze komt" wordt "of je komt": de vraag komt bij die persoon zelf aan.

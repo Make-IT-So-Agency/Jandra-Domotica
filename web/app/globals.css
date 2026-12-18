@@ -4993,3 +4993,57 @@ html[data-onderweg] {
   width: 24px;
   height: 24px;
 }
+
+/* De lijst bij een apenstaartje in het invoerveld: wie je kan noemen. */
+.noemlijst {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.noemlijst button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  width: auto;
+}
+
+.noemlijst button.gekozen {
+  border-color: var(--accent);
+  background: var(--accent-zacht);
+}
+
+.noemlijst .hulp {
+  font-weight: 400;
+}
+
+/* De rijen van het invoerveld: de lijst met namen, de gekozen foto's, de invoer zelf, de uitleg van het slotje. */
+.invoerveld {
+  row-gap: 0;
+}
+
+.invoerveld .noemlijst {
+  grid-row: 1;
+  margin-bottom: 6px;
+}
+
+.invoerveld .fotostand {
+  grid-row: 2;
+  margin-bottom: 6px;
+}
+
+.invoerveld .fotoknop,
+.invoerveld textarea,
+.invoerveld > .icoonknop {
+  grid-row: 3;
+}
+
+.invoerveld .slotuitleg {
+  grid-row: 4;
+  margin-top: 6px;
+}

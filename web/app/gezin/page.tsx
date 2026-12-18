@@ -28,6 +28,8 @@ import { Lade } from "./lade";
 import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
 import { Teller } from "./vandaag/teller";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 // Het begrijpen loopt na het antwoord aan de browser, in dezelfde functie.
@@ -42,6 +44,7 @@ const uur = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Euro
  * het staat tussen de rest, maar de ander krijgt het nooit te zien.
  */
 export default async function Stroompagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -188,7 +191,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           {[
             vanMij ? "" : naam(regel.persoon_id),
             uur(regel.created_at),
-            regel.staat === "bezig" || (regel.staat !== "klaar" && aangesproken(regel.tekst)) ? "de hub leest het…" : regel.id === laatsteOngelezen ? (sleutel ? "de hub leest mee zodra het even stil is" : "") : "",
+            regel.staat === "bezig" || (regel.staat !== "klaar" && aangesproken(regel.tekst, hub.roep)) ? `${hub.de} leest het…` : regel.id === laatsteOngelezen ? (sleutel ? `${hub.de} leest mee zodra het even stil is` : "") : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -223,7 +226,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`g-${regel.id}`} className="beurt hub">
         <div className="ballon">
-          {regel.tekst ? regel.tekst.split(/\n+/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
+          {regel.tekst ? noem(regel.tekst, hub).split(/\n+/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
           {niemand.length > 0 ? (
             <ul className="bewijs">
               {niemand.map((punt) => {
@@ -261,14 +264,14 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           {vergeten.length > 0 ? (
             <>
               <h3>Willen jullie dit vergeten?</h3>
-              <p className="hulp">De hub wist niets zelf. Wissen kan je niet terugdraaien.</p>
+              <p className="hulp">{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
               <ul className="bewijs">{vergeten.map((rij) => item(rij, { zichtbaarheid: false }))}</ul>
             </>
           ) : null}
           {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
           {gewist ? <p className="hulp">Wat hier onthouden was, is gewist.</p> : null}
         </div>
-        <span className="hulp">De hub · {uur(regel.created_at)}</span>
+        <span className="hulp">{hub.De} · {uur(regel.created_at)}</span>
       </li>
     );
   };
@@ -297,19 +300,19 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           ) : null}
         </div>
         <span className="hulp">
-          {[uur(regel.created_at), helemaalPrive ? "enkel voor jou" : `aan de hub · ${anderenTekst} ziet enkel wat de hub eruit onthoudt`].join(" · ")}
+          {[uur(regel.created_at), helemaalPrive ? "enkel voor jou" : `aan ${hub.de} · ${anderenTekst} ziet enkel wat ${hub.de} eruit onthoudt`].join(" · ")}
         </span>
         {stand === "bezig" ? (
           <p className="hulp" role="status">
-            De hub leest het…
+            {hub.De} leest het…
           </p>
         ) : null}
-        {stand === "geen_sleutel" ? <p className="hulp">Bewaard. De AI-dienst staat nog niet aan; de hub leest dit zodra ze aanstaat.</p> : null}
+        {stand === "geen_sleutel" ? <p className="hulp">Bewaard. De AI-dienst staat nog niet aan; {hub.de} leest dit zodra ze aanstaat.</p> : null}
         {stand === "wacht" || stand === "mislukt" ? (
           <form action={probeerOpnieuwActie} className="melding fout">
             <input type="hidden" name="bron" value={regel.bron.id} />
             <span>
-              {stand === "mislukt" ? "Niet verwerkt, na drie pogingen." : "Nog niet verwerkt. De hub probeert het vannacht opnieuw."}
+              {stand === "mislukt" ? "Niet verwerkt, na drie pogingen." : `Nog niet verwerkt. ${hub.De} probeert het vannacht opnieuw.`}
               {regel.bron.laatste_fout ? ` ${regel.bron.laatste_fout}` : ""} Je bericht is bewaard.
             </span>
             <button type="submit" className="stil klein">
@@ -331,7 +334,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <li key={`e-${regel.id}`} className={helemaalPrive ? "beurt hub prive" : "beurt hub aan-hub"}>
         <div className="ballon">
-          {regel.tekst ? regel.tekst.split(/\n{2,}/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
+          {regel.tekst ? noem(regel.tekst, hub).split(/\n{2,}/).map((alinea, index) => <p key={index}>{alinea}</p>) : null}
           {gemaakt.length > 0 ? (
             <>
               <h3>Onthouden</h3>
@@ -357,7 +360,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           {vergeten.length > 0 ? (
             <>
               <h3>Wil je dit vergeten?</h3>
-              <p className="hulp">De hub wist niets zelf. Wissen kan je niet terugdraaien.</p>
+              <p className="hulp">{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
               <ul className="bewijs">{vergeten.map((rij) => item(rij, { zichtbaarheid: true }))}</ul>
             </>
           ) : null}
@@ -365,7 +368,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           {gewist ? <p className="hulp">Wat hier onthouden was, is gewist.</p> : null}
           {leeg ? <p className="hulp">Gelezen. Er was niets te onthouden.</p> : null}
         </div>
-        <span className="hulp">De hub · {uur(regel.created_at)} · {helemaalPrive ? "enkel voor jou" : "enkel jij ziet dit antwoord"}</span>
+        <span className="hulp">{hub.De} · {uur(regel.created_at)} · {helemaalPrive ? "enkel voor jou" : "enkel jij ziet dit antwoord"}</span>
       </li>
     );
   };
@@ -465,8 +468,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         ) : null}
       </Lade>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
-      {!sleutel ? <div className="melding fout">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; de hub leest het zodra ze aanstaat.</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+      {!sleutel ? <div className="melding fout">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; {hub.de} leest het zodra ze aanstaat.</div> : null}
 
       {stroom.length === 0 ? (
         <div className="kaart">
@@ -486,7 +489,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         </ol>
       )}
 
-      <Invoer max={MAX_BERICHT} anderen={anderenTekst} />
+      <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} />
       <Bijblijven regels={stroom.length} snel={snel} />
     </div>
   );

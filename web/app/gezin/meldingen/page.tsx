@@ -11,6 +11,8 @@ import { isHoofdbeheerder } from "@/lib/rollen";
 
 import { bewaarInstellingenActie, stuurTestActie, wisToestelActie, zetMeldingenAanActie } from "./acties";
 import { Toestelknop } from "./toestelknop";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Meldingen" };
@@ -20,6 +22,7 @@ const STANDNAMEN = { werkt: "werkt", nieuw: "nog niets gestuurd", hapert: "haper
 const KANAALNAMEN = { toestel: "op je toestel", mail: "per mail", geen: "niet bezorgd", bezig: "onderweg" } as const;
 
 export default async function Meldingenpagina({ searchParams }: { searchParams: Promise<{ melding?: string; soort?: string }> }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -33,7 +36,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
       <h1>Meldingen</h1>
       <p className="inleiding">Hoogstens twee per dag: ’s ochtends wat vandaag speelt, ’s avonds wat morgen komt. Is er niets, dan komt er niets. Op zondagavond komt De week erbij.</p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
       {!aan ? (
         <form action={zetMeldingenAanActie} className="melding fout">
           <span>
@@ -51,7 +54,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
       <section className="kaart vandaagblok" aria-labelledby="dit-toestel">
         <h2 id="dit-toestel">Dit toestel</h2>
         {aan && sleutel ? <Toestelknop sleutel={sleutel} bekend={toestellen.map((toestel) => toestel.eindpunt)} /> : <p className="hulp">Zodra meldingen aanstaan op de server, kan je ze hier aanzetten voor dit toestel.</p>}
-        <p className="hulp">Op je gsm zet je Jandra best eerst op je beginscherm: in het menu van je browser, “Toevoegen aan beginscherm” of “App installeren”. Dan opent de hub als een app.</p>
+        <p className="hulp">Op je gsm zet je Jandra best eerst op je beginscherm: in het menu van je browser, “Toevoegen aan beginscherm” of “App installeren”. Dan opent {hub.de} als een app.</p>
       </section>
 
       <section className="kaart vandaagblok" aria-labelledby="toestellen">

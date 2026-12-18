@@ -10,6 +10,7 @@ import { gezinslid } from "@/lib/toegang";
 import { wisIngangActie } from "./acties";
 import { Gedeeld } from "./gedeeld";
 import { Sleutelmaker } from "./sleutelmaker";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
 
 export const dynamic = "force-dynamic";
 // Wat je hier verstuurt, wordt na het antwoord aan de browser begrepen, in dezelfde functie.
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: "Delen" };
 const moment = (tijd: string) => new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" }).format(new Date(tijd));
 
 export default async function Delenpagina({ searchParams }: { searchParams: Promise<{ tekst?: string; zonder?: string; gedeeld?: string }> }) {
+  const hub = await leesHub();
   const { tekst, zonder, gedeeld } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -30,7 +32,7 @@ export default async function Delenpagina({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Delen</h1>
-      <p className="inleiding">Een bericht, een link of een foto uit een andere app naar de hub sturen, zonder over te typen.</p>
+      <p className="inleiding">Een bericht, een link of een foto uit een andere app naar {hub.de} sturen, zonder over te typen.</p>
 
       <Gedeeld tekst={(tekst ?? "").slice(0, MAX_BERICHT)} zonderFotos={zonder === "fotos"} verwacht={gedeeld === "1"} />
 
@@ -80,7 +82,7 @@ export default async function Delenpagina({ searchParams }: { searchParams: Prom
           </ul>
         )}
         <Sleutelmaker />
-        <p className="hulp">Wie de sleutel heeft, kan in jouw naam iets naar de hub sturen, maar niets lezen. Toestel kwijt: haal de sleutel hier weg.</p>
+        <p className="hulp">Wie de sleutel heeft, kan in jouw naam iets naar {hub.de} sturen, maar niets lezen. Toestel kwijt: haal de sleutel hier weg.</p>
       </section>
     </>
   );

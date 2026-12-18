@@ -26,6 +26,8 @@ import { lijstDragers, lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
 
 import { voegTaakToeActie } from "./acties";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Afspraak" };
@@ -51,6 +53,7 @@ export default async function Afspraakpagina({
 }: {
   searchParams: Promise<{ melding?: string; soort?: string }>;
 }) {
+  const hub = await leesHub();
   const { melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -72,7 +75,7 @@ export default async function Afspraakpagina({
         Wie welke taak draagt, per fase. De telling gaat over de eerste vier fasen: het denkwerk dat je niet ziet.
       </p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       <div className="tegels telling">
         {denkwerk.perPersoon.map(({ persoon, aantal }) => (

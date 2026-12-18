@@ -21,8 +21,8 @@ const vraag = (velden: Partial<Vraag>): Vraag => ({
 
 describe("de gezinschat", () => {
   it("weet wanneer de hub aangesproken is", () => {
-    for (const zin of ["hub, wanneer is het zwemmen?", "Hub wat denk jij", "wat staat er morgen, hub?", "@hub help eens"]) expect(aangesproken(zin)).toBe(true);
-    for (const zin of ["ik breng Finn", "de hubcap is stuk", "in de clubhub", "Hubert komt eten"]) expect(aangesproken(zin)).toBe(false);
+    for (const zin of ["hub, wanneer is het zwemmen?", "Hub wat denk jij", "wat staat er morgen, hub?", "@hub help eens"]) expect(aangesproken(zin, "hub")).toBe(true);
+    for (const zin of ["ik breng Finn", "de hubcap is stuk", "in de clubhub", "Hubert komt eten"]) expect(aangesproken(zin, "hub")).toBe(false);
   });
 
   it("maakt van het gesprek één tekst, met bij elke regel wie het zei", () => {

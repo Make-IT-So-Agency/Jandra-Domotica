@@ -6,6 +6,8 @@ import { db } from "@/lib/supabase";
 import { lijktEenAdres, mailStaatAan, verstuurMail } from "@/lib/mail";
 
 import { vandaag, type Persoon } from "./afspraak";
+import { noem } from "./assistent";
+import { leesHub } from "./assistent-opslag";
 import { isNummer } from "./geheugen";
 import { extraRegels, isMeldingsdienst, isZondag, naPoging, rondeOp, stelMeldingOp, uurInBelgie, type Bericht, type Meldsoort, type Rondesoort, type Toestel } from "./meldingen";
 import { lijstKaarten, priveKaarten } from "./geheugen-opslag";
@@ -143,7 +145,7 @@ export async function stuurNaarToestellen(persoonId: string, bericht: Bericht): 
       try {
         const antwoord = await webpush.sendNotification(
           { endpoint: toestel.eindpunt, keys: { p256dh: toestel.p256dh, auth: toestel.auth } },
-          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad, open: bericht.aantal, ...(bericht.signaal ? { signaal: bericht.signaal } : {}) }),
+          JSON.stringify({ titel: bericht.titel, tekst: bericht.tekst, pad: bericht.pad, ...(bericht.zonderTeller ? {} : { open: bericht.aantal }), ...(bericht.signaal ? { signaal: bericht.signaal } : {}) }),
           { vapidDetails: { subject: adres, publicKey: paar.publiek, privateKey: paar.geheim }, TTL: 6 * 60 * 60, urgency: "normal", timeout: 10_000 },
         );
         status = antwoord.statusCode;
@@ -283,7 +285,7 @@ async function zegGoedemorgen(dag: string, personen: Persoon[]): Promise<void> {
 
 /** Een testmelding naar de eigen toestellen. Geeft terug op hoeveel ze aankwam. */
 export async function stuurTest(persoon: Persoon): Promise<number> {
-  const gelukt = await stuurNaarToestellen(persoon.id, { titel: "Jandra: het werkt", tekst: "Zo komt een melding van de hub binnen.", aantal: 0, pad: "/gezin/meldingen" });
+  const gelukt = await stuurNaarToestellen(persoon.id, { titel: "Jandra: het werkt", tekst: noem("Zo komt een melding van de hub binnen.", await leesHub()), aantal: 0, zonderTeller: true, pad: "/gezin/meldingen" });
   const { error } = await db().from("gezin_meldingen").insert({ persoon_id: persoon.id, soort: "test", dag: vandaag(), kanaal: gelukt > 0 ? "toestel" : "geen", fout: gelukt > 0 ? null : "Op geen enkel toestel aangekomen." });
   if (error) console.error("Gezin: een testmelding bijhouden mislukt:", error.message);
   return gelukt;

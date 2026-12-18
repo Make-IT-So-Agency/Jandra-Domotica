@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { leesAssistentnaam, naamfout } from "@/lib/gezin/assistent";
+import { bewaarAssistentnaam } from "@/lib/gezin/assistent-opslag";
+import { lijstPersonen } from "@/lib/gezin/opslag";
 import { vraagAi } from "@/lib/gezin/ai/dienst";
 import { bewaarInstellingen } from "@/lib/gezin/ai/opslag";
 import {
@@ -108,4 +111,27 @@ export async function testAiActie(werk: string): Promise<void> {
     melding = fout instanceof AiFout ? `${WERKNAMEN[werk]} werkt niet. ${fout.message}` : "De test mislukte door een onverwachte fout.";
   }
   terug(gelukt ? "goed" : "fout", melding);
+}
+
+/**
+ * De naam van de assistent van het gezin. Leeg laten zet hem terug op "de
+ * hub". De naam is ook hoe je hem aanspreekt in het gesprek.
+ */
+export async function bewaarAssistentnaamActie(formulier: FormData): Promise<void> {
+  await vereistBeheerder();
+  const ruw = String(formulier.get("naam") ?? "").trim();
+  let fout: string | null = null;
+  let naam: string | null = null;
+  try {
+    if (ruw) {
+      fout = naamfout(ruw, await lijstPersonen());
+      naam = leesAssistentnaam(ruw);
+    }
+    if (!fout) await bewaarAssistentnaam(naam);
+  } catch (gevangen) {
+    fout = gevangen instanceof Error ? gevangen.message : "De naam bewaren mislukt.";
+  }
+  if (fout) terug("fout", fout);
+  revalidatePath("/gezin", "layout");
+  terug("goed", naam ? `De assistent heet nu ${naam}. Spreek hem zo aan in het gesprek: “${naam}, …”.` : "De assistent heet weer de hub.");
 }

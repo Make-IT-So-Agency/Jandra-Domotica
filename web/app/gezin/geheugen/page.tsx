@@ -13,6 +13,8 @@ import { gezinslid } from "@/lib/toegang";
 import { voegKaartToeActie } from "./acties";
 import { Fotoveld } from "./fotoveld";
 import { Kaartvelden } from "./kaartvelden";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Geheugen" };
@@ -22,6 +24,7 @@ export default async function Geheugenpagina({
 }: {
   searchParams: Promise<{ q?: string; toon?: string; voorbij?: string; melding?: string; soort?: string }>;
 }) {
+  const hub = await leesHub();
   const { q, toon, voorbij, melding, soort } = await searchParams;
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -53,9 +56,9 @@ export default async function Geheugenpagina({
   return (
     <>
       <h1>Geheugen</h1>
-      <p className="inleiding">Alles wat de hub weet: na te kijken, te verbeteren en te wissen, tot op de bron.</p>
+      <p className="inleiding">Alles wat {hub.de} weet: na te kijken, te verbeteren en te wissen, tot op de bron.</p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       <form method="get" action={GEHEUGEN} className="knoppenrij filter geheugen-zoek" role="search">
         <input type="search" name="q" defaultValue={zoek} placeholder="Zoek, bijvoorbeeld zwemmen" aria-label="Zoeken in het geheugen" maxLength={100} />
@@ -137,7 +140,7 @@ export default async function Geheugenpagina({
       <h2>Iets toevoegen</h2>
       <form action={voegKaartToeActie} className="kaart">
         <div style={{ marginBottom: 14 }}>
-          <label htmlFor="nieuw-zin">Wat moet de hub onthouden</label>
+          <label htmlFor="nieuw-zin">Wat moet {hub.de} onthouden</label>
           <textarea id="nieuw-zin" name="zin" required maxLength={4000} placeholder="Finn heeft dinsdag zwemmen, zwemzak mee" />
           <p className="hulp">Zo blijft het bewaard als bron. De eerste regel wordt de titel. Zonder meer is het een weetje.</p>
         </div>

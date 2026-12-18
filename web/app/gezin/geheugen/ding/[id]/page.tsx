@@ -21,6 +21,8 @@ import {
 } from "../../acties";
 
 import { Dossierblok } from "../../../dossier";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ding" };
@@ -32,6 +34,7 @@ export default async function Dingpagina({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ melding?: string; soort?: string }>;
 }) {
+  const hub = await leesHub();
   const [{ id }, { melding, soort }] = await Promise.all([params, searchParams]);
   const lid = await gezinslid();
   if (!lid) return <GeenToegang wat="Gezin" voor="de gezinsleden" />;
@@ -62,7 +65,7 @@ export default async function Dingpagina({
         {ding.prive ? <span className="label-vlag let-op">enkel voor jou</span> : null} ding{ding.soort ? `: ${ding.soort}` : ""}
       </p>
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{melding}</div> : null}
+      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
 
       {doel ? (
         <div className="melding fout">

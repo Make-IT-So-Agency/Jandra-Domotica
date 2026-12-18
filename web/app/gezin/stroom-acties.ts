@@ -4,11 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
+import { genoemd } from "@/lib/gezin/assistent";
+import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { MAX_BERICHT } from "@/lib/gezin/begrijpen";
 import { leesBijlageIds } from "@/lib/gezin/bijlagen";
 import { bewaarBericht } from "@/lib/gezin/gesprek-opslag";
 import { STROOM_STIL_SECONDEN, aangesproken, leesVraagAan } from "@/lib/gezin/gezinschat";
 import { bekijkPriveMaken, haalUitGezinschat, stelVraag, stuurInGezinschat } from "@/lib/gezin/gezinschat-opslag";
+import { stuurNaarToestellen } from "@/lib/gezin/meldingen-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { STROOM, bestemming } from "@/lib/gezin/stroom";
 import { verwerkBron, verwerkGezinschat } from "@/lib/gezin/verwerken";
@@ -45,10 +48,23 @@ export async function stuurInStroomActie(formulier: FormData): Promise<{ fout?: 
     }
 
     await stuurInGezinschat(persoon.id, tekst);
+    const [hub, personen] = await Promise.all([leesHub(), lijstPersonen()]);
     // "Vraag Sandra of ze…" komt ook als vraag bij de ander, met ja en nee erbij.
-    const vraag = leesVraagAan(tekst, await lijstPersonen(), persoon.id);
+    const vraag = leesVraagAan(tekst, personen, persoon.id, hub.roep);
     if (vraag) await stelVraag(persoon.id, vraag.aan.id, vraag.tekst).catch((fout) => console.error("Gezin: een vraag aan de ander doorgeven mislukt:", fout instanceof Error ? fout.message : fout));
-    if (aangesproken(tekst)) {
+    // Wie met een apenstaartje genoemd wordt, krijgt meteen een melding: daar vraagt de schrijver zelf om.
+    const anderen = personen.filter((ander) => ander.soort === "volwassene" && ander.id !== persoon.id && ander.gebruiker_id);
+    const namen = genoemd(tekst, anderen.map((ander) => ander.naam));
+    if (namen.length > 0) {
+      after(async () => {
+        for (const ander of anderen.filter((kandidaat) => namen.includes(kandidaat.naam))) {
+          await stuurNaarToestellen(ander.id, { titel: `${persoon.naam} noemt je in het gesprek`, tekst: tekst.slice(0, 140), aantal: 0, pad: STROOM, zonderTeller: true }).catch((fout) =>
+            console.error("Gezin: een melding voor wie genoemd is mislukt:", fout instanceof Error ? fout.message : fout),
+          );
+        }
+      });
+    }
+    if (aangesproken(tekst, hub.roep)) {
       after(() => verwerkGezinschat(true));
     } else {
       // Even wachten: komt er intussen nog een bericht, dan leest de hub pas na dat laatste.
