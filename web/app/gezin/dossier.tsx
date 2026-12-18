@@ -1,3 +1,6 @@
+import { Melding } from "@/components/jandra/melding";
+import { Paneel } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
 import type { Dossiersoort } from "@/lib/gezin/dossier";
 import { leesDossierstand } from "@/lib/gezin/dossier-opslag";
 
@@ -19,54 +22,57 @@ export async function Dossierblok({ kijker, soort, id }: { kijker: string; soort
       <input type="hidden" name="id" value={id} />
     </>
   );
+  const hulp = "text-sm text-muted-foreground";
   return (
-    <section className="kaart" id="dossier" aria-labelledby="dossier-kop">
-      <h2 id="dossier-kop">Dossier</h2>
-      {stand.dossier ? (
-        <>
-          {stand.dossier.alineas.map((alinea, index) => (
-            <p key={index}>{alinea}</p>
-          ))}
-          <p className="hulp">
-            Geschreven door de AI-dienst op {moment(stand.dossier.geschreven_op)}, uit {stand.kaarten === 1 ? "1 kaart" : `${stand.kaarten} kaarten`} die jij mag zien. Enkel voor jou. Het is een samenvatting: de kaarten
-            hieronder zijn wat {hub.de} echt weet.
-          </p>
-          <div className="knoppenrij">
-            <form action={schrijfDossierActie}>
-              {velden}
-              <button type="submit" className="stil klein">
-                Opnieuw schrijven
-              </button>
-            </form>
-            <form action={wisDossierActie}>
-              {velden}
-              <button type="submit" className="stil klein gevaar">
-                Dossier wissen
-              </button>
-            </form>
-          </div>
-        </>
-      ) : (
-        <>
-          {stand.verouderd ? <p className="melding let-op">De kaarten zijn gewijzigd sinds het dossier geschreven werd. Het oude dossier is weggehaald.</p> : null}
-          {stand.kaarten === 0 ? (
-            <p className="leeg">{hub.De} weet hier nog niets over.</p>
-          ) : !stand.kan ? (
-            <p className="leeg">De AI-dienst heeft nog geen sleutel: een dossier schrijven kan nu niet.</p>
-          ) : (
-            <>
-              <p className="hulp">
-                Laat {hub.de} in een paar alinea’s samenvatten wat ze hierover weet: wat speelt, wat vaststaat en wat voorbij is. De AI-dienst krijgt daarvoor {stand.kaarten === 1 ? "de ene kaart" : `de ${stand.kaarten} kaarten`}{" "}
-                die jij mag zien.
+    <div id="dossier">
+      <Paneel titel="Dossier" id="dossier-kop">
+        {stand.dossier ? (
+          <div className="flex flex-col gap-3">
+            {stand.dossier.alineas.map((alinea, index) => (
+              <p key={index} className="text-[0.95rem] leading-relaxed">
+                {alinea}
               </p>
-              <form action={schrijfDossierActie} className="knoppenrij">
+            ))}
+            <p className="text-xs text-muted-foreground">
+              Geschreven door de AI-dienst op {moment(stand.dossier.geschreven_op)}, uit {stand.kaarten === 1 ? "1 kaart" : `${stand.kaarten} kaarten`} die jij mag zien. Enkel voor jou. Het is een samenvatting: de kaarten hieronder zijn wat{" "}
+              {hub.de} echt weet.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <form action={schrijfDossierActie}>
                 {velden}
-                <button type="submit">Schrijf het dossier</button>
+                <Button type="submit" variant="outline" size="sm">
+                  Opnieuw schrijven
+                </Button>
               </form>
-            </>
-          )}
-        </>
-      )}
-    </section>
+              <form action={wisDossierActie}>
+                {velden}
+                <Button type="submit" variant="destructive" size="sm">
+                  Dossier wissen
+                </Button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {stand.verouderd ? <Melding soort="let-op">De kaarten zijn gewijzigd sinds het dossier geschreven werd. Het oude dossier is weggehaald.</Melding> : null}
+            {stand.kaarten === 0 ? (
+              <p className={hulp}>{hub.De} weet hier nog niets over.</p>
+            ) : !stand.kan ? (
+              <p className={hulp}>De AI-dienst heeft nog geen sleutel: een dossier schrijven kan nu niet.</p>
+            ) : (
+              <>
+                <p className={hulp}>
+                  Laat {hub.de} in een paar alinea’s samenvatten wat ze hierover weet: wat speelt, wat vaststaat en wat voorbij is. De AI-dienst krijgt daarvoor {stand.kaarten === 1 ? "de ene kaart" : `de ${stand.kaarten} kaarten`} die jij mag zien.
+                </p>
+                <form action={schrijfDossierActie}>
+                  {velden}
+                  <Button type="submit">Schrijf het dossier</Button>
+                </form>
+              </>
+            )}
+          </div>
+        )}
+      </Paneel>
+    </div>
   );
 }

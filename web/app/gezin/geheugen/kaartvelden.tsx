@@ -1,3 +1,6 @@
+import { Veld } from "@/components/jandra/paneel";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Persoon, Taak } from "@/lib/gezin/afspraak";
 import { HERHALINGEN, HERHALINGNAMEN, KAARTSOORTEN, KAARTSOORTNAMEN, leesExtra, type Kaart } from "@/lib/gezin/geheugen";
 
@@ -19,91 +22,80 @@ export function Kaartvelden({
   const draagt = kaart?.draagt_soort === "samen" ? "samen" : (kaart?.draagt_persoon_id ?? "");
   const extra = leesExtra(kaart?.kenmerken, personen);
   return (
-    <>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voor}-soort`}>Wat is het</label>
-          <select id={`${voor}-soort`} name="soort" defaultValue={kaart?.soort ?? "weetje"}>
-            {KAARTSOORTEN.map((soort) => (
-              <option key={soort} value={soort}>
-                {KAARTSOORTNAMEN[soort]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voor}-wanneer`}>Dag</label>
-          <input id={`${voor}-wanneer`} name="wanneer" type="date" defaultValue={kaart?.wanneer ?? ""} />
-        </div>
-        <div>
-          <label htmlFor={`${voor}-tijdstip`}>Uur</label>
-          <input id={`${voor}-tijdstip`} name="tijdstip" type="time" defaultValue={kaart?.tijdstip?.slice(0, 5) ?? ""} />
-        </div>
-        <div>
-          <label htmlFor={`${voor}-herhaling`}>Komt terug</label>
-          <select id={`${voor}-herhaling`} name="herhaling" defaultValue={kaart?.herhaling ?? ""}>
-            <option value="">niet</option>
-            {HERHALINGEN.map((herhaling) => (
-              <option key={herhaling} value={herhaling}>
-                {HERHALINGNAMEN[herhaling]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voor}-taak`}>Hoort bij taak</label>
-          <select id={`${voor}-taak`} name="taak" defaultValue={kaart?.taak_id ?? ""}>
-            <option value="">geen</option>
+    <div className="grid grid-cols-2 gap-3 breed:grid-cols-4">
+      <Veld naam="Wat is het" voor={`${voor}-soort`}>
+        <NativeSelect id={`${voor}-soort`} name="soort" defaultValue={kaart?.soort ?? "weetje"}>
+          {KAARTSOORTEN.map((soort) => (
+            <NativeSelectOption key={soort} value={soort}>
+              {KAARTSOORTNAMEN[soort]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Veld>
+      <Veld naam="Dag" voor={`${voor}-wanneer`}>
+        <Input id={`${voor}-wanneer`} name="wanneer" type="date" defaultValue={kaart?.wanneer ?? ""} />
+      </Veld>
+      <Veld naam="Uur" voor={`${voor}-tijdstip`}>
+        <Input id={`${voor}-tijdstip`} name="tijdstip" type="time" defaultValue={kaart?.tijdstip?.slice(0, 5) ?? ""} />
+      </Veld>
+      <Veld naam="Komt terug" voor={`${voor}-herhaling`}>
+        <NativeSelect id={`${voor}-herhaling`} name="herhaling" defaultValue={kaart?.herhaling ?? ""}>
+          <NativeSelectOption value="">niet</NativeSelectOption>
+          {HERHALINGEN.map((herhaling) => (
+            <NativeSelectOption key={herhaling} value={herhaling}>
+              {HERHALINGNAMEN[herhaling]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Veld>
+      <div className="col-span-2">
+        <Veld naam="Hoort bij taak" voor={`${voor}-taak`}>
+          <NativeSelect id={`${voor}-taak`} name="taak" defaultValue={kaart?.taak_id ?? ""}>
+            <NativeSelectOption value="">geen</NativeSelectOption>
             {taken
               .filter((taak) => taak.actief || taak.id === kaart?.taak_id)
               .map((taak) => (
-                <option key={taak.id} value={taak.id}>
+                <NativeSelectOption key={taak.id} value={taak.id}>
                   {taak.naam}
-                </option>
+                </NativeSelectOption>
               ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voor}-draagt`}>Wie draagt het</label>
-          <select id={`${voor}-draagt`} name="draagt" defaultValue={draagt}>
-            <option value="">niemand aangeduid</option>
-            {volwassenen.map((persoon) => (
-              <option key={persoon.id} value={persoon.id}>
-                {persoon.naam}
-              </option>
-            ))}
-            <option value="samen">Samen</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voor}-vervalt`}>Vervalt op</label>
-          <input id={`${voor}-vervalt`} name="vervalt_op" type="date" defaultValue={kaart?.vervalt_op ?? ""} />
-        </div>
+          </NativeSelect>
+        </Veld>
       </div>
-      <div className="veldenrij">
-        <div>
-          <label htmlFor={`${voor}-rijdt`}>Wie rijdt</label>
-          <select id={`${voor}-rijdt`} name="rijdt" defaultValue={extra.rijdt ?? ""}>
-            <option value="">niemand aangeduid</option>
-            {volwassenen.map((persoon) => (
-              <option key={persoon.id} value={persoon.id}>
-                {persoon.naam}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${voor}-mee`}>Wat mee moet</label>
-          <input id={`${voor}-mee`} name="mee" defaultValue={extra.mee.join(", ")} placeholder="zwemzak, handdoek" />
-        </div>
+      <Veld naam="Wie draagt het" voor={`${voor}-draagt`}>
+        <NativeSelect id={`${voor}-draagt`} name="draagt" defaultValue={draagt}>
+          <NativeSelectOption value="">niemand aangeduid</NativeSelectOption>
+          {volwassenen.map((persoon) => (
+            <NativeSelectOption key={persoon.id} value={persoon.id}>
+              {persoon.naam}
+            </NativeSelectOption>
+          ))}
+          <NativeSelectOption value="samen">Samen</NativeSelectOption>
+        </NativeSelect>
+      </Veld>
+      <Veld naam="Vervalt op" voor={`${voor}-vervalt`}>
+        <Input id={`${voor}-vervalt`} name="vervalt_op" type="date" defaultValue={kaart?.vervalt_op ?? ""} />
+      </Veld>
+      <Veld naam="Wie rijdt" voor={`${voor}-rijdt`}>
+        <NativeSelect id={`${voor}-rijdt`} name="rijdt" defaultValue={extra.rijdt ?? ""}>
+          <NativeSelectOption value="">niemand aangeduid</NativeSelectOption>
+          {volwassenen.map((persoon) => (
+            <NativeSelectOption key={persoon.id} value={persoon.id}>
+              {persoon.naam}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Veld>
+      <div className="col-span-2 breed:col-span-3">
+        <Veld naam="Wat mee moet" voor={`${voor}-mee`}>
+          <Input id={`${voor}-mee`} name="mee" defaultValue={extra.mee.join(", ")} placeholder="zwemzak, handdoek" />
+        </Veld>
       </div>
-      <div style={{ marginBottom: 14 }}>
-        <label htmlFor={`${voor}-dingen`}>Gaat over</label>
-        <input id={`${voor}-dingen`} name="dingen" defaultValue={dingen ?? ""} placeholder="Finn, de school" />
-        <p className="hulp">Namen met een komma ertussen. Wat nog niet bestaat, wordt een nieuw ding.</p>
+      <div className="col-span-2 breed:col-span-4">
+        <Veld naam="Gaat over" voor={`${voor}-dingen`} uitleg="Namen met een komma ertussen. Wat nog niet bestaat, wordt een nieuw ding.">
+          <Input id={`${voor}-dingen`} name="dingen" defaultValue={dingen ?? ""} placeholder="Finn, de school" />
+        </Veld>
       </div>
-    </>
+    </div>
   );
 }

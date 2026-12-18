@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
+import { Search } from "lucide-react";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Keuzebalk, Paginakop, Paneel, Uitklap, Veld, Vinkveld } from "@/components/jandra/paneel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { vandaag } from "@/lib/gezin/afspraak";
 import { nazichtTekst } from "@/lib/gezin/bijlagen";
 import { laatsteNazicht } from "@/lib/gezin/bijlagen-opslag";
@@ -53,114 +60,103 @@ export default async function Geheugenpagina({
     return tekst ? `${GEHEUGEN}?${tekst}` : GEHEUGEN;
   };
 
+  const leeg = (tekst: string) => <p className="text-sm text-muted-foreground">{tekst}</p>;
+
   return (
-    <>
-      <h1>Geheugen</h1>
-      <p className="inleiding">Alles wat {hub.de} weet: na te kijken, te verbeteren en te wissen, tot op de bron.</p>
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop titel="Geheugen" onder={`Alles wat ${hub.de} weet: na te kijken, te verbeteren en te wissen, tot op de bron.`} />
 
-      {melding ? <div className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</div> : null}
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
 
-      <form method="get" action={GEHEUGEN} className="knoppenrij filter geheugen-zoek" role="search">
-        <input type="search" name="q" defaultValue={zoek} placeholder="Zoek, bijvoorbeeld zwemmen" aria-label="Zoeken in het geheugen" maxLength={100} />
+      <form method="get" action={GEHEUGEN} className="flex flex-wrap items-center gap-x-3 gap-y-1" role="search">
+        <div className="flex min-w-56 flex-1 gap-2">
+          <Input type="search" name="q" defaultValue={zoek} placeholder="Zoek, bijvoorbeeld zwemmen" aria-label="Zoeken in het geheugen" maxLength={100} />
+          <Button type="submit">
+            <Search aria-hidden="true" />
+            Zoeken
+          </Button>
+        </div>
         {filter !== "alles" ? <input type="hidden" name="toon" value={filter} /> : null}
         {filter !== "dingen" ? (
-          <label className="keuzevak">
-            <input type="checkbox" name="voorbij" value="ja" defaultChecked={ookVoorbij} />
+          <Vinkveld name="voorbij" value="ja" defaultChecked={ookVoorbij}>
             ook wat voorbij is
-          </label>
+          </Vinkveld>
         ) : null}
-        <button type="submit">Zoeken</button>
       </form>
 
-      <nav className="tabs" aria-label="Soort">
-        <Link href={pad("alles")} className={filter === "alles" ? "actief" : undefined}>
-          Alles
-        </Link>
-        {KAARTSOORTEN.map((kaartsoort) => (
-          <Link key={kaartsoort} href={pad(kaartsoort)} className={filter === kaartsoort ? "actief" : undefined}>
-            {KAARTSOORTFILTERS[kaartsoort]}
-          </Link>
-        ))}
-        <Link href={pad("dingen")} className={filter === "dingen" ? "actief" : undefined}>
-          Dingen
-        </Link>
-      </nav>
+      <Keuzebalk
+        wat="Soort"
+        keuzes={[
+          { href: pad("alles"), naam: "Alles", actief: filter === "alles" },
+          ...KAARTSOORTEN.map((kaartsoort) => ({ href: pad(kaartsoort), naam: KAARTSOORTFILTERS[kaartsoort], actief: filter === kaartsoort })),
+          { href: pad("dingen"), naam: "Dingen", actief: filter === "dingen" },
+        ]}
+      />
 
       {filter !== "dingen" ? (
-        kaarten.length === 0 ? (
-          <div className="kaart">
-            <p className="leeg">{zoek ? `Niets gevonden voor “${zoek}”.` : "Hier staat nog niets. Voeg hieronder iets toe."}</p>
-          </div>
-        ) : (
-          <ul className="geheugenlijst" aria-label="Kaarten">
-            {kaarten.map((kaart) => (
-              <li key={kaart.id}>
-                <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
-                  <strong>{kaart.titel}</strong>
-                  <span>
-                    {ondertitel(kaart, personen, dag)}
-                    {prive.has(kaart.id) ? " · enkel voor jou" : ""}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )
+        <Paneel>
+          {kaarten.length === 0 ? (
+            leeg(zoek ? `Niets gevonden voor “${zoek}”.` : "Hier staat nog niets. Voeg hieronder iets toe.")
+          ) : (
+            <div aria-label="Kaarten">
+              <Kaartlijst plat>
+                {kaarten.map((kaart) => (
+                  <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
+                ))}
+              </Kaartlijst>
+            </div>
+          )}
+        </Paneel>
       ) : null}
 
       {dingen.length > 0 ? (
-        <>
-          {filter === "alles" ? <h2>Dingen</h2> : null}
-          <ul className="geheugenlijst" aria-label="Dingen">
+        <Paneel titel={filter === "alles" ? "Dingen" : undefined} id="dingen">
+          <Kaartlijst plat>
             {dingen.map((ding) => (
-              <li key={ding.id}>
-                <Link href={`${GEHEUGEN}/ding/${ding.id}`}>
-                  <strong>{ding.naam}</strong>
-                  <span>
-                    {[
-                      `ding${ding.soort ? `: ${ding.soort}` : ""}`,
-                      ding.kaarten === 1 ? "1 kaart" : `${ding.kaarten} kaarten`,
-                      [...ding.bijnamen, ...ding.opgegaan].length > 0 ? `ook: ${[...ding.bijnamen, ...ding.opgegaan].join(", ")}` : "",
-                      ding.prive ? "enkel voor jou" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </Link>
-              </li>
+              <Kaartrij
+                plat
+                key={ding.id}
+                titel={ding.naam}
+                href={`${GEHEUGEN}/ding/${ding.id}`}
+                onder={[
+                  `ding${ding.soort ? `: ${ding.soort}` : ""}`,
+                  ding.kaarten === 1 ? "1 kaart" : `${ding.kaarten} kaarten`,
+                  [...ding.bijnamen, ...ding.opgegaan].length > 0 ? `ook: ${[...ding.bijnamen, ...ding.opgegaan].join(", ")}` : "",
+                  ding.prive ? "enkel voor jou" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
             ))}
-          </ul>
-        </>
+          </Kaartlijst>
+        </Paneel>
       ) : filter === "dingen" ? (
-        <div className="kaart">
-          <p className="leeg">{zoek ? `Geen ding gevonden voor “${zoek}”.` : "Er zijn nog geen dingen. Ze ontstaan als een kaart ergens over gaat."}</p>
-        </div>
+        <Paneel>{leeg(zoek ? `Geen ding gevonden voor “${zoek}”.` : "Er zijn nog geen dingen. Ze ontstaan als een kaart ergens over gaat.")}</Paneel>
       ) : null}
 
-      <h2>Iets toevoegen</h2>
-      <form action={voegKaartToeActie} className="kaart">
-        <div style={{ marginBottom: 14 }}>
-          <label htmlFor="nieuw-zin">Wat moet {hub.de} onthouden</label>
-          <textarea id="nieuw-zin" name="zin" required maxLength={4000} placeholder="Finn heeft dinsdag zwemmen, zwemzak mee" />
-          <p className="hulp">Zo blijft het bewaard als bron. De eerste regel wordt de titel. Zonder meer is het een weetje.</p>
-        </div>
-        <Fotoveld />
-        <details className="meer-velden">
-          <summary>Meer aangeven: wat het is, wanneer, wie het draagt</summary>
-          <Kaartvelden voor="nieuw" personen={personen} taken={taken} />
-        </details>
-        <label className="keuzevak" style={{ marginBottom: 14 }}>
-          <input type="checkbox" name="prive" value="ja" />
-          Enkel voor mij
-        </label>
-        <button type="submit">Onthouden</button>
-      </form>
+      <Paneel titel="Iets toevoegen" id="toevoegen">
+        <form action={voegKaartToeActie} className="flex flex-col gap-3">
+          <Veld naam={`Wat moet ${hub.de} onthouden`} voor="nieuw-zin" uitleg="Zo blijft het bewaard als bron. De eerste regel wordt de titel. Zonder meer is het een weetje.">
+            <Textarea id="nieuw-zin" name="zin" required maxLength={4000} placeholder="Finn heeft dinsdag zwemmen, zwemzak mee" />
+          </Veld>
+          <Fotoveld uiVeld />
+          <Uitklap titel="Meer aangeven: wat het is, wanneer, wie het draagt">
+            <Kaartvelden voor="nieuw" personen={personen} taken={taken} />
+          </Uitklap>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Vinkveld name="prive" value="ja">
+              Enkel voor mij
+            </Vinkveld>
+            <Button type="submit">Onthouden</Button>
+          </div>
+        </form>
+      </Paneel>
 
-      <p className="hulp">
+      <p className="text-xs text-muted-foreground">
         {nazichtTekst(nazicht, (tijd) =>
           new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "long", timeStyle: "short" }).format(new Date(tijd)),
         )}
       </p>
-    </>
+    </div>
   );
 }

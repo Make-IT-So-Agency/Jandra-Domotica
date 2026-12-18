@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { Ballonkop } from "@/components/jandra/ballon";
+import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Melding } from "@/components/jandra/melding";
+import { Paginakop, Paneel } from "@/components/jandra/paneel";
+import { Dragerlabel } from "@/components/jandra/persoonsteken";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import { GEHEUGEN, ZEKERHEIDNAMEN, draagtTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
@@ -48,217 +56,188 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
     return drager.naam ? `komt het bij ${drager.samen ? "jullie allebei" : drager.naam}` : "";
   };
 
-  return (
+  const hulp = "text-sm text-muted-foreground";
+  const kleurVan = (naam: string) => personen.find((persoon) => persoon.naam === naam)?.kleur ?? null;
+  /** Ja met een dag en hoe vaak, of nee: de twee knoppen bij een voorstel. */
+  const jaNee = (sleutel: string, titel: string, dagwaarde: string, herhaling: string, keuzes: { waarde: string; naam: string }[], metTitel: boolean, wat: string) => (
     <>
-      <h1>Ritmes</h1>
-      <p className="inleiding">Wat in jullie gezin terugkomt: elke week, elke maand, elk jaar. De avond voor een ritme valt, staat het op Vandaag bij wie het draagt.</p>
-      {melding ? <p className={`melding ${soort === "fout" ? "fout" : "goed"}`}>{noem(melding, hub)}</p> : null}
+      <form action={jaActie} className="flex min-w-0 flex-1 basis-72 items-center gap-2">
+        <input type="hidden" name="sleutel" value={sleutel} />
+        {metTitel ? <input type="hidden" name="titel" value={titel} /> : null}
+        <Input name="dag" type="date" defaultValue={dagwaarde} required aria-label={`${wat} voor ${titel}`} className="min-w-0 flex-1 px-2" />
+        <NativeSelect name="herhaling" defaultValue={herhaling} aria-label={`Hoe vaak voor ${titel}`} className="min-w-0 flex-1">
+          {keuzes.map((keuze) => (
+            <NativeSelectOption key={keuze.waarde} value={keuze.waarde}>
+              {keuze.naam}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <Button type="submit">Ja</Button>
+      </form>
+      <form action={neeActie}>
+        <input type="hidden" name="sleutel" value={sleutel} />
+        <Button type="submit" variant="outline">
+          Nee
+        </Button>
+      </form>
+    </>
+  );
 
-      <section className="kaart vandaagblok" aria-labelledby="gelden">
-        <h2 id="gelden">Jullie ritmes</h2>
+  return (
+    <div className="ui flex max-w-[760px] flex-col gap-4 pt-4">
+      <Paginakop titel="Ritmes" onder="Wat in jullie gezin terugkomt: elke week, elke maand, elk jaar. De avond voor een ritme valt, staat het op Vandaag bij wie het draagt." />
+      {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
+
+      <Paneel titel="Jullie ritmes" id="gelden">
         {ritmes.length === 0 ? (
-          <p className="leeg">Nog geen ritmes. Zeg hieronder ja op een voorstel, of zeg in de chat wat terugkomt (“elke dinsdag zwemmen”).</p>
+          <p className={hulp}>Nog geen ritmes. Zeg hieronder ja op een voorstel, of zeg in het gesprek wat terugkomt (“elke dinsdag zwemmen”).</p>
         ) : (
-          <div className="tabel-omhulsel">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Wat</th>
-                  <th scope="col">Hoe vaak</th>
-                  <th scope="col">Volgende keer</th>
-                  <th scope="col">Taak</th>
-                  <th scope="col">Draagt</th>
-                  <th scope="col">Hoe zeker</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ritmes.map(({ kaart, volgende }) => (
-                  <tr key={kaart.id}>
-                    <td>
-                      <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>{kaart.titel}</Link>
-                    </td>
-                    <td>{hoeVaak(kaart.herhaling!)}</td>
-                    <td>{volgende ? dagTekst(volgende) : "geen vaste dag"}</td>
-                    <td>{kaart.taak_id ? (taaknaam.get(kaart.taak_id) ?? "") : ""}</td>
-                    <td>{draagtTekst(kaart, personen) || (volgende ? dragerVan(kaart, volgende, dragers, personen).naam : "")}</td>
-                    <td>{zekerheidstekst(ZEKERHEIDNAMEN[kaart.zekerheid], geleerd.get(kaart.id)?.gedaan ?? 0)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Kaartlijst plat>
+            {ritmes.map(({ kaart, volgende }) => {
+              const drager = draagtTekst(kaart, personen) || (volgende ? dragerVan(kaart, volgende, dragers, personen).naam : "");
+              return (
+                <Kaartrij
+                  plat
+                  key={kaart.id}
+                  titel={kaart.titel}
+                  href={`${GEHEUGEN}/kaart/${kaart.id}`}
+                  onder={[
+                    hoeVaak(kaart.herhaling!),
+                    volgende ? `volgende keer ${dagTekst(volgende)}` : "geen vaste dag",
+                    kaart.taak_id ? (taaknaam.get(kaart.taak_id) ?? "") : "",
+                    zekerheidstekst(ZEKERHEIDNAMEN[kaart.zekerheid], geleerd.get(kaart.id)?.gedaan ?? 0),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  wie={drager ? <Dragerlabel naam={drager} kleur={kleurVan(drager)} /> : null}
+                />
+              );
+            })}
+          </Kaartlijst>
         )}
-        <p className="hulp">Een ritme wijzigen of stoppen doe je op zijn kaart: tik op de naam.</p>
-      </section>
+        <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Een ritme wijzigen of stoppen doe je op zijn kaart: tik op de naam.</p>
+      </Paneel>
 
       {nogNodig.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="nognodig">
-          <h2 id="nognodig">Nog nodig?</h2>
-          <p className="hulp">Bij deze ritmes zeiden jullie de laatste twee keren “niet nodig”. {hub.De} stopt niets zelf.</p>
-          <ul className="signalen">
+        <Paneel titel="Nog nodig?" id="nognodig" uitleg={`Bij deze ritmes zeiden jullie de laatste twee keren “niet nodig”. ${hub.De} stopt niets zelf.`}>
+          <Kaartlijst plat>
             {nogNodig.map(({ kaart }) => (
-              <li key={kaart.id} className="signaal">
-                <div>
-                  <Link href={`${GEHEUGEN}/kaart/${kaart.id}`}>
-                    <strong>{kaart.titel}</strong>
-                  </Link>
-                  <span className="hulp">{hoeVaak(kaart.herhaling!)}</span>
-                </div>
-                <div className="knoppenrij">
-                  <form action={nogNodigActie}>
-                    <input type="hidden" name="kaart" value={kaart.id} />
-                    <input type="hidden" name="keuze" value="stop" />
-                    <button type="submit" className="klein">
-                      Stop dit ritme
-                    </button>
-                  </form>
-                  <form action={nogNodigActie}>
-                    <input type="hidden" name="kaart" value={kaart.id} />
-                    <input type="hidden" name="keuze" value="houden" />
-                    <button type="submit" className="stil klein">
-                      Houden
-                    </button>
-                  </form>
-                </div>
-              </li>
+              <Kaartrij
+                plat
+                key={kaart.id}
+                titel={kaart.titel}
+                href={`${GEHEUGEN}/kaart/${kaart.id}`}
+                onder={hoeVaak(kaart.herhaling!)}
+                knoppen={
+                  <>
+                    <form action={nogNodigActie}>
+                      <input type="hidden" name="kaart" value={kaart.id} />
+                      <input type="hidden" name="keuze" value="stop" />
+                      <Button type="submit" size="sm">
+                        Stop dit ritme
+                      </Button>
+                    </form>
+                    <form action={nogNodigActie}>
+                      <input type="hidden" name="kaart" value={kaart.id} />
+                      <input type="hidden" name="keuze" value="houden" />
+                      <Button type="submit" size="sm" variant="outline">
+                        Houden
+                      </Button>
+                    </form>
+                  </>
+                }
+              />
             ))}
-          </ul>
-        </section>
+          </Kaartlijst>
+        </Paneel>
       ) : null}
 
       {herkend.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="herkend">
-          <h2 id="herkend">Herkend uit wat jullie ingaven</h2>
-          <p className="hulp">
-            Wat volgens {hub.de} terugkomt, met het bewijs erbij. Bij elk staat hoe zeker ze is: na twee keer is het “misschien”, na drie of vier keer zonder gat wordt het zekerder. Zeg ja en {hub.de} zet het
-            voortaan zelf klaar; zeg nee en ze zwijgt erover.
-          </p>
-          <ul className="signalen">
+        <Paneel
+          titel="Herkend uit wat jullie ingaven"
+          id="herkend"
+          uitleg={`Wat volgens ${hub.de} terugkomt, met het bewijs erbij. Bij elk staat hoe zeker ze is: na twee keer is het “misschien”, na drie of vier keer zonder gat wordt het zekerder. Zeg ja en ${hub.de} zet het voortaan zelf klaar; zeg nee en ze zwijgt erover.`}
+        >
+          <Kaartlijst plat>
             {herkend.map((rij) => (
-              <li key={rij.sleutel} className="signaal">
-                <div>
-                  <span className="ritmekop">
-                    <strong>{rij.titel}</strong>
-                    <span className={`label-vlag ${rij.zekerheid === "zeker" || rij.zekerheid === "vrij zeker" ? "goed" : "let-op"}`}>{rij.zekerheid}</span>
+              <Kaartrij
+                plat
+                key={rij.sleutel}
+                titel={rij.titel}
+                vlag={
+                  <Badge variant="outline" className={rij.zekerheid === "zeker" || rij.zekerheid === "vrij zeker" ? "border-primary/30 bg-secondary text-primary" : "border-let-op/40 bg-let-op-zacht text-let-op"}>
+                    {rij.zekerheid}
+                  </Badge>
+                }
+                onder={`${PATROONNAMEN[rij.soort]}${rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op ${rij.gezien.map(dagTekst).join(", ")}${rij.overgeslagen > 0 ? ` · ${rij.overgeslagen === 1 ? "één keer" : `${rij.overgeslagen} keer`} overgeslagen` : ""}`}
+                knoppen={jaNee(rij.sleutel, rij.titel, rij.dag, rij.soort, [...KEUZES, "halfjaarlijks" as const].map((keuze) => ({ waarde: keuze, naam: PATROONNAMEN[keuze] })), true, "Volgende keer")}
+              >
+                {rij.zekerheid === "onzeker" || rij.reden ? (
+                  <span className="flex flex-col text-xs text-muted-foreground">
+                    {rij.zekerheid === "onzeker" ? <span>{hub.De} kon dit niet narekenen: de dagen liggen niet even ver uit elkaar. Het is een vermoeden van de AI.</span> : null}
+                    {rij.reden ? <span>Volgens de AI: {rij.reden}</span> : null}
                   </span>
-                  <span className="hulp">
-                    {PATROONNAMEN[rij.soort]}
-                    {rij.taak_id && taaknaam.get(rij.taak_id) ? ` · ${taaknaam.get(rij.taak_id)}` : ""} · gezien op {rij.gezien.map(dagTekst).join(", ")}
-                    {rij.overgeslagen > 0 ? ` · ${rij.overgeslagen === 1 ? "één keer" : `${rij.overgeslagen} keer`} overgeslagen` : ""}
-                  </span>
-                  {rij.zekerheid === "onzeker" ? <span className="hulp">{hub.De} kon dit niet narekenen: de dagen liggen niet even ver uit elkaar. Het is een vermoeden van de AI.</span> : null}
-                  {rij.reden ? <span className="hulp">Volgens de AI: {rij.reden}</span> : null}
-                </div>
-                <div className="ritmeknoppen">
-                  <form action={jaActie} className="ritmeja">
-                    <input type="hidden" name="sleutel" value={rij.sleutel} />
-                    <input type="hidden" name="titel" value={rij.titel} />
-                    <input name="dag" type="date" defaultValue={rij.dag} required aria-label={`Volgende keer voor ${rij.titel}`} />
-                    <select name="herhaling" defaultValue={rij.soort} aria-label={`Hoe vaak voor ${rij.titel}`}>
-                      {[...KEUZES, "halfjaarlijks" as const].map((keuze) => (
-                        <option key={keuze} value={keuze}>
-                          {PATROONNAMEN[keuze]}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="submit" className="klein">
-                      Ja
-                    </button>
-                  </form>
-                  <form action={neeActie}>
-                    <input type="hidden" name="sleutel" value={rij.sleutel} />
-                    <button type="submit" className="stil klein">
-                      Nee
-                    </button>
-                  </form>
-                </div>
-              </li>
+                ) : null}
+              </Kaartrij>
             ))}
-          </ul>
-        </section>
+          </Kaartlijst>
+        </Paneel>
       ) : null}
 
-      <section className="kaart vandaagblok" aria-labelledby="voorstellen">
-        <h2 id="voorstellen">Voorstellen van {hub.de}</h2>
+      <Paneel
+        titel={`Voorstellen van ${hub.de}`}
+        id="voorstellen"
+        uitleg={open.length === 0 ? undefined : "Een beginritme bij jullie taken. Niets hiervan geldt tot een van jullie ja zegt; pas de dag en hoe vaak gerust aan. De dag die er staat is een aanzet."}
+      >
         {open.length === 0 ? (
-          <p className="leeg">Geen voorstellen meer. Over alles is beslist.</p>
+          <p className={hulp}>Geen voorstellen meer. Over alles is beslist.</p>
         ) : (
-          <>
-            <p className="hulp">
-              Een beginritme bij jullie taken. Niets hiervan geldt tot een van jullie ja zegt; pas de dag en hoe vaak gerust aan. De dag die er staat is een aanzet.
-            </p>
+          <div className="flex flex-col gap-4">
             {[...groepen.entries()].map(([naam, rijen]) => (
-              <div key={naam} className="ritmegroep">
-                <h3>{naam}</h3>
-                <ul className="signalen">
+              <div key={naam} className="flex flex-col gap-2">
+                <Ballonkop>{naam}</Ballonkop>
+                <Kaartlijst plat>
                   {rijen.map((rij) => (
-                    <li key={rij.voorstel.sleutel} className="signaal">
-                      <div>
-                        <strong>{rij.voorstel.titel}</strong>
-                        <span className="hulp">
-                          {rij.voorstel.reden}
-                          {wieZiet(rij) ? ` Bij een ja ${wieZiet(rij)}.` : ""}
-                        </span>
-                      </div>
-                      <div className="ritmeknoppen">
-                        <form action={jaActie} className="ritmeja">
-                          <input type="hidden" name="sleutel" value={rij.voorstel.sleutel} />
-                          <input name="dag" type="date" defaultValue={rij.dag} required aria-label={`Eerste keer voor ${rij.voorstel.titel}`} />
-                          <select name="herhaling" defaultValue={rij.voorstel.herhaling} aria-label={`Hoe vaak voor ${rij.voorstel.titel}`}>
-                            {KEUZES.map((keuze) => (
-                              <option key={keuze} value={keuze}>
-                                {hoeVaak(keuze)}
-                              </option>
-                            ))}
-                          </select>
-                          <button type="submit" className="klein">
-                            Ja
-                          </button>
-                        </form>
-                        <form action={neeActie}>
-                          <input type="hidden" name="sleutel" value={rij.voorstel.sleutel} />
-                          <button type="submit" className="stil klein">
-                            Nee
-                          </button>
-                        </form>
-                      </div>
-                    </li>
+                    <Kaartrij
+                      plat
+                      key={rij.voorstel.sleutel}
+                      titel={rij.voorstel.titel}
+                      onder={`${rij.voorstel.reden}${wieZiet(rij) ? ` Bij een ja ${wieZiet(rij)}.` : ""}`}
+                      knoppen={jaNee(rij.voorstel.sleutel, rij.voorstel.titel, rij.dag, rij.voorstel.herhaling, KEUZES.map((keuze) => ({ waarde: keuze, naam: hoeVaak(keuze) })), false, "Eerste keer")}
+                    />
                   ))}
-                </ul>
+                </Kaartlijst>
               </div>
             ))}
-            <form action={neeActie} className="knoppenrij" style={{ marginTop: 18 }}>
+            <form action={neeActie} className="border-t pt-3">
               {open.map((rij) => (
                 <input key={rij.voorstel.sleutel} type="hidden" name="sleutel" value={rij.voorstel.sleutel} />
               ))}
-              <button type="submit" className="stil klein gevaar">
+              <Button type="submit" variant="destructive" size="sm">
                 Nee op alles wat hier nog staat
-              </button>
+              </Button>
             </form>
-          </>
+          </div>
         )}
-      </section>
+      </Paneel>
 
       {geweigerd.length > 0 ? (
-        <section className="kaart vandaagblok" aria-labelledby="geweigerd">
-          <h2 id="geweigerd">Waar jullie nee op zeiden</h2>
-          <ul className="signalen">
+        <Paneel titel="Waar jullie nee op zeiden" id="geweigerd">
+          <ul className="flex flex-col divide-y">
             {geweigerd.map((voorstel) => (
-              <li key={voorstel.sleutel} className="signaal">
-                <div>
-                  <strong>{voorstel.titel}</strong>
-                </div>
-                <form action={terughalenActie} className="knoppenrij">
+              <li key={voorstel.sleutel} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                <span className="text-sm font-medium">{voorstel.titel}</span>
+                <form action={terughalenActie}>
                   <input type="hidden" name="sleutel" value={voorstel.sleutel} />
-                  <button type="submit" className="stil klein">
+                  <Button type="submit" size="sm" variant="outline">
                     Toch voorstellen
-                  </button>
+                  </Button>
                 </form>
               </li>
             ))}
           </ul>
-        </section>
+        </Paneel>
       ) : null}
-    </>
+    </div>
   );
 }
