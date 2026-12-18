@@ -5178,3 +5178,148 @@ html[data-onderweg] {
     grid-row: 1;
   }
 }
+
+/* Wie draagt het: een knop op de kaart zelf, die uitklapt tot een korte keuze. */
+.wiekeuze {
+  display: inline-block;
+  justify-self: start;
+}
+
+.wiekeuze summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--lijn);
+  border-radius: 999px;
+  background: var(--vlak);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wiekeuze summary::-webkit-details-marker {
+  display: none;
+}
+
+.wiekeuze summary::after {
+  content: "▾";
+  font-size: 11px;
+}
+
+.wiekeuze[open] summary {
+  border-color: var(--accent);
+  background: var(--accent-zacht);
+}
+
+.keuzeknoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wiekeuze .keuzeknoppen {
+  margin-top: 6px;
+}
+
+.keuzeknoppen form {
+  display: contents;
+}
+
+.keuzeknoppen button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+button.gekozen {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--vlak);
+}
+
+/* De kaartpagina: aanpassen, veld per veld. */
+.aanpassen {
+  display: grid;
+  gap: 0;
+}
+
+.aanpassen h2 {
+  margin-top: 0;
+}
+
+.aanpasrij {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--lijn);
+}
+
+.aanpasnaam {
+  margin: 0;
+  color: var(--zacht);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.aanpasveld {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.aanpasveld input,
+.aanpasveld select,
+.aanpasveld textarea {
+  flex: 1 1 140px;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+}
+
+.aanpasveld input[type="time"] {
+  flex: 0 1 110px;
+}
+
+.aanpasveld button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.aanpasrij.terugzetten {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.kaartmeer > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .aanpasrij {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+.kaart > h2:first-of-type,
+form.kaart > h2 {
+  margin-top: 0;
+}
+
+/* Knoppen in een ballon blijven klein en naast elkaar, ook op de gsm. */
+.gesprek .ballon > .knoppenrij {
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.gesprek .ballon > .knoppenrij > *,
+.gesprek .ballon > .knoppenrij > form > button {
+  flex: 0 0 auto;
+  width: auto;
+}

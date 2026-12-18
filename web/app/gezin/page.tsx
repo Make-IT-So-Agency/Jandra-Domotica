@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { magWeigeren } from "@/lib/gezin/aanpassen";
 import { FASENAMEN, dagTekst, dragernaam, vandaag, type Persoon, type Taak } from "@/lib/gezin/afspraak";
 import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
@@ -25,6 +26,7 @@ import { Icoon } from "./icoon";
 import { Invoer } from "./invoer";
 import { Kaartkop } from "./kaartkop";
 import { Lade } from "./lade";
+import { weigerToewijzingActie } from "./kaart-acties";
 import { maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
 import { Teller } from "./vandaag/teller";
@@ -69,7 +71,18 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   ];
   const [gevonden, fotos] = await Promise.all([kaartenMetNummers(ik, nummers), fotosVan(ik, [...new Set(eigen.map((regel) => regel.bron.id))])]);
   const kaart = new Map(gevonden.map((rij) => [rij.id, rij]));
-  const prive = await priveKaarten(gevonden);
+  // Een kaart die intussen aangepast is, toont het gesprek zoals ze nu is: anders tik je op een knop van vroeger.
+  for (let ronde = 0; ronde < 6; ronde += 1) {
+    const opvolgers = [...new Set([...kaart.values()].map((rij) => rij.opgevolgd_door).filter((id): id is string => !!id && !kaart.has(id)))];
+    if (opvolgers.length === 0) break;
+    for (const rij of await kaartenMetNummers(ik, opvolgers)) kaart.set(rij.id, rij);
+  }
+  const nieuwste = (rij: Kaart): Kaart => {
+    let nu = rij;
+    for (let stap = 0; nu.opgevolgd_door && kaart.has(nu.opgevolgd_door) && stap < 50; stap += 1) nu = kaart.get(nu.opgevolgd_door)!;
+    return nu;
+  };
+  const prive = await priveKaarten([...kaart.values()]);
 
   const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
   const anderen = personen.filter((persoon) => persoon.soort === "volwassene" && persoon.id !== ik);
@@ -112,7 +125,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
     <li key={rij.id}>
-      <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} />
+      <Kaartkop kaart={rij} onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")} wie={{ personen, naar: "stroom" }} />
       {rij.citaat ? <q>{hernoem(rij.citaat, hub)}</q> : null}
       <div className="icoonrij">
         <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className="icoonknop" aria-label={`Klopt niet: ${rij.titel} verbeteren`} title="Klopt niet: verbeteren">
@@ -230,7 +243,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   };
 
   const gezinsantwoord = (regel: Chatregel) => {
-    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: kaart.get(rij.id)!, wat: rij.wat }] : []));
+    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat }] : []));
     const vergeten = regel.bewijs.vergeten.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
     const niemand = regel.punten.filter((punt) => punt.soort === "niemand");
@@ -280,6 +293,21 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
             </>
           ) : null}
           {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
+          {regel.toewijzing ? (
+            magWeigeren(regel.toewijzing, ik) ? (
+              <form action={weigerToewijzingActie} className="knoppenrij">
+                <input type="hidden" name="id" value={regel.id} />
+                <Link href={`${GEHEUGEN}/kaart/${regel.toewijzing.kaart_id}`} className="knop stil klein">
+                  Bekijk
+                </Link>
+                <button type="submit" className="stil klein">
+                  Dat gaat niet voor mij
+                </button>
+              </form>
+            ) : regel.toewijzing.staat === "geweigerd" ? (
+              <p className="hulp">{naam(regel.toewijzing.geweigerd_door ?? null)} kan dit niet nemen.</p>
+            ) : null
+          ) : null}
           {gewist ? <p className="hulp">Wat hier onthouden was, is gewist.</p> : null}
         </div>
         <span className="hulp">{hub.De} · {uur(regel.created_at)}</span>
@@ -336,7 +364,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   };
 
   const eigenAntwoord = (regel: Gespreksregel) => {
-    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: kaart.get(rij.id)!, wat: rij.wat }] : []));
+    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat }] : []));
     const dubbels = regel.bewijs.dubbels.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const vergeten = regel.bewijs.vergeten.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
@@ -448,7 +476,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
               <li key={rij.signaal.id}>
                 <div>
                   {rij.kaart ? (
-                    <Kaartkop kaart={rij.kaart} onder={wanneerVan(personen, rij)} />
+                    <Kaartkop kaart={rij.kaart} onder={wanneerVan(personen, rij)} wie={{ personen, naar: "stroom" }} />
                   ) : (
                     <>
                       <strong>{hernoem(rij.signaal.tekst, hub)}</strong>

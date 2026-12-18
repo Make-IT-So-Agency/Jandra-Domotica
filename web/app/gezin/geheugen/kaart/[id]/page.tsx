@@ -3,9 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
+import { veldenVan, veldenVoor } from "@/lib/gezin/aanpassen";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
 import {
   GEHEUGEN,
+  HERHALINGEN,
+  HERHALINGNAMEN,
   KAARTSOORTNAMEN,
   KANAALNAMEN,
   VERTROUWENNAMEN,
@@ -24,12 +27,15 @@ import { bronVan, dingenVanKaart, vorigeVersies, zoekKaart } from "@/lib/gezin/g
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
 
+import { pasVeldAanActie, verbeterInTaalActie, zetTerugActie } from "../../../kaart-acties";
 import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { hernoem, noem } from "@/lib/gezin/assistent";
 
 export const dynamic = "force-dynamic";
+// "Klopt er iets niet?" wacht op het antwoord van de AI-dienst.
+export const maxDuration = 120;
 export const metadata: Metadata = { title: "Kaart" };
 
 function moment(tijd: string): string {
@@ -68,6 +74,9 @@ export default async function Kaartpagina({
   const prive = bron.zichtbaar === "eigenaar";
   const vanWie = personen.find((persoon) => persoon.id === bron.van_persoon_id)?.naam ?? bron.afzender ?? "onbekend";
   const extra = leesExtra(kaart.kenmerken, personen);
+  const velden = veldenVoor(kaart.soort);
+  const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
+  const nu = veldenVan(kaart, dingen.map((ding) => ding.naam), personen);
   const feiten: [string, string][] = [
     ["Wat", KAARTSOORTNAMEN[kaart.soort]],
     ["Wanneer", wanneerTekst(kaart)],
@@ -94,8 +103,149 @@ export default async function Kaartpagina({
 
       {kaart.opgevolgd_door ? (
         <div className="melding fout">
-          Dit is een vorige versie. <Link href={`${GEHEUGEN}/kaart/${kaart.opgevolgd_door}`}>Bekijk de verbetering</Link>.
+          Zo was het vroeger. <Link href={`${GEHEUGEN}/kaart/${kaart.opgevolgd_door}`}>Bekijk hoe het nu is</Link>.
         </div>
+      ) : null}
+
+      {!kaart.opgevolgd_door ? (
+        <>
+          <section className="kaart aanpassen" aria-labelledby="aanpassen">
+            <h2 id="aanpassen">Aanpassen</h2>
+            {velden.includes("draagt") ? (
+              <div className="aanpasrij">
+                <span className="aanpasnaam">Wie draagt het</span>
+                <div className="keuzeknoppen">
+                  {[...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "samen", naam: "Samen" }, { waarde: "", naam: "Niemand" }].map((keuze) => (
+                    <form action={pasVeldAanActie} key={keuze.waarde || "niemand"}>
+                      <input type="hidden" name="kaart" value={kaart.id} />
+                      <input type="hidden" name="veld" value="draagt" />
+                      <input type="hidden" name="draagt" value={keuze.waarde} />
+                      <button type="submit" className={nu.draagt === keuze.waarde ? "klein gekozen" : "stil klein"} aria-pressed={nu.draagt === keuze.waarde}>
+                        {keuze.naam}
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {velden.includes("wanneer") ? (
+              <form action={pasVeldAanActie} className="aanpasrij">
+                <input type="hidden" name="kaart" value={kaart.id} />
+                <input type="hidden" name="veld" value="wanneer" />
+                <label className="aanpasnaam" htmlFor="pas-wanneer">
+                  Wanneer
+                </label>
+                <div className="aanpasveld">
+                  <input id="pas-wanneer" name="wanneer" type="date" defaultValue={nu.wanneer} />
+                  <input name="tijdstip" type="time" defaultValue={nu.tijdstip} aria-label="Uur" />
+                  <button type="submit" className="stil klein">
+                    Bewaren
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            {velden.includes("herhaling") ? (
+              <form action={pasVeldAanActie} className="aanpasrij">
+                <input type="hidden" name="kaart" value={kaart.id} />
+                <input type="hidden" name="veld" value="herhaling" />
+                <label className="aanpasnaam" htmlFor="pas-herhaling">
+                  Komt terug
+                </label>
+                <div className="aanpasveld">
+                  <select id="pas-herhaling" name="herhaling" defaultValue={nu.herhaling}>
+                    <option value="">niet</option>
+                    {HERHALINGEN.map((herhaling) => (
+                      <option key={herhaling} value={herhaling}>
+                        {HERHALINGNAMEN[herhaling]}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className="stil klein">
+                    Bewaren
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            {velden.includes("rijdt") ? (
+              <div className="aanpasrij">
+                <span className="aanpasnaam">Wie rijdt</span>
+                <div className="keuzeknoppen">
+                  {[...volwassenen.map((persoon) => ({ waarde: persoon.id, naam: persoon.naam })), { waarde: "", naam: "Niemand" }].map((keuze) => (
+                    <form action={pasVeldAanActie} key={keuze.waarde || "niemand"}>
+                      <input type="hidden" name="kaart" value={kaart.id} />
+                      <input type="hidden" name="veld" value="rijdt" />
+                      <input type="hidden" name="rijdt" value={keuze.waarde} />
+                      <button type="submit" className={nu.rijdt === keuze.waarde ? "klein gekozen" : "stil klein"} aria-pressed={nu.rijdt === keuze.waarde}>
+                        {keuze.naam}
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {velden.includes("mee") ? (
+              <form action={pasVeldAanActie} className="aanpasrij">
+                <input type="hidden" name="kaart" value={kaart.id} />
+                <input type="hidden" name="veld" value="mee" />
+                <label className="aanpasnaam" htmlFor="pas-mee">
+                  Wat mee moet
+                </label>
+                <div className="aanpasveld">
+                  <input id="pas-mee" name="mee" defaultValue={nu.mee} placeholder="zwemzak, handdoek" />
+                  <button type="submit" className="stil klein">
+                    Bewaren
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            <form action={pasVeldAanActie} className="aanpasrij">
+              <input type="hidden" name="kaart" value={kaart.id} />
+              <input type="hidden" name="veld" value="titel" />
+              <label className="aanpasnaam" htmlFor="pas-titel">
+                Titel
+              </label>
+              <div className="aanpasveld">
+                <input id="pas-titel" name="titel" required maxLength={200} defaultValue={kaart.titel} />
+                <button type="submit" className="stil klein">
+                  Bewaren
+                </button>
+              </div>
+            </form>
+            <form action={pasVeldAanActie} className="aanpasrij">
+              <input type="hidden" name="kaart" value={kaart.id} />
+              <input type="hidden" name="veld" value="tekst" />
+              <label className="aanpasnaam" htmlFor="pas-tekst">
+                Uitleg
+              </label>
+              <div className="aanpasveld">
+                <textarea id="pas-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} rows={2} />
+                <button type="submit" className="stil klein">
+                  Bewaren
+                </button>
+              </div>
+            </form>
+            {versies.length > 0 ? (
+              <form action={zetTerugActie} className="aanpasrij terugzetten">
+                <input type="hidden" name="kaart" value={kaart.id} />
+                <span className="hulp">Laatste aanpassing niet goed?</span>
+                <button type="submit" className="stil klein">
+                  Zet terug zoals het was
+                </button>
+              </form>
+            ) : null}
+          </section>
+
+          <form action={verbeterInTaalActie} className="kaart" aria-labelledby="kloptniet">
+            <input type="hidden" name="kaart" value={kaart.id} />
+            <h2 id="kloptniet">Klopt er iets niet?</h2>
+            <label htmlFor="klopt-zin" className="verborgen">
+              Wat klopt er niet
+            </label>
+            <textarea id="klopt-zin" name="zin" required maxLength={1000} rows={2} placeholder="Het is woensdag, niet dinsdag" />
+            <p className="hulp">Zeg het in je eigen woorden. {hub.De} past de kaart aan en toont wat er wijzigde; je kan het daarna terugzetten. Dat duurt enkele seconden.</p>
+            <button type="submit">Laat {hub.de} het aanpassen</button>
+          </form>
+        </>
       ) : null}
 
       <div className="kaart">
@@ -121,6 +271,9 @@ export default async function Kaartpagina({
         ) : null}
       </div>
 
+
+      <details className="meer-velden kaartmeer">
+        <summary>Meer: de bron, waarover het gaat, hoe het vroeger was, wissen</summary>
       <h2>Bron</h2>
       <div className="kaart">
         {kaart.citaat ? <blockquote className="citaat">{hernoem(kaart.citaat, hub)}</blockquote> : null}
@@ -197,13 +350,13 @@ export default async function Kaartpagina({
 
       {!kaart.opgevolgd_door ? (
         <>
-          <h2>Verbeteren</h2>
+          <h2>Alles tegelijk aanpassen</h2>
           <form action={verbeterKaartActie} className="kaart">
             <input type="hidden" name="id" value={kaart.id} />
             <div style={{ marginBottom: 14 }}>
-              <label htmlFor="beter-zin">Wat klopte er niet</label>
+              <label htmlFor="beter-zin">Waarom pas je dit aan</label>
               <textarea id="beter-zin" name="zin" required maxLength={4000} placeholder="Het is woensdag, niet dinsdag" />
-              <p className="hulp">Je verbetering wordt zelf een bron. De kaart van nu blijft bewaard als vorige versie.</p>
+              <p className="hulp">Voor als je veel tegelijk wil wijzigen. Je uitleg blijft bewaard, en de kaart van nu ook.</p>
             </div>
             <div className="veldenrij">
               <div>
@@ -216,14 +369,14 @@ export default async function Kaartpagina({
               <textarea id="beter-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} />
             </div>
             <Kaartvelden voor="beter" kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
-            <button type="submit">Verbetering bewaren</button>
+            <button type="submit">Bewaren</button>
           </form>
         </>
       ) : null}
 
       {versies.length > 0 ? (
         <>
-          <h2>Vorige versies</h2>
+          <h2>Hoe het vroeger was</h2>
           <ul className="geheugenlijst">
             {versies.map((versie) => (
               <li key={versie.id}>
@@ -254,6 +407,7 @@ export default async function Kaartpagina({
           Wissen
         </button>
       </form>
+      </details>
     </>
   );
 }

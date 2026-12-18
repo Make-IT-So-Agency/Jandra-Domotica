@@ -70,6 +70,17 @@ export async function zoekKaart(kijker: string, id: string): Promise<Kaart | nul
   return ((data ?? []) as Kaart[])[0] ?? null;
 }
 
+/** De versie van een kaart die nu geldt: volgt wie haar opvolgde. Null als de kaart niet (meer) te zien is. */
+export async function zoekNieuwsteKaart(kijker: string, id: string): Promise<Kaart | null> {
+  let kaart = await zoekKaart(kijker, id);
+  for (let stap = 0; kaart?.opgevolgd_door && stap < 50; stap += 1) {
+    const volgende = await zoekKaart(kijker, kaart.opgevolgd_door);
+    if (!volgende) break;
+    kaart = volgende;
+  }
+  return kaart;
+}
+
 /** De vorige versies van een kaart, de recentste eerst. Ze delen de zichtbaarheid van de kaart zelf. */
 export async function vorigeVersies(kijker: string, kaart: Kaart): Promise<Kaart[]> {
   const versies: Kaart[] = [];
