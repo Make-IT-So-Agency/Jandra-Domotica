@@ -2,7 +2,7 @@
 
 import { Lock, LockOpen, SendHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Ballon } from "@/components/jandra/ballon";
 import { Melding } from "@/components/jandra/melding";
@@ -27,7 +27,7 @@ interface Onderweg {
  * Het slotje geldt voor één bericht en gaat daarna altijd weer uit: zo blijft
  * het nooit ongemerkt aanstaan, en staat het ook nooit ongemerkt uit.
  */
-export function Invoer({ max, anderen, namen }: { max: number; anderen: string; namen: string[] }) {
+export function Invoer({ max, anderen, namen, boven }: { max: number; anderen: string; namen: string[]; /** Wat vlak boven het invoerveld zweeft: het bolletje "Open voor jou". */ boven?: ReactNode }) {
   const hub = useHub();
   const router = useRouter();
   const formulier = useRef<HTMLFormElement>(null);
@@ -91,6 +91,7 @@ export function Invoer({ max, anderen, namen }: { max: number; anderen: string; 
 
   return (
     <div className="sticky bottom-[calc(54px+max(4px,env(safe-area-inset-bottom)))] z-20 -mx-4 flex flex-col gap-2.5 border-t bg-background px-4 py-2 breed:bottom-0 breed:mx-0 breed:border-t-0 breed:px-0 breed:pt-2 breed:pb-3.5">
+      {boven}
       {onderweg.length > 0 ? (
         <ol className="flex flex-col gap-3 opacity-70" aria-label="Wordt verstuurd">
           {onderweg.map((bericht, index) => (

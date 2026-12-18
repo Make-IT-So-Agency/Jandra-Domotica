@@ -33,6 +33,7 @@ import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, w
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
 import { Dragerknop } from "./dragerknop";
 import { Invoer } from "./invoer";
+import { Kaartmenu } from "./kaartmenu";
 import { Lade } from "./lade";
 import { Rijmenu } from "./planning/rijmenu";
 import { weigerToewijzingActie } from "./kaart-acties";
@@ -139,39 +140,21 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" />;
   const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
 
+  /** Een kaart in een ballon: dezelfde compacte rij als in de lijsten, met de rest achter drie puntjes. */
   const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
-    <Kaartrij
+    <Planrij
       key={rij.id}
+      zonderVink
+      loopt
       titel={rij.titel}
       href={`${GEHEUGEN}/kaart/${rij.id}`}
       onder={[opties.extra, ondertitel(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
-      citaat={rij.citaat ? hernoem(rij.citaat, hub) : undefined}
-      links={leesLinks(rij.kenmerken)}
-      wie={drager(rij)}
-      acties={
-        <>
-          <Link href={`${GEHEUGEN}/kaart/${rij.id}`} className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-muted-foreground" })} aria-label={`${rij.titel} aanpassen`} title="Aanpassen">
-            <Pencil />
-          </Link>
-          {opties.zichtbaarheid ? (
-            <form action={zetItemZichtbaarActie}>
-              <input type="hidden" name="id" value={rij.id} />
-              <input type="hidden" name="prive" value={prive.has(rij.id) ? "nee" : "ja"} />
-              <Icoonknop type="submit" wat={prive.has(rij.id) ? `${rij.titel} delen met het gezin` : `${rij.titel} enkel voor mij houden`}>
-                {prive.has(rij.id) ? <Users /> : <Lock />}
-              </Icoonknop>
-            </form>
-          ) : null}
-          <form action={wisItemActie}>
-            <input type="hidden" name="id" value={rij.id} />
-            <Icoonknop type="submit" wat={`${rij.titel} wissen`}>
-              <Trash2 />
-            </Icoonknop>
-          </form>
-        </>
-      }
+      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" compact />}
+      menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
     />
   );
+  /** De lijst rond zulke rijen: één vak met dunne lijnen ertussen. */
+  const rijen = (inhoud: React.ReactNode) => <ul className="rounded-xl border bg-vlak pr-1 pl-3">{inhoud}</ul>;
 
   const hulp = "text-xs text-muted-foreground";
   const rond = "grid size-9 shrink-0 place-items-center rounded-full border bg-vlak outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -310,7 +293,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         {gemaakt.length > 0 ? (
           <>
             <Ballonkop>Onthouden uit jullie gesprek</Ballonkop>
-            <Kaartlijst>{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: false }))}</Kaartlijst>
+            {rijen(gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: false })))}
           </>
         ) : null}
         {botsingen(regel.bewijs)}
@@ -318,7 +301,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           <>
             <Ballonkop>Willen jullie dit vergeten?</Ballonkop>
             <p className={hulp}>{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
-            <Kaartlijst>{vergeten.map((rij) => item(rij, { zichtbaarheid: false }))}</Kaartlijst>
+            {rijen(vergeten.map((rij) => item(rij, { zichtbaarheid: false })))}
           </>
         ) : null}
         {voorstelblok(regel.bewijs, regel.id, beslisGezinsvoorstelActie)}
@@ -403,7 +386,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         {gemaakt.length > 0 ? (
           <>
             <Ballonkop>Onthouden</Ballonkop>
-            <Kaartlijst>{gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: true }))}</Kaartlijst>
+            {rijen(gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: true })))}
           </>
         ) : null}
         {botsingen(regel.bewijs)}
@@ -421,7 +404,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
           <>
             <Ballonkop>Wil je dit vergeten?</Ballonkop>
             <p className={hulp}>{hub.De} wist niets zelf. Wissen kan je niet terugdraaien.</p>
-            <Kaartlijst>{vergeten.map((rij) => item(rij, { zichtbaarheid: true }))}</Kaartlijst>
+            {rijen(vergeten.map((rij) => item(rij, { zichtbaarheid: true })))}
           </>
         ) : null}
         {voorstelblok(regel.bewijs, regel.id, beslisEigenVoorstelActie)}
@@ -454,26 +437,9 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     beurten.push(rij.soort === "gezin" ? (rij.regel.rol === "gebruiker" ? gezinsbericht(rij.regel) : gezinsantwoord(rij.regel)) : rij.regel.rol === "gebruiker" ? eigenBericht(rij.regel) : eigenAntwoord(rij.regel));
   }
 
-  return (
-    <div className="stroom ui grid max-w-[760px] gap-4 ruim:max-w-[1100px] ruim:grid-cols-[minmax(0,760px)_minmax(260px,320px)] ruim:items-start ruim:gap-x-5">
-      <Teller aantal={aantalOpen} />
-      <h1 className="sr-only">Gezin</h1>
-
-      <Lade
-        className="sticky top-[60px] z-10 breed:top-2 ruim:top-5 ruim:col-start-2 ruim:row-start-1"
-        aantal={aantalOpen}
-        kop={aantalOpen === 0 ? "Niets open voor jou" : "Open voor jou"}
-        eerste={aanMij[0] ? hernoem(vraagzin(aanMij[0].vraag, naam(aanMij[0].vraag.van_persoon_id)), hub) : (openSignalen[0]?.kaart?.titel ?? (openSignalen[0] ? hernoem(openSignalen[0].signaal.tekst, hub) : undefined))}
-      >
-        {aantalOpen === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Alles is afgehandeld. Wat eraan komt, staat in de{" "}
-            <Link href={VANDAAG} className="underline underline-offset-2">
-              Planning
-            </Link>
-            .
-          </p>
-        ) : (
+  // "Open voor jou" hangt als bolletje boven het invoerveld en schuift naar boven open.
+  const lade = (
+      <Lade aantal={aantalOpen}>
           <ul>
             {aanMij.map(({ vraag }) => (
               <li key={vraag.id} className="flex items-center gap-1.5 border-b py-1.5 last:border-b-0">
@@ -541,31 +507,34 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
               );
             })}
           </ul>
-        )}
-        {aantalOpen > 0 ? (
-          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+          <p className="border-t py-2.5 text-xs text-muted-foreground">
             Meer keuzes, en wat eraan komt:{" "}
             <Link href={VANDAAG} className="underline underline-offset-2">
               Planning
             </Link>
             .
           </p>
-        ) : null}
       </Lade>
+  );
 
-      <div className="grid min-w-0 gap-4 ruim:col-start-1 ruim:row-start-1">
+  return (
+    <div className="stroom ui grid max-w-[760px] gap-4">
+      <Teller aantal={aantalOpen} />
+      <h1 className="sr-only">Gezin</h1>
+
+      <div className="grid min-w-0 gap-4">
         {melding ? <Melding soort={soort === "fout" ? "fout" : "goed"}>{noem(melding, hub)}</Melding> : null}
         {!sleutel ? <Melding soort="let-op">De AI-dienst staat nog niet aan: de sleutel ontbreekt. Wat je hier zegt, komt gewoon aan; {hub.de} leest het zodra ze aanstaat.</Melding> : null}
 
         {stroom.length === 0 ? (
           <div className="grid min-h-40 place-items-center rounded-xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground breed:min-h-[calc(100dvh-150px)]">Nog niets gezegd. Probeer: “Finn heeft dinsdag zwemmen, zwemzak mee”.</div>
         ) : (
-          <ol className="flex flex-col justify-end gap-3 breed:min-h-[calc(100dvh-150px)]" aria-label="Het gesprek">
+          <ol className={cn("flex flex-col justify-end gap-3 breed:min-h-[calc(100dvh-150px)]", aantalOpen > 0 && "pb-12")} aria-label="Het gesprek">
             {beurten}
           </ol>
         )}
 
-        <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} />
+        <Invoer max={MAX_BERICHT} anderen={anderenTekst} namen={anderen.map((persoon) => persoon.naam)} boven={lade} />
         <Bijblijven regels={stroom.length} snel={snel} />
       </div>
     </div>
