@@ -21,3 +21,17 @@ export function Persoonsteken({ naam, kleur, groot, className }: { naam: string;
     </Avatar>
   );
 }
+
+/** De naam van wie iets draagt, als label in zijn of haar kleur. Zonder kleur: samen, of niemand. */
+export function Dragerlabel({ naam, kleur, niemand }: { naam: string; kleur?: "jan" | "sandra" | null; niemand?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-semibold",
+        kleur === "jan" ? "border-jan/30 bg-jan-zacht text-jan" : kleur === "sandra" ? "border-sandra/30 bg-sandra-zacht text-sandra" : niemand ? "border-dashed border-let-op/60 bg-let-op-zacht text-let-op" : "bg-secondary text-secondary-foreground",
+      )}
+    >
+      {naam}
+    </span>
+  );
+}

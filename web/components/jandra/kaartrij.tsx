@@ -20,6 +20,8 @@ export function Kaartrij({
   acties,
   knoppen,
   plat,
+  vlag,
+  children,
 }: {
   titel: string;
   href?: string;
@@ -34,6 +36,10 @@ export function Kaartrij({
   knoppen?: ReactNode;
   /** Zonder kader: voor een lijst die zelf al lijnen heeft. */
   plat?: boolean;
+  /** Een label naast de titel, zoals "te laat". */
+  vlag?: ReactNode;
+  /** Meer uitleg, onder de titel. */
+  children?: ReactNode;
 }) {
   return (
     <li className={cn("flex flex-col gap-2", plat ? "py-3 first:pt-0 last:pb-0" : "rounded-xl border bg-vlak p-3")}>
@@ -46,7 +52,9 @@ export function Kaartrij({
           ) : (
             <span className="font-heading text-[0.95rem] leading-snug font-semibold">{titel}</span>
           )}
+          {vlag ? <span className="ml-2 inline-flex align-middle">{vlag}</span> : null}
           {onder ? <p className="mt-0.5 text-xs text-muted-foreground">{onder}</p> : null}
+          {children ? <div className="mt-1.5 text-sm">{children}</div> : null}
         </div>
         {acties ? <div className="-mt-1 -mr-1 flex shrink-0 items-center">{acties}</div> : null}
       </div>
