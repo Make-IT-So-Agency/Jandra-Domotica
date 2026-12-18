@@ -5071,3 +5071,110 @@ html[data-onderweg] {
     padding-bottom: calc(54px + max(4px, env(safe-area-inset-bottom)));
   }
 }
+
+/* "Open voor jou", rustiger: een licht paneel met dunne lijnen in plaats van kaarten in een gekleurd kader. */
+.lade {
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--lijn);
+  background: var(--vlak);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.06);
+}
+
+.ladekop strong {
+  font-family: var(--letter-titel);
+  font-size: 15px;
+}
+
+.ladelijst {
+  gap: 0;
+}
+
+.ladelijst li {
+  padding: 10px 0;
+  border-radius: 0;
+  border-top: 1px solid var(--lijn);
+  background: none;
+}
+
+.ladelijst li a {
+  text-decoration: none;
+}
+
+.ladelijst li a:hover strong {
+  text-decoration: underline;
+}
+
+.ladelijst strong {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--tekst);
+}
+
+.ladelijst .knoppenrij button,
+.ladelijst .knoppenrij .knop {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+#lade-inhoud > .hulp {
+  padding-top: 8px;
+  border-top: 1px solid var(--lijn);
+}
+
+/* Op de computer: het gesprek vult het scherm en het invoerveld staat onderaan, niet halverwege. */
+@media (min-width: 900px) {
+  .app > .omhulsel:has(.stroom) {
+    padding-bottom: 0;
+  }
+
+  .stroom > .gesprek,
+  .stroom > .kaart {
+    min-height: calc(100dvh - 150px);
+    align-content: end;
+  }
+
+  .invoer {
+    bottom: 0;
+    padding: 8px 0 14px;
+    background: var(--pagina);
+  }
+
+  .invoer .invoerveld {
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .ladelijst li {
+    padding: 8px 0;
+  }
+}
+
+/* Het gesprek en het invoerveld staan samen in één kolom; "Open voor jou" staat ernaast of erboven. */
+.stroomkolom {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .stroomkolom > .gesprek,
+  .stroomkolom > .kaart {
+    min-height: calc(100dvh - 150px);
+    align-content: end;
+  }
+}
+
+@media (min-width: 1240px) {
+  .stroom > .lade {
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .stroom > .stroomkolom {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
