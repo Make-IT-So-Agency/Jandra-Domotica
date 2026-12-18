@@ -5047,3 +5047,27 @@ html[data-onderweg] {
   grid-row: 4;
   margin-top: 6px;
 }
+
+/* Het invoerveld plakt tegen de tabbalk, met een dichte achtergrond: er schuift niets meer onder of tussen door. */
+@media (max-width: 899.98px) {
+  .invoer,
+  .snelbericht {
+    bottom: calc(54px + max(4px, env(safe-area-inset-bottom)));
+  }
+
+  .invoer {
+    margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
+    padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    background: var(--pagina);
+    border-top: 1px solid var(--lijn);
+  }
+
+  .invoer .invoerveld {
+    box-shadow: none;
+  }
+
+  /* De ruimte onder het gesprek die de balk onderaan vroeg, neemt het invoerveld nu zelf in. */
+  .app[data-balk] > .omhulsel:has(.stroom) {
+    padding-bottom: calc(54px + max(4px, env(safe-area-inset-bottom)));
+  }
+}
