@@ -269,6 +269,26 @@ export interface Ronde {
   fout: string | null;
 }
 
+/**
+ * Als wat je een kaart kan afvinken, ook voor de ander of vóór ze op iemands
+ * lijst staat: iets te doen, of een keer van iets dat terugkomt. Een
+ * gebeurtenis of een weetje vink je niet af.
+ */
+export function afvinksoort(kaart: Pick<Kaart, "soort" | "herhaling" | "wanneer">): "te_doen" | "ritme" | null {
+  if (kaart.herhaling) return kaart.wanneer ? "ritme" : null;
+  return kaart.soort === "te_doen" ? "te_doen" : null;
+}
+
+/** Of deze dag een dag van de kaart is: haar eigen dag, of een keer van haar ritme. */
+export function isDagVanKaart(kaart: Pick<Kaart, "wanneer" | "herhaling">, dag: string): boolean {
+  if (!kaart.wanneer) return false;
+  if (!kaart.herhaling) return kaart.wanneer === dag;
+  return kaart.herhaling === "dagelijks" ? kaart.wanneer <= dag : volgendeKeer(kaart.wanneer, kaart.herhaling, dag) === dag;
+}
+
+/** De sleutel waaronder "afgevinkt op die dag" bijgehouden wordt. */
+export const vinksleutel = (kaartId: string, dag: string) => `${kaartId}|${dag}`;
+
 /** De zin onderaan Vandaag over de laatste ronde. */
 export function rondeTekst(ronde: Ronde | null, tijd: (moment: string) => string): string {
   if (!ronde) return "De hub heeft nog geen signalen klaargezet.";

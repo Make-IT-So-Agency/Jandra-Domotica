@@ -1,12 +1,12 @@
 "use client";
 
-import { CalendarX, Clock, EllipsisVertical, Pencil, Undo2, X } from "lucide-react";
+import { CalendarX, Clock, EllipsisVertical, Pencil, RotateCcw, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-import { haalTerugActie, reageerActie } from "../vandaag/acties";
+import { haalTerugActie, reageerActie, zetWeerOpenActie } from "../vandaag/acties";
 
 const TEKENS = { later: Clock, niet_nodig: X, kan_niet: CalendarX } as const;
 
@@ -14,7 +14,24 @@ const TEKENS = { later: Clock, niet_nodig: X, kan_niet: CalendarX } as const;
  * Wat je zelden nodig hebt bij een rij: later, niet nodig, kan deze week niet,
  * en de weg naar de kaart. Achter drie puntjes, zodat de rij rustig blijft.
  */
-export function Rijmenu({ titel, signalen, keuzes, kaart, naar, terughalen }: { titel: string; signalen: string[]; keuzes: { reactie: string; naam: string }[]; kaart?: string; naar?: "stroom"; terughalen?: boolean }) {
+export function Rijmenu({
+  titel,
+  signalen,
+  keuzes,
+  kaart,
+  naar,
+  terughalen,
+  heropen,
+}: {
+  titel: string;
+  signalen: string[];
+  keuzes: { reactie: string; naam: string }[];
+  kaart?: string;
+  naar?: "stroom";
+  terughalen?: boolean;
+  /** Bij iets dat afgevinkt is: de kaart en de dag, om het weer open te zetten. */
+  heropen?: { kaart: string; dag: string };
+}) {
   const [bezig, start] = useTransition();
   const stuur = (reactie: string) =>
     start(async () => {
@@ -31,6 +48,22 @@ export function Rijmenu({ titel, signalen, keuzes, kaart, naar, terughalen }: { 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
         <DropdownMenuGroup>
+          {heropen ? (
+            <DropdownMenuItem
+              className="min-h-10"
+              onClick={() =>
+                start(async () => {
+                  const gegevens = new FormData();
+                  gegevens.set("kaart", heropen.kaart);
+                  gegevens.set("dag", heropen.dag);
+                  await zetWeerOpenActie(gegevens);
+                })
+              }
+            >
+              <RotateCcw aria-hidden="true" />
+              Toch niet gedaan
+            </DropdownMenuItem>
+          ) : null}
           {terughalen ? (
             <DropdownMenuItem
               className="min-h-10"
