@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { Persoon } from "@/lib/gezin/afspraak";
+import { verschilKort } from "@/lib/gezin/aanpassen";
 import { leesUitkomst, type Context } from "@/lib/gezin/begrijpen";
-import { dagKort, kortOnder, leesKaartformulier, leesLinkveld, leesLinks, linkregels, linksVan, metVooraf, vindLinks, zonderLinks } from "@/lib/gezin/geheugen";
+import { dagblok, dagKort, kortOnder, leesKaartformulier, leesLinkveld, leesLinks, linkregels, linksVan, metVooraf, onderNaastBlok, vindLinks, zonderLinks } from "@/lib/gezin/geheugen";
 
 const BOL = "https://www.bol.com/be/nl/p/auto-organizer-met-uitklapbare-tafel-pu-leer-rugleuning/9300000123456789/";
 const KORT = "https://www.bol.com/be/nl/p/auto-organizer-met-uitklapbare-tafel-pu-leer-ru";
@@ -120,5 +121,36 @@ describe("de korte regel onder een titel", () => {
   it("meldt enkel twijfel die ertoe doet", () => {
     expect(kortOnder(kaart({ zekerheid: "gegokt", staat: "te_bekijken" }), [], "2026-12-19")).toBe("morgen · onzeker · te bekijken");
     expect(kortOnder(kaart({ kenmerken: { mee: ["zwemzak"] } }), [], "2026-12-19")).toBe("morgen · mee: zwemzak");
+  });
+});
+
+describe("het blokje vóór een kaart", () => {
+  const kaart = (anders: Record<string, unknown> = {}) => ({ soort: "te_doen", titel: "x", tekst: "", wanneer: "2026-12-20", tijdstip: null, herhaling: null, vervalt_op: null, zekerheid: "gezegd", staat: "actief", draagt_soort: null, draagt_persoon_id: null, kenmerken: {}, ...anders }) as never;
+
+  it("toont de dag, en de maand enkel als het een andere is", () => {
+    expect(dagblok(kaart(), "2026-12-19")).toEqual({ soort: "dag", vandaag: false, weekdag: "zo", nummer: 20, maand: null });
+    expect(dagblok(kaart({ wanneer: "2026-12-19" }), "2026-12-19")).toMatchObject({ soort: "dag", vandaag: true, weekdag: "za" });
+    expect(dagblok(kaart({ wanneer: "2027-01-07" }), "2026-12-19")).toMatchObject({ weekdag: "do", nummer: 7, maand: "jan" });
+  });
+
+  it("zegt wat voor kaart het is als er geen dag is", () => {
+    expect(dagblok(kaart({ wanneer: null }), "2026-12-19")).toEqual({ soort: "doen" });
+    expect(dagblok(kaart({ soort: "weetje", wanneer: null }), "2026-12-19")).toEqual({ soort: "weetje" });
+    expect(dagblok(kaart({ soort: "voorkeur", wanneer: null }), "2026-12-19")).toEqual({ soort: "voorkeur" });
+    expect(dagblok(kaart({ herhaling: "wekelijks" }), "2026-12-19")).toEqual({ soort: "ritme" });
+  });
+
+  it("zet onder de titel enkel wat het blokje niet zegt", () => {
+    expect(onderNaastBlok(kaart(), [], "2026-12-19")).toBe("");
+    expect(onderNaastBlok(kaart({ tijdstip: "13:30:00", kenmerken: { mee: ["zwemzak"] } }), [], "2026-12-19")).toBe("13:30 · mee: zwemzak");
+    expect(onderNaastBlok(kaart({ herhaling: "wekelijks", wanneer: "2026-12-22" }), [], "2026-12-19")).toBe("elke week, vanaf di 22 dec");
+  });
+
+  it("zegt kort wat er veranderde", () => {
+    const sandra = { id: "p-s", naam: "Sandra", soort: "volwassene", kleur: "sandra", volgorde: 2, gebruiker_id: "g2" } as Persoon;
+    const oud = kaart({ wanneer: "2026-12-19" });
+    expect(verschilKort(oud, kaart({ draagt_soort: "persoon", draagt_persoon_id: "p-s" }), [sandra], "2026-12-18")).toEqual(["dag: was morgen", "nu op Sandra"]);
+    expect(verschilKort(kaart({ tijdstip: "14:00:00" }), kaart({ tijdstip: "16:00:00", tekst: "anders" }), [], "2026-12-18")).toEqual(["uur: was 14:00", "uitleg"]);
+    expect(verschilKort(oud, oud, [], "2026-12-18")).toEqual([]);
   });
 });

@@ -98,6 +98,24 @@ export async function vorigeVersies(kijker: string, kaart: Kaart): Promise<Kaart
   return versies;
 }
 
+/**
+ * De versie net vóór elk van deze kaarten, voor wie ze mag zien: om te tonen
+ * wat er bij een verbetering veranderde. Geeft per kaart haar voorganger; een
+ * kaart zonder voorganger staat er niet in.
+ */
+export async function voorgangers(kijker: string, ids: string[]): Promise<Map<string, Kaart>> {
+  const geldig = [...new Set(ids.filter(isNummer))];
+  const uit = new Map<string, Kaart>();
+  if (geldig.length === 0) return uit;
+  const { data, error } = await db().from("gezin_kaarten").select("id, opgevolgd_door").in("opgevolgd_door", geldig);
+  if (error) throw zin(error, "De vorige versies lezen mislukt");
+  for (const rij of (data ?? []) as { id: string; opgevolgd_door: string }[]) {
+    const oud = await zoekKaart(kijker, rij.id);
+    if (oud) uit.set(rij.opgevolgd_door, oud);
+  }
+  return uit;
+}
+
 /** De bron van een kaart die de kijker mag zien. */
 export async function bronVan(kijker: string, kaart: Kaart): Promise<Bron | null> {
   const { data, error } = await db().from("gezin_bronnen").select(BRONVELDEN).eq("id", kaart.bron_id).maybeSingle();
