@@ -2,7 +2,8 @@ import { Veld } from "@/components/jandra/paneel";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Persoon, Taak } from "@/lib/gezin/afspraak";
-import { HERHALINGEN, HERHALINGNAMEN, KAARTSOORTEN, KAARTSOORTNAMEN, leesExtra, type Kaart } from "@/lib/gezin/geheugen";
+import { Textarea } from "@/components/ui/textarea";
+import { HERHALINGEN, HERHALINGNAMEN, KAARTSOORTEN, KAARTSOORTNAMEN, leesExtra, leesLinks, linkregels, type Kaart } from "@/lib/gezin/geheugen";
 
 /** De velden van een kaart, voor toevoegen en voor verbeteren. Het voorvoegsel houdt de id's uniek als er twee formulieren op één pagina staan. */
 export function Kaartvelden({
@@ -94,6 +95,11 @@ export function Kaartvelden({
       <div className="col-span-2 breed:col-span-3">
         <Veld naam="Wat mee moet" voor={`${voor}-mee`}>
           <Input id={`${voor}-mee`} name="mee" defaultValue={extra.mee.join(", ")} placeholder="zwemzak, handdoek" />
+        </Veld>
+      </div>
+      <div className="col-span-2 breed:col-span-4">
+        <Veld naam="Links" voor={`${voor}-links`} uitleg="Eén link per regel, beginnend met https://. Daarachter mag je typen hoe de link heet.">
+          <Textarea id={`${voor}-links`} name="links" rows={2} defaultValue={linkregels(leesLinks(kaart?.kenmerken))} placeholder="https://www.voorbeeld.be/product" className="[overflow-wrap:anywhere]" />
         </Veld>
       </div>
       <div className="col-span-2 breed:col-span-4">

@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -18,6 +19,7 @@ export function Planrij({
   menu,
   zonderVink,
   loopt,
+  links = [],
 }: {
   /** Het rondje links. Zonder: een puntje, voor iets waar wie kijkt niets aan moet doen. */
   vink?: ReactNode;
@@ -32,6 +34,8 @@ export function Planrij({
   zonderVink?: boolean;
   /** De titel mag over twee regels lopen in plaats van afgekapt te worden. */
   loopt?: boolean;
+  /** Links bij de kaart: elk een knopje onder de titel, dat in een nieuw tabblad opent. */
+  links?: { url: string; tekst: string }[];
 }) {
   const naam = cn("font-heading text-[0.95rem] leading-tight font-medium", loopt ? "line-clamp-2" : "block truncate", klaar && "text-muted-foreground line-through");
   return (
@@ -52,6 +56,23 @@ export function Planrij({
           <span className={naam}>{titel}</span>
         )}
         {onder ? <p className={cn("text-xs text-muted-foreground", loopt ? "line-clamp-2" : "truncate")}>{onder}</p> : null}
+        {links.length > 0 ? (
+          <div className="mt-1 mb-0.5 flex flex-wrap gap-1.5">
+            {links.map((link) => (
+              <a
+                key={link.url}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.url}
+                className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border bg-secondary px-2.5 text-xs font-semibold text-secondary-foreground outline-none hover:bg-secondary/70 focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-3 [&_svg]:shrink-0"
+              >
+                <ExternalLink aria-hidden="true" />
+                <span className="truncate">{link.tekst}</span>
+              </a>
+            ))}
+          </div>
+        ) : null}
       </div>
       {wie}
       {menu}

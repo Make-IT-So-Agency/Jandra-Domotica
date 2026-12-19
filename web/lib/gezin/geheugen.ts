@@ -236,8 +236,83 @@ export function leesLinks(kenmerken: unknown): Kaartlink[] {
     } catch {
       continue;
     }
-    uit.push({ tekst: typeof tekst === "string" && tekst.trim() ? tekst.trim().replace(/\s+/g, " ").slice(0, 200) : new URL(url).hostname, url });
+    uit.push({ tekst: typeof tekst === "string" && tekst.trim() ? tekst.trim().replace(/\s+/g, " ").slice(0, 200) : linknaam(url), url });
     if (uit.length >= MAX_LINKS) break;
+  }
+  return uit;
+}
+
+const geldigeLink = (url: string): boolean => {
+  if (url.length > 600) return false;
+  try {
+    const adres = new URL(url);
+    return adres.protocol === "https:" && !adres.username && !adres.password && adres.hostname.includes(".");
+  } catch {
+    return false;
+  }
+};
+
+/** De naam waaronder een link getoond wordt als niemand er een gaf: de site, zonder "www.". */
+export const linknaam = (url: string): string => new URL(url).hostname.replace(/^www\./, "");
+
+/** De webadressen in een stuk tekst, elk één keer, in de volgorde waarin ze staan. Leestekens op het einde horen er niet bij. */
+export function vindLinks(tekst: string): string[] {
+  const uit: string[] = [];
+  for (const ruw of tekst.match(/https:\/\/[^\s<>"“”‘’]+/gi) ?? []) {
+    const url = ruw.replace(/[.,;:!?)\]}'…]+$/, "");
+    if (geldigeLink(url) && !uit.includes(url)) uit.push(url);
+    if (uit.length >= MAX_LINKS) break;
+  }
+  return uit;
+}
+
+/** De tekst zonder de webadressen erin, en zonder het woordje "Link:" dat ervoor stond. */
+export function zonderLinks(tekst: string): string {
+  return tekst
+    .replace(/(?:\b(?:link|links|url|zie)\s*:\s*)?https:\/\/[^\s<>"“”‘’]+/gi, (stuk) => {
+      // Het leesteken dat de zin afsloot, blijft staan.
+      const slot = stuk.match(/[.,;:!?)\]}'…]+$/)?.[0] ?? "";
+      return /[.!?]/.test(slot) ? slot.replace(/[^.!?]/g, "").slice(0, 1) : "";
+    })
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/([.!?])\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * De links van een kaart, voor het veld Links: één per regel, het adres
+ * eerst en daarna eventueel hoe de link heet.
+ */
+export function linkregels(links: Kaartlink[]): string {
+  return links.map((link) => (link.tekst && link.tekst !== linknaam(link.url) && link.tekst !== new URL(link.url).hostname ? `${link.url} ${link.tekst}` : link.url)).join("\n");
+}
+
+/**
+ * Leest het veld Links: één link per regel, het adres eerst, en daarna
+ * eventueel een naam. Geeft een zin terug als een regel geen adres is dat met
+ * https:// begint.
+ */
+export function leesLinkveld(tekst: string): Kaartlink[] | string {
+  const uit: Kaartlink[] = [];
+  for (const regel of tekst.split(/\r?\n/).map((deel) => deel.trim()).filter(Boolean)) {
+    const [url, ...rest] = regel.split(/\s+/);
+    if (!geldigeLink(url)) return `“${regel.slice(0, 60)}” is geen link: begin met https://, één link per regel.`;
+    if (uit.some((link) => link.url === url)) continue;
+    if (uit.length >= MAX_LINKS) return `Hoogstens ${MAX_LINKS} links per kaart.`;
+    uit.push({ url, tekst: rest.join(" ").slice(0, 200) || linknaam(url) });
+  }
+  return uit;
+}
+
+/** Alle links van een kaart: die in het veld Links, en de adressen die nog in de uitleg staan. */
+export function linksVan(kaart: Pick<Kaart, "tekst" | "kenmerken">): Kaartlink[] {
+  const uit = leesLinks(kaart.kenmerken);
+  for (const url of vindLinks(kaart.tekst ?? "")) {
+    if (uit.length >= MAX_LINKS) break;
+    // Een adres dat de AI afkapte en dat voluit in het veld staat, telt niet nog eens.
+    if (!uit.some((link) => link.url === url || link.url.startsWith(url))) uit.push({ url, tekst: linknaam(url) });
   }
   return uit;
 }
@@ -339,6 +414,8 @@ export function leesKaartformulier(
   const draagt = veld("draagt");
   const rijdt = veld("rijdt");
   const mee = veld("mee");
+  const links = leesLinkveld(veld("links"));
+  if (typeof links === "string") return links;
 
   if (!isKaartsoort(soort)) return "Kies wat het is: een gebeurtenis, iets te doen, een weetje, een voorkeur of een ritme.";
   if (!titel) return "Geef het een titel.";
@@ -381,7 +458,7 @@ export function leesKaartformulier(
       tijdstip: tijdstip || null,
       herhaling: herhaling ? (herhaling as Herhaling) : null,
       vervalt_op: vervaltOp || null,
-      kenmerken: maakKenmerken({ rijdt: rijdt || null, mee: schoonMee(mee.split(/[,;\n]/)) }),
+      kenmerken: { ...maakKenmerken({ rijdt: rijdt || null, mee: schoonMee(mee.split(/[,;\n]/)) }), links },
     },
     dingen: splitsDingen(veld("dingen")),
   };

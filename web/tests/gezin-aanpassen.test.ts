@@ -10,7 +10,7 @@ const kaart = (over: Partial<Kaart> = {}): Kaart =>
 
 describe("een kaart aanpassen", () => {
   it("toont enkel de velden die bij de soort kaart horen", () => {
-    expect(veldenVoor("weetje")).toEqual(["titel", "tekst"]);
+    expect(veldenVoor("weetje")).toEqual(["titel", "tekst", "links"]);
     expect(veldenVoor("te_doen")).not.toContain("rijdt");
     expect(veldenVoor("gebeurtenis")).toContain("rijdt");
     expect(heeftDrager("voorkeur")).toBe(false);

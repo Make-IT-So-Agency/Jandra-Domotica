@@ -128,7 +128,7 @@ describe("het formulier van een kaart", () => {
         tijdstip: "19:00",
         herhaling: null,
         vervalt_op: null,
-        kenmerken: {},
+        kenmerken: { links: [] },
       },
       dingen: ["Finn", "zwembad"],
     });
@@ -225,9 +225,9 @@ describe("wie rijdt en wat mee moet", () => {
   it("leest ze uit het formulier, enkel bij een dag", () => {
     const goed = formulier({ soort: "gebeurtenis", titel: "Zwemmen", wanneer: "2026-12-22", rijdt: JAN.id, mee: "zwemzak, handdoek; duikbril" });
     expect(typeof goed).not.toBe("string");
-    if (typeof goed !== "string") expect(goed.gegevens.kenmerken).toEqual({ rijdt: JAN.id, mee: ["zwemzak", "handdoek", "duikbril"] });
+    if (typeof goed !== "string") expect(goed.gegevens.kenmerken).toEqual({ rijdt: JAN.id, mee: ["zwemzak", "handdoek", "duikbril"], links: [] });
     const leeg = formulier({ soort: "weetje", titel: "Iets" });
-    if (typeof leeg !== "string") expect(leeg.gegevens.kenmerken).toEqual({});
+    if (typeof leeg !== "string") expect(leeg.gegevens.kenmerken).toEqual({ links: [] });
     expect(formulier({ soort: "gebeurtenis", titel: "Zwemmen", wanneer: "2026-12-22", rijdt: FINN.id })).toBe("Kies wie rijdt uit de lijst.");
     expect(formulier({ soort: "weetje", titel: "Iets", mee: "zwemzak" })).toBe("Wie rijdt en wat mee moet, hoort bij een dag: kies ook een dag.");
   });
