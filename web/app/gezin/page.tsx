@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Check, Clock, Lock, Pencil, Trash2, Users, X } from "lucide-react";
+import { Bookmark, Check, Clock, Lock, Pencil, Trash2, X } from "lucide-react";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { Ballon, Ballonkop, Dagscheiding } from "@/components/jandra/ballon";
 import { Icoonknop } from "@/components/jandra/icoonknop";
 import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
+import { Dagblok, Kaartregel, Telteken } from "@/components/jandra/kaartregel";
 import { Melding } from "@/components/jandra/melding";
 import { Planrij, Vinkrondje } from "@/components/jandra/planrij";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { magWeigeren } from "@/lib/gezin/aanpassen";
+import { magWeigeren, verschilKort } from "@/lib/gezin/aanpassen";
 import { FASENAMEN, dagTekst, dragernaam, vandaag, type Persoon, type Taak } from "@/lib/gezin/afspraak";
 import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
 import { MAX_BERICHT, verwerking, type Bewijs } from "@/lib/gezin/begrijpen";
 import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, kortOnder, linksVan, type Kaart } from "@/lib/gezin/geheugen";
-import { kaartenMetNummers, priveKaarten } from "@/lib/gezin/geheugen-opslag";
+import { GEHEUGEN, dagblok, dagblokTekst, kortOnder, linksVan, onderNaastBlok, type Kaart } from "@/lib/gezin/geheugen";
+import { kaartenMetNummers, priveKaarten, voorgangers } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
 import { lijstGezinschat, lijstVragen, markeerGelezen, type Chatregel } from "@/lib/gezin/gezinschat-opslag";
@@ -83,6 +84,9 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   ];
   const [gevonden, fotos] = await Promise.all([kaartenMetNummers(ik, nummers), fotosVan(ik, [...new Set(eigen.map((regel) => regel.bron.id))])]);
   const kaart = new Map(gevonden.map((rij) => [rij.id, rij]));
+  // Van wat bijgewerkt is: de versie ervoor, om te tonen wat er veranderde.
+  const bijgewerkt = [...gezin, ...eigen].flatMap((regel) => regel.bewijs.kaarten.filter((rij) => rij.wat === "bijgewerkt").map((rij) => rij.id));
+  const vroeger = await voorgangers(ik, bijgewerkt).catch(() => new Map<string, Kaart>());
   // Een kaart die intussen aangepast is, toont het gesprek zoals ze nu is: anders tik je op een knop van vroeger.
   for (let ronde = 0; ronde < 6; ronde += 1) {
     const opvolgers = [...new Set([...kaart.values()].map((rij) => rij.opgevolgd_door).filter((id): id is string => !!id && !kaart.has(id)))];
@@ -140,21 +144,55 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} />;
   const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
 
-  /** Een kaart in een ballon: dezelfde compacte rij als in de lijsten, met de rest achter drie puntjes. */
-  const item = (rij: Kaart, opties: { extra?: string; zichtbaarheid: boolean }) => (
-    <Planrij
-      key={rij.id}
-      zonderVink
-      loopt
-      titel={rij.titel}
-      href={`${GEHEUGEN}/kaart/${rij.id}`}
-      links={linksVan(rij)}
-      wieOnder
-      onder={[kortOnder(rij, personen, dag), opties.extra, prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
-      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} />}
-      menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
-    />
-  );
+  /** Wat er aan een bijgewerkte kaart veranderde, kort; leeg als ze nieuw is of er niets te zeggen valt. */
+  const gewijzigd = (id: string, wat: string): string => {
+    const oud = wat === "bijgewerkt" ? vroeger.get(id) : undefined;
+    const nu = kaart.get(id);
+    if (!oud || !nu) return wat === "bijgewerkt" ? "bijgewerkt" : "";
+    // Hoogstens twee dingen voluit: de rest telt mee als een cijfer, anders past het niet op één regel.
+    const delen = verschilKort(oud, nu, personen, dag, hub.De);
+    return delen.length === 0 ? "bijgewerkt" : `${delen.slice(0, 2).join(" · ")}${delen.length > 2 ? ` · +${delen.length - 2}` : ""}`;
+  };
+
+  /** Een kaart in een ballon: het blokje met de dag, de titel, wie het draagt, en de rest achter drie puntjes. */
+  const item = (rij: Kaart, opties: { bijgewerkt?: boolean; gewijzigd?: string; zichtbaarheid: boolean }) => {
+    const blok = dagblok(rij, dag);
+    return (
+      <Kaartregel
+        key={rij.id}
+        blok={<Dagblok blok={blok} tekst={dagblokTekst(blok, rij)} bijgewerkt={opties.bijgewerkt} />}
+        titel={rij.titel}
+        href={`${GEHEUGEN}/kaart/${rij.id}`}
+        links={linksVan(rij)}
+        gewijzigd={opties.gewijzigd}
+        onder={[onderNaastBlok(rij, personen, dag), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ") || undefined}
+        wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} compact />}
+        menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
+      />
+    );
+  };
+
+  /**
+   * Wat de assistent onthield, bovenaan een ballon: een teken met een telling
+   * naast zijn naam, en rechts wat er veranderde als het om één bijgewerkte
+   * kaart gaat. Zijn er meer bijgewerkt, dan staat het bij elke kaart zelf.
+   */
+  const onthouden = (gemaakt: { rij: Kaart; wat: string; id: string }[], gedeeld: boolean) => {
+    const aangepast = gemaakt.filter((deel) => deel.wat === "bijgewerkt");
+    const nieuw = gemaakt.length - aangepast.length;
+    const bovenaan = aangepast.length === 1;
+    return {
+      naast:
+        gemaakt.length > 0 ? (
+          <span className="flex items-center gap-1">
+            {nieuw > 0 ? <Telteken teken={gedeeld ? <Bookmark aria-hidden="true" /> : <Lock aria-hidden="true" />} aantal={nieuw} uitleg={`${nieuw} ${gedeeld ? "onthouden uit jullie gesprek" : "onthouden, enkel voor jou"}`} /> : null}
+            {aangepast.length > 0 ? <Telteken teken={<Pencil aria-hidden="true" />} aantal={aangepast.length} uitleg={`${aangepast.length} ${aangepast.length === 1 ? "kaart" : "kaarten"} bijgewerkt${gedeeld ? "" : ", enkel voor jou"}`} /> : null}
+          </span>
+        ) : undefined,
+      rechts: bovenaan ? gewijzigd(aangepast[0].id, "bijgewerkt") : undefined,
+      rijen: gemaakt.map((deel) => item(deel.rij, { bijgewerkt: deel.wat === "bijgewerkt", gewijzigd: deel.wat === "bijgewerkt" && !bovenaan ? gewijzigd(deel.id, deel.wat) : undefined, zichtbaarheid: !gedeeld })),
+    };
+  };
   /** De lijst rond zulke rijen: geen eigen kader in de ballon, enkel dunne lijnen ertussen. */
   const rijen = (inhoud: React.ReactNode) => <ul className="-mr-2 flex flex-col">{inhoud}</ul>;
 
@@ -252,12 +290,13 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   };
 
   const gezinsantwoord = (regel: Chatregel) => {
-    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat }] : []));
+    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat, id: rij.id }] : []));
     const vergeten = regel.bewijs.vergeten.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
     const niemand = regel.punten.filter((punt) => punt.soort === "niemand");
+    const wat = onthouden(gemaakt, true);
     return (
-      <Ballon key={`g-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" tijd={uur(regel.created_at)}>
+      <Ballon key={`g-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" tijd={uur(regel.created_at)} naast={wat.naast} rechts={wat.rechts}>
         {regel.tekst ? tekst(regel.tekst, /\n+/) : null}
         {niemand.length > 0 ? (
           <Kaartlijst plat>
@@ -293,12 +332,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
             })}
           </Kaartlijst>
         ) : null}
-        {gemaakt.length > 0 ? (
-          <>
-            <Ballonkop>Onthouden uit jullie gesprek</Ballonkop>
-            {rijen(gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: false })))}
-          </>
-        ) : null}
+        {gemaakt.length > 0 ? rijen(wat.rijen) : null}
         {botsingen(regel.bewijs)}
         {vergeten.length > 0 ? (
           <>
@@ -390,21 +424,18 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   };
 
   const eigenAntwoord = (regel: Gespreksregel) => {
-    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat }] : []));
+    const gemaakt = regel.bewijs.kaarten.flatMap((rij) => (kaart.has(rij.id) ? [{ rij: nieuwste(kaart.get(rij.id)!), wat: rij.wat, id: rij.id }] : []));
     const dubbels = regel.bewijs.dubbels.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const vergeten = regel.bewijs.vergeten.flatMap((id) => (kaart.has(id) ? [kaart.get(id)!] : []));
     const gewist = regel.bewijs.kaarten.length > 0 && gemaakt.length === 0;
     const leeg = !regel.tekst && gemaakt.length === 0 && dubbels.length === 0 && vergeten.length === 0 && !regel.bewijs.voorstel && regel.bewijs.botsingen.length === 0;
+    // Wat uit je eigen bericht onthouden is en het gezin ziet, krijgt het gewone teken; enkel wat privé is het slotje.
+    const wat = onthouden(gemaakt, !gemaakt.some((deel) => prive.has(deel.rij.id)));
     const helemaalPrive = regel.bron.zichtbaar === "eigenaar";
     return (
-      <Ballon key={`e-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" prive={helemaalPrive} tijd={uur(regel.created_at)} noot={helemaalPrive ? undefined : "enkel jij ziet dit antwoord"}>
+      <Ballon key={`e-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" prive={helemaalPrive} tijd={uur(regel.created_at)} noot={helemaalPrive ? undefined : "enkel jij ziet dit antwoord"} naast={wat.naast} rechts={wat.rechts}>
         {regel.tekst ? tekst(regel.tekst, /\n{2,}/) : null}
-        {gemaakt.length > 0 ? (
-          <>
-            <Ballonkop>Onthouden</Ballonkop>
-            {rijen(gemaakt.map(({ rij, wat }) => item(rij, { extra: wat === "bijgewerkt" ? "bijgewerkt" : undefined, zichtbaarheid: true })))}
-          </>
-        ) : null}
+        {gemaakt.length > 0 ? rijen(wat.rijen) : null}
         {botsingen(regel.bewijs)}
         {dubbels.length > 0 ? (
           <>

@@ -18,6 +18,8 @@ export function Ballon({
   prive,
   noot,
   acties,
+  naast,
+  rechts,
   children,
 }: {
   kant: "ik" | "ander";
@@ -30,6 +32,10 @@ export function Ballon({
   noot?: ReactNode;
   /** Knoppen bij het bericht; ze staan naast de ballon. */
   acties?: ReactNode;
+  /** Kleine tekens net na de naam, zoals wat er onthouden is. */
+  naast?: ReactNode;
+  /** Eén korte regel rechts op de regel van de naam. */
+  rechts?: ReactNode;
   children: ReactNode;
 }) {
   const ik = kant === "ik";
@@ -44,7 +50,13 @@ export function Ballon({
             prive && "border border-dashed border-let-op/60 bg-let-op-zacht/50",
           )}
         >
-          {!ik && naam ? <p className={cn("mb-0.5 text-xs font-bold", kleur === "jan" ? "text-jan" : kleur === "sandra" ? "text-sandra" : "text-primary")}>{naam}</p> : null}
+          {!ik && naam ? (
+            <div className="mb-0.5 flex min-h-5 items-center gap-2 text-xs">
+              <p className={cn("shrink-0 font-bold whitespace-nowrap", kleur === "jan" ? "text-jan" : kleur === "sandra" ? "text-sandra" : "text-primary")}>{naam}</p>
+              {naast}
+              {rechts ? <span className="ml-auto line-clamp-1 min-w-0 text-right text-muted-foreground [overflow-wrap:anywhere]">{rechts}</span> : null}
+            </div>
+          ) : null}
           <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
         </div>
         <div className={cn("flex min-h-5 items-center gap-2 px-1 text-xs text-muted-foreground", ik && "flex-row-reverse")}>

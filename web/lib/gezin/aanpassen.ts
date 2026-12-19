@@ -1,5 +1,5 @@
 import type { Persoon } from "./afspraak";
-import { HERHALINGNAMEN, dagVoluit, draagtTekst, leesExtra, leesLinks, linkregels, type Kaart, type Kaartsoort } from "./geheugen";
+import { HERHALINGNAMEN, dagKort, dagVoluit, draagtTekst, leesExtra, leesLinks, linkregels, type Kaart, type Kaartsoort } from "./geheugen";
 
 /**
  * Een kaart aanpassen, veld per veld. Puur.
@@ -81,6 +81,28 @@ export function verschil(oud: Kaart, nieuw: Kaart, personen: Persoon[], hubnaam?
   if (extraOud.mee.join("|") !== extraNieuw.mee.join("|")) uit.push(extraNieuw.mee.length > 0 ? `mee: ${extraNieuw.mee.join(", ")}` : "er moet niets meer mee");
   if ((oud.tekst ?? "") !== (nieuw.tekst ?? "")) uit.push("de uitleg is aangepast");
   if (oud.soort !== nieuw.soort) uit.push("het soort kaart is gewijzigd");
+  return uit;
+}
+
+/**
+ * Wat er tussen twee versies verschilt, zo kort als kan: voor naast een kaart
+ * in het gesprek. Zegt hoe het was waar dat het snelst leest ("dag: was za 19
+ * dec"), en anders enkel wat aangepast is.
+ */
+export function verschilKort(oud: Kaart, nieuw: Kaart, personen: Persoon[], vandaag: string, hubnaam?: string): string[] {
+  const uit: string[] = [];
+  const extraOud = leesExtra(oud.kenmerken, personen);
+  const extraNieuw = leesExtra(nieuw.kenmerken, personen);
+  if (oud.wanneer !== nieuw.wanneer) uit.push(oud.wanneer ? `dag: was ${dagKort(oud.wanneer, vandaag)}` : "dag erbij");
+  const uur = (kaart: Kaart) => (kaart.tijdstip ?? "").slice(0, 5);
+  if (uur(oud) !== uur(nieuw)) uit.push(uur(oud) ? `uur: was ${uur(oud)}` : "uur erbij");
+  if (oud.herhaling !== nieuw.herhaling) uit.push(nieuw.herhaling ? `komt nu ${HERHALINGNAMEN[nieuw.herhaling]} terug` : "komt niet meer terug");
+  if (draagtTekst(oud, personen) !== draagtTekst(nieuw, personen)) uit.push(draagtTekst(nieuw, personen) ? `nu op ${draagtTekst(nieuw, personen, hubnaam)}` : "niemand draagt het nog");
+  if (extraOud.rijdt !== extraNieuw.rijdt) uit.push(extraNieuw.rijdt ? `${naamVan(extraNieuw.rijdt, personen)} rijdt nu` : "niemand rijdt nog");
+  if (extraOud.mee.join("|") !== extraNieuw.mee.join("|")) uit.push("wat mee moet");
+  if (oud.titel !== nieuw.titel) uit.push("titel");
+  if ((oud.tekst ?? "") !== (nieuw.tekst ?? "")) uit.push("uitleg");
+  if (linkregels(leesLinks(oud.kenmerken)) !== linkregels(leesLinks(nieuw.kenmerken))) uit.push("links");
   return uit;
 }
 

@@ -379,6 +379,52 @@ export function kortOnder(kaart: Kaart, personen: Persoon[], vandaag: string): s
   return delen.join(" · ");
 }
 
+/** Wat het blokje vóór een kaart toont: de dag, of bij gebrek daaraan wat voor kaart het is. */
+export type Dagblok =
+  | { soort: "dag"; vandaag: boolean; weekdag: string; nummer: number; maand: string | null }
+  | { soort: "ritme" | "doen" | "weetje" | "voorkeur" };
+
+/**
+ * Het blokje vóór een kaart, zoals in een agenda. Een kaart die terugkomt
+ * toont het teken van een ritme: haar dag is enkel de eerste keer. De maand
+ * staat er enkel bij als het een andere is dan die van vandaag.
+ */
+export function dagblok(kaart: Pick<Kaart, "soort" | "wanneer" | "herhaling">, vandaag: string): Dagblok {
+  if (kaart.herhaling || kaart.soort === "ritme") return { soort: "ritme" };
+  if (kaart.wanneer) {
+    const [jaar, maand, nummer] = kaart.wanneer.split("-").map(Number);
+    const weekdag = WEEKDAGEN[new Date(Date.UTC(jaar, maand - 1, nummer)).getUTCDay()].slice(0, 2);
+    return { soort: "dag", vandaag: kaart.wanneer === vandaag, weekdag, nummer, maand: kaart.wanneer.slice(0, 7) === vandaag.slice(0, 7) ? null : MAANDEN[maand - 1].slice(0, 3) };
+  }
+  if (kaart.soort === "weetje") return { soort: "weetje" };
+  if (kaart.soort === "voorkeur") return { soort: "voorkeur" };
+  return { soort: "doen" };
+}
+
+/** Hoe het blokje heet voor wie het niet ziet. */
+export function dagblokTekst(blok: Dagblok, kaart: Pick<Kaart, "wanneer">): string {
+  if (blok.soort === "dag") return blok.vandaag ? "vandaag" : dagVoluit(kaart.wanneer!);
+  return { ritme: "komt terug", doen: "te doen, zonder dag", weetje: "weetje", voorkeur: "voorkeur" }[blok.soort];
+}
+
+/**
+ * De regel onder de titel naast zo'n blokje: wat het blokje en het knopje van
+ * de drager niet al zeggen. Het uur, de herhaling, wie rijdt en wat mee moet,
+ * en twijfel die ertoe doet.
+ */
+export function onderNaastBlok(kaart: Kaart, personen: Persoon[], vandaag: string): string {
+  const delen: string[] = [];
+  if (kaart.herhaling) delen.push(`${HERHALINGNAMEN[kaart.herhaling]}${kaart.wanneer ? `, vanaf ${dagKort(kaart.wanneer, vandaag)}` : ""}`);
+  if (kaart.tijdstip) delen.push(kaart.tijdstip.slice(0, 5));
+  const extra = extraTekst(kaart, personen);
+  if (extra) delen.push(extra);
+  if (kaart.vervalt_op) delen.push(`vervalt ${dagKort(kaart.vervalt_op, vandaag)}`);
+  if (kaart.zekerheid === "gegokt") delen.push("onzeker");
+  if (kaart.staat === "voorgesteld") delen.push("voorgesteld");
+  if (kaart.staat === "te_bekijken") delen.push("te bekijken");
+  return delen.join(" · ");
+}
+
 /** De regel onder de titel in een lijst: soort, wanneer, wie, en wat opvalt. */
 export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string, hubnaam: string = HUBDRAGER): string {
   const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen, hubnaam), extraTekst(kaart, personen)];
