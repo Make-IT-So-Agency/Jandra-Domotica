@@ -74,6 +74,7 @@ export async function bewaarInstellingenActie(formulier: FormData): Promise<void
       toewijzing: aan("toewijzing"),
       antwoord: aan("antwoord"),
       assistent: aan("assistent"),
+      reactie: aan("reactie"),
       bericht: aan("bericht"),
     });
   } catch (gevangen) {

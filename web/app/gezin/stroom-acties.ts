@@ -8,6 +8,8 @@ import { genoemd } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { MAX_BERICHT } from "@/lib/gezin/begrijpen";
 import { leesBijlageIds } from "@/lib/gezin/bijlagen";
+import { antwoordregels, citaattekst, gemeldeSchrijver, leesAntwoordOp, spreektAanMetAntwoord } from "@/lib/gezin/citaat";
+import { zoekDoelen } from "@/lib/gezin/citaat-opslag";
 import { bewaarBericht } from "@/lib/gezin/gesprek-opslag";
 import { STROOM_STIL_SECONDEN, aangesproken, leesVraagAan } from "@/lib/gezin/gezinschat";
 import { bekijkPriveMaken, haalUitGezinschat, stelVraag, stuurInGezinschat } from "@/lib/gezin/gezinschat-opslag";
@@ -30,25 +32,33 @@ const wacht = (ms: number) => new Promise((klaar) => setTimeout(klaar, ms));
  *   is, en meteen als je hem aanspreekt.
  * - Slotje uit met een foto: naar de hub; wat hij eruit onthoudt is voor het
  *   gezin.
+ * - Een antwoord op een ander bericht volgt dat bericht: stond het in je eigen
+ *   gesprek, dan blijft je antwoord daar, en was het enkel voor jou, dan is je
+ *   antwoord dat ook. Zo staat er nooit iets privé als citaat bij de ander.
  */
 export async function stuurInStroomActie(formulier: FormData): Promise<{ fout?: string }> {
   const { persoon } = await vereistGezinslid();
   const tekst = String(formulier.get("bericht") ?? "").trim();
   const bijlagen = leesBijlageIds(formulier.getAll("bijlage"));
   // Enkel het letterlijke "ja" van het slotje telt: bij twijfel is een bericht nooit privé gemeld terwijl het gedeeld is, en omgekeerd.
-  const prive = formulier.get("prive") === "ja";
+  const gevraagdPrive = formulier.get("prive") === "ja";
+  const gevraagdDoel = leesAntwoordOp(formulier.get("antwoord_op"));
   if (!tekst && bijlagen.length === 0) return { fout: "Typ iets, of voeg een foto toe." };
   if (tekst.length > MAX_BERICHT) return { fout: `Dat is te lang: hoogstens ${MAX_BERICHT} tekens.` };
 
   try {
-    if (bestemming(prive, bijlagen.length) !== "gezin") {
-      const { bronId, fotos } = await bewaarBericht(persoon.id, { tekst, prive, bijlagen });
+    // Het bericht waarop geantwoord wordt, zoekt de server zelf op: enkel wat deze persoon mag zien, telt.
+    const doel = gevraagdDoel ? ((await zoekDoelen(persoon.id, [gevraagdDoel])).get(gevraagdDoel) ?? null) : null;
+    const regels = antwoordregels(doel);
+    const prive = gevraagdPrive || regels.moetPrive;
+    if (regels.naarEigen || bestemming(prive, bijlagen.length) !== "gezin") {
+      const { bronId, fotos } = await bewaarBericht(persoon.id, { tekst, prive, bijlagen, antwoordOp: doel?.id ?? null });
       after(() => verwerkBron(bronId));
       revalidatePath("/gezin", "layout");
       return fotos < bijlagen.length ? { fout: "Je bericht is bewaard, maar niet elke foto hangt eraan." } : {};
     }
 
-    await stuurInGezinschat(persoon.id, tekst);
+    await stuurInGezinschat(persoon.id, tekst, doel?.id ?? null);
     const [hub, personen] = await Promise.all([leesHub(), lijstPersonen()]);
     // "Vraag Sandra of ze…" komt ook als vraag bij de ander, met ja en nee erbij.
     const vraag = leesVraagAan(tekst, personen, persoon.id, hub.roep);
@@ -61,15 +71,17 @@ export async function stuurInStroomActie(formulier: FormData): Promise<{ fout?: 
     // Wie met een apenstaartje genoemd wordt, krijgt meteen een melding: daar vraagt de schrijver zelf om.
     const anderen = personen.filter((ander) => ander.soort === "volwassene" && ander.id !== persoon.id && ander.gebruiker_id);
     const namen = genoemd(tekst, anderen.map((ander) => ander.naam));
-    // Per persoon hoogstens één melding voor dit bericht: de vraag met ja en nee, anders dat je genoemd bent, anders dat er iets nieuws staat.
+    const beantwoord = gemeldeSchrijver(doel, persoon.id);
+    // Per persoon hoogstens één melding voor dit bericht: de vraag met ja en nee, anders dat je genoemd bent, anders dat er op jouw bericht geantwoord is, anders dat er iets nieuws staat.
     after(async () => {
       for (const ander of anderen) {
         if (vraag && vraagId && ander.id === vraag.aan.id) await meldVraag(persoon, ander.id, vraagId, vraag.tekst);
         else if (namen.includes(ander.naam)) await meldMeteen(ander.id, "genoemd", meldtekst.genoemd(persoon.naam, tekst));
+        else if (doel && ander.id === beantwoord) await meldMeteen(ander.id, "reactie", meldtekst.reactie(persoon.naam, tekst, citaattekst(doel.tekst)), { id: doel.id });
         else await meldMeteen(ander.id, "bericht", meldtekst.bericht(persoon.naam, tekst));
       }
     });
-    if (aangesproken(tekst, hub.roep)) {
+    if (aangesproken(tekst, hub.roep) || spreektAanMetAntwoord(doel)) {
       after(() => verwerkGezinschat(true));
     } else {
       // Even wachten: komt er intussen nog een bericht, dan leest de hub pas na dat laatste.

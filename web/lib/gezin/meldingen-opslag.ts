@@ -111,7 +111,7 @@ export interface Meldinstellingen extends Meteenkeuzes {
   mail: boolean;
 }
 
-const INSTELVELDEN = "ochtend, avond, week, mail, vraag, toewijzing, antwoord, assistent, bericht";
+const INSTELVELDEN = "ochtend, avond, week, mail, vraag, toewijzing, antwoord, assistent, reactie, bericht";
 
 export async function leesInstellingen(persoonId: string): Promise<Meldinstellingen> {
   const { data, error } = await db().from("gezin_meldinstellingen").select(INSTELVELDEN).eq("persoon_id", persoonId).maybeSingle();

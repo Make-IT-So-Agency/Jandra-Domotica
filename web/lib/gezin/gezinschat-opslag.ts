@@ -26,18 +26,20 @@ export interface Chatregel {
   /** Enkel bij de hub: iemand duidde een ander aan voor een kaart, en die kan zeggen dat het niet gaat. */
   toewijzing: Toewijzing | null;
   bron_id: string | null;
+  /** Het bericht waarop dit een antwoord is. */
+  antwoord_op: string | null;
   staat: "nieuw" | "bezig" | "klaar";
   pogingen: number;
   created_at: string;
 }
 
-const VELDEN = "id, rol, persoon_id, soort, tekst, gegevens, bron_id, staat, pogingen, created_at";
+const VELDEN = "id, rol, persoon_id, soort, tekst, gegevens, bron_id, antwoord_op, staat, pogingen, created_at";
 
 type Rij = Omit<Chatregel, "bewijs" | "punten" | "toewijzing"> & { gegevens: unknown };
 
 export function alsRegel({ gegevens, ...rij }: Rij): Chatregel {
   const punten = leesBeginpunten(gegevens).map((punt) => ({ ...punt, genomen: typeof (punt as { genomen?: unknown }).genomen === "string" ? ((punt as { genomen?: string }).genomen as string) : undefined }));
-  return { ...rij, bewijs: leesBewijs(gegevens), punten, toewijzing: leesToewijzing(gegevens) };
+  return { ...rij, antwoord_op: rij.antwoord_op ?? null, bewijs: leesBewijs(gegevens), punten, toewijzing: leesToewijzing(gegevens) };
 }
 
 /** De laatste regels van de gezinschat, de oudste eerst. */
@@ -48,8 +50,8 @@ export async function lijstGezinschat(max = 100): Promise<Chatregel[]> {
 }
 
 /** Iets zeggen in de gezinschat. De hub leest het later, als het stil is. */
-export async function stuurInGezinschat(persoonId: string, tekst: string): Promise<void> {
-  const { error } = await db().from("gezin_gezinschat").insert({ rol: "gebruiker", persoon_id: persoonId, tekst, staat: "nieuw" });
+export async function stuurInGezinschat(persoonId: string, tekst: string, antwoordOp: string | null = null): Promise<void> {
+  const { error } = await db().from("gezin_gezinschat").insert({ rol: "gebruiker", persoon_id: persoonId, tekst, staat: "nieuw", antwoord_op: antwoordOp });
   if (error) throw new Error(`Je bericht bewaren mislukt: ${error.message}`);
 }
 
