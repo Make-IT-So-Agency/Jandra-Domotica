@@ -78,7 +78,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
     ongelezen(ik.id).catch(() => 0),
   ]);
   const beeld = await lijstVandaag(ik, pauzes);
-  const week = [...weekbeeld(kaarten, dag, dragers, personen), ...weekbeeld(kaarten, plus(dag, 7), dragers, personen)];
+  const week = [...weekbeeld(kaarten, dag, dragers, personen, hub.De), ...weekbeeld(kaarten, plus(dag, 7), dragers, personen, hub.De)];
   // Wat de assistent droeg en afwerkte, staat doorstreept, net als wat een van jullie afvinkte.
   for (const kaart of kaarten) if (kaart.draagt_soort === "hub" && !kaart.herhaling && leesHubwerk(kaart.kenmerken)?.staat === "klaar") gedaan.add(kaart.id);
   const plan = planbeeld(beeld.nu, week, dag, ik.naam, gedaan);

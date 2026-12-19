@@ -359,9 +359,10 @@ export async function rondeVoor(persoonId: string): Promise<Rondeverslag> {
     if (bestaand.error) throw new Error(`De afspraken lezen mislukt: ${bestaand.error.message}`);
     const items = (bestaand.data ?? []) as Agendaitem[];
     const basis = (process.env.AUTH_URL ?? "").trim().replace(/\/+$/, "");
+    const hubnaam = (await leesHub()).De;
     const gewenst = kaarten
       .filter((kaart) => hoortInAgenda(kaart, dag))
-      .map((kaart) => ({ kaartId: kaart.id, afspraak: alsAfspraak(kaart, dragerVan(kaart, kaart.wanneer! >= dag ? kaart.wanneer! : dag, dragers, personen).naam, `${basis}${GEHEUGEN}/kaart/${kaart.id}`, extraTekst(kaart, personen)) }));
+      .map((kaart) => ({ kaartId: kaart.id, afspraak: alsAfspraak(kaart, dragerVan(kaart, kaart.wanneer! >= dag ? kaart.wanneer! : dag, dragers, personen, hubnaam).naam, `${basis}${GEHEUGEN}/kaart/${kaart.id}`, extraTekst(kaart, personen)) }));
     const wil = new Set(gewenst.map((rij) => rij.kaartId));
     const plan = planRonde(gewenst, items, await opvolgers(items.filter((item) => !wil.has(item.kaart_id)).map((item) => item.kaart_id)));
     verslag.wacht = plan.rest;

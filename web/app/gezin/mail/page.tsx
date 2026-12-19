@@ -158,7 +158,7 @@ export default async function Mailpagina({ searchParams }: { searchParams: Promi
                     {onthouden.length > 0 ? (
                       <Kaartlijst>
                         {onthouden.map(({ rij, wat }) => (
-                          <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={[ondertitel(rij, personen, dag), wat === "bijgewerkt" ? "bijgewerkt" : ""].filter(Boolean).join(" · ")} />
+                          <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={[ondertitel(rij, personen, dag, hub.De), wat === "bijgewerkt" ? "bijgewerkt" : ""].filter(Boolean).join(" · ")} />
                         ))}
                       </Kaartlijst>
                     ) : (

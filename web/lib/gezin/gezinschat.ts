@@ -85,7 +85,7 @@ export function beginpunten(dagen: Weekdag[], alGevraagd: Set<string>, max = MAX
       for (let j = i + 1; j < dag.items.length; j += 1) {
         const [a, b] = [dag.items[i], dag.items[j]];
         const [van, tot] = [minuten(a.kaart.tijdstip), minuten(b.kaart.tijdstip)];
-        if (!a.drager || a.samen || a.drager !== b.drager || van === null || tot === null || Math.abs(van - tot) >= 60) continue;
+        if (!a.drager || a.samen || a.kaart.draagt_soort === "hub" || a.drager !== b.drager || van === null || tot === null || Math.abs(van - tot) >= 60) continue;
         if (alGevraagd.has(`${a.kaart.id}:${dag.dag}`) && alGevraagd.has(`${b.kaart.id}:${dag.dag}`)) continue;
         punten.push({ kaart_id: a.kaart.id, dag: dag.dag, soort: "botst", met_id: b.kaart.id, titel: a.kaart.titel, met_titel: b.kaart.titel, drager: a.drager });
       }

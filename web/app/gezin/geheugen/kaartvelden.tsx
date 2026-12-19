@@ -11,12 +11,15 @@ export function Kaartvelden({
   dingen,
   personen,
   taken,
+  hubnaam = "De hub",
 }: {
   voor: string;
   kaart?: Kaart;
   dingen?: string;
   personen: Persoon[];
   taken: Taak[];
+  /** Hoe de assistent heet: enkel nodig als hij deze kaart draagt. */
+  hubnaam?: string;
 }) {
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
   const draagt = kaart?.draagt_soort === "samen" ? "samen" : kaart?.draagt_soort === "hub" ? "hub" : (kaart?.draagt_persoon_id ?? "");
@@ -72,7 +75,7 @@ export function Kaartvelden({
           ))}
           <NativeSelectOption value="samen">Samen</NativeSelectOption>
           {/* Enkel om te behouden wat al zo stond; aan de assistent geven doe je met het knopje op de kaart. */}
-          {draagt === "hub" ? <NativeSelectOption value="hub">De assistent</NativeSelectOption> : null}
+          {draagt === "hub" ? <NativeSelectOption value="hub">{hubnaam}</NativeSelectOption> : null}
         </NativeSelect>
       </Veld>
       <Veld naam="Vervalt op" voor={`${voor}-vervalt`}>

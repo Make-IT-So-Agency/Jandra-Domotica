@@ -120,7 +120,7 @@ export default async function Dingpagina({
         ) : (
           <Kaartlijst plat>
             {kaarten.map((kaart) => (
-              <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
+              <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag, hub.De)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
             ))}
           </Kaartlijst>
         )}

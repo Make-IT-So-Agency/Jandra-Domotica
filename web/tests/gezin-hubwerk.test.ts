@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Persoon } from "@/lib/gezin/afspraak";
 import { herinnerdag, hubkeuzes, hubwaarde, hubwaardeVan, hubwerkTekst, kanHubDragen, leesHubwaarde, leesHubwerk, metHubwerk, uurMinuutInBelgie, type Hubwerk } from "@/lib/gezin/hubwerk";
-import { metVooraf } from "@/lib/gezin/geheugen";
+import { draagtTekst, metVooraf, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
+import { dragerVan, weekbeeld } from "@/lib/gezin/week";
 import { treftAnder } from "@/lib/gezin/aanpassen";
 
 const JAN: Persoon = { id: "p-jan", naam: "Jan", soort: "volwassene", kleur: "jan", volgorde: 1, gebruiker_id: "g1" };
@@ -106,5 +107,22 @@ describe("wanneer een herinnering vertrekt", () => {
   it("leest het uur in België", () => {
     expect(uurMinuutInBelgie(new Date("2027-01-07T07:05:00Z"))).toBe("08:05");
     expect(uurMinuutInBelgie(new Date("2027-07-07T07:05:00Z"))).toBe("09:05");
+  });
+});
+
+describe("de eigen naam van de assistent als drager", () => {
+  const vanHub = { id: "k1", soort: "te_doen", titel: "Bib boeken terug", tekst: "", taak_id: null, draagt_soort: "hub", draagt_persoon_id: null, wanneer: "2027-01-07", tijdstip: null, herhaling: null, zekerheid: "gezegd", staat: "actief", geldig_van: "2027-01-01", geldig_tot: null, opgevolgd_door: null, vervalt_op: null, kenmerken: { hub: werk() } } as unknown as Kaart;
+
+  it("heet de hub zolang niemand een naam meegeeft", () => {
+    expect(draagtTekst(vanHub, [JAN, SANDRA])).toBe("De hub");
+    expect(dragerVan(vanHub, "2027-01-07", [], [JAN, SANDRA]).naam).toBe("De hub");
+  });
+
+  it("draagt overal de naam die het gezin koos", () => {
+    expect(draagtTekst(vanHub, [JAN, SANDRA], "Bert")).toBe("Bert");
+    expect(ondertitel(vanHub, [JAN, SANDRA], "2027-01-05", "Bert")).toContain("Bert");
+    expect(ondertitel(vanHub, [JAN, SANDRA], "2027-01-05", "Bert")).not.toContain("hub");
+    expect(dragerVan(vanHub, "2027-01-07", [], [JAN, SANDRA], "Bert")).toEqual({ naam: "Bert", samen: false });
+    expect(weekbeeld([vanHub], "2027-01-04", [], [JAN, SANDRA], "Bert")[3].items[0].drager).toBe("Bert");
   });
 });
