@@ -25,7 +25,10 @@ import {
   dagVoluit,
   draagtTekst,
   leesExtra,
+  linkregels,
   leesLinks,
+  linksVan,
+  zonderLinks,
   isVoorbij,
   magZichtbaarheidKiezen,
   ondertitel,
@@ -40,6 +43,7 @@ import { pasVeldAanActie, verbeterInTaalActie, zetTerugActie } from "../../../ka
 import { koppelDingActie, ontkoppelDingActie, verbeterKaartActie, wisFotoActie, wisKaartActie, zetZichtbaarActie } from "../../acties";
 import { Kaartvelden } from "../../kaartvelden";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { cn } from "@/lib/utils";
 
 import { Dragerknop } from "../../../dragerknop";
 import { hubwerkTekst, leesHubwerk } from "@/lib/gezin/hubwerk";
@@ -90,6 +94,9 @@ export default async function Kaartpagina({
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
   const nu = veldenVan(kaart, dingen.map((ding) => ding.naam), personen);
   const hubwerk = kaart.draagt_soort === "hub" ? leesHubwerk(kaart.kenmerken) : null;
+  // Elke link apart en aan te tikken; in de uitleg zelf staat het adres dan niet nog eens.
+  const links = linksVan(kaart);
+  const uitleg = links.length > 0 ? zonderLinks(kaart.tekst ?? "") : kaart.tekst;
   const feiten: [string, string][] = [
     ["Wat", KAARTSOORTNAMEN[kaart.soort]],
     ["Wanneer", wanneerTekst(kaart)],
@@ -239,6 +246,14 @@ export default async function Kaartpagina({
                   {bewaar}
                 </Veldrij>
               </form>
+              <form action={pasVeldAanActie}>
+                <input type="hidden" name="kaart" value={kaart.id} />
+                <input type="hidden" name="veld" value="links" />
+                <Veldrij naam="Links" voor="pas-links">
+                  <Textarea id="pas-links" name="links" maxLength={5000} defaultValue={linkregels(leesLinks(kaart.kenmerken))} rows={2} placeholder="https://… (één link per regel)" className="min-w-40 flex-1 [overflow-wrap:anywhere]" />
+                  {bewaar}
+                </Veldrij>
+              </form>
             </div>
           </Paneel>
 
@@ -261,13 +276,13 @@ export default async function Kaartpagina({
       <Paneel>
         <div className="flex flex-col gap-3">
           <Feiten rijen={feiten.filter(([, waarde]) => waarde)} />
-          {kaart.tekst ? <p className="text-sm whitespace-pre-wrap">{kaart.tekst}</p> : null}
-          {leesLinks(kaart.kenmerken).length > 0 ? (
+          {uitleg ? <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{uitleg}</p> : null}
+          {links.length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              {leesLinks(kaart.kenmerken).map((link) => (
-                <a key={link.url} className={buttonVariants({ variant: "outline", size: "sm" })} href={link.url} target="_blank" rel="noopener noreferrer">
+              {links.map((link) => (
+                <a key={link.url} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")} href={link.url} target="_blank" rel="noopener noreferrer" title={link.url}>
                   <ExternalLink aria-hidden="true" />
-                  {link.tekst}
+                  <span className="truncate">{link.tekst}</span>
                 </a>
               ))}
             </div>

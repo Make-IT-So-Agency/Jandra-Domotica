@@ -268,6 +268,7 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
       kaarten: await metDingen(gekozen, dingen),
       heeftTekst: bron.tekst.trim() !== "",
       fotos: fotos.length,
+      brontekst: bron.tekst,
     };
 
     const gelezen = await vraagAi("lezen", {
@@ -494,7 +495,7 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
     const gekozen = await zonderPrive(await kiesKaarten(kijker.id, await zonderPrive(alleKaarten), dingen, inhoud, tekst, []));
     for (const erbij of await zonderPrive(opvolgkaarten(alleKaarten))) if (!gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
-    const context: Context = { vandaag: dag, kijker, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0, gesprek: true };
+    const context: Context = { vandaag: dag, kijker, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0, gesprek: true, brontekst: tekst };
 
     const gelezen = await vraagAi("lezen", {
       systeem: LEES_SYSTEEM,

@@ -166,6 +166,7 @@ export async function pasVeldAanActie(formulier: FormData): Promise<void> {
     draagt: () => ({ draagt: waarde("draagt") }),
     rijdt: () => ({ rijdt: waarde("rijdt") }),
     mee: () => ({ mee: waarde("mee") }),
+    links: () => ({ links: waarde("links") }),
   };
 
   let nieuw = kaartId;

@@ -22,8 +22,13 @@ import {
   isHerhaling,
   isKaartsoort,
   leesExtra,
+  MAX_LINKS,
+  leesLinks,
+  linknaam,
   maakKenmerken,
   metVooraf,
+  vindLinks,
+  zonderLinks,
   schoonMee,
   wanneerTekst,
   type Herhaling,
@@ -136,6 +141,8 @@ export interface Context {
   gesprek?: boolean;
   /** Een mail die bij het gezin binnenkwam: van wie, en welk gezinslid ze doorstuurde (of niemand). */
   mail?: { van: string; door: string | null };
+  /** Het bericht zelf, letterlijk: daaruit komen de webadressen voluit, ook als de AI er een afkapt. */
+  brontekst?: string;
 }
 
 /** Wat de assistent met een kaart doet die hij zelf draagt, of leeg. */
@@ -534,7 +541,14 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
   const mee = schoonMee(ruw.mee);
   const eigen = soort === "gebeurtenis" && wanneer.dag ? maakKenmerken({ rijdt: chauffeur?.id ?? oud.rijdt, mee: mee.length > 0 ? mee : oud.mee }) : {};
   // Hoeveel dagen vooraf de hub iets toont, blijft staan bij een verbetering.
-  let kenmerken = vervangt && bestaand ? metVooraf(eigen, bestaand.kenmerken) : eigen;
+  // Een webadres hoort in het veld Links, niet in de uitleg: daar is het aan te tikken. Het adres komt voluit
+  // uit het bericht zelf, ook als de AI er een stuk van afliet.
+  const ruweTekst = woord(ruw.tekst, 4000);
+  const inBericht = vindLinks(context.brontekst ?? "");
+  const gevonden = vindLinks(`${ruweTekst}\n${woord(ruw.citaat, 1000)}`).map((url) => inBericht.find((voluit) => voluit.startsWith(url)) ?? url);
+  const links = [...new Map([...(vervangt && bestaand ? leesLinks(bestaand.kenmerken) : []), ...gevonden.map((url) => ({ url, tekst: linknaam(url) }))].map((link) => [link.url, link])).values()].slice(-MAX_LINKS);
+  const metLinks = gevonden.length > 0 ? { ...eigen, links } : eigen;
+  let kenmerken = vervangt && bestaand ? metVooraf(metLinks, bestaand.kenmerken) : metLinks;
 
   // Wie draagt. De assistent enkel op eigen woorden van een gezinslid, nooit op wat in een mail of op een foto staat.
   const genoemd = woord(ruw.draagt, 80);
@@ -557,7 +571,7 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
       gegevens: {
         soort,
         titel,
-        tekst: woord(ruw.tekst, 4000),
+        tekst: gevonden.length > 0 ? zonderLinks(ruweTekst) : ruweTekst,
         taak_id: taak?.id ?? null,
         ...drager,
         wanneer: wanneer.dag,
@@ -631,6 +645,18 @@ export function leesUitkomst(ruw: unknown, context: Context): Uitkomst | string 
   }
   if (ruw.items.length > 0 && items.length === 0 && dubbels.length === 0) {
     return "Het antwoord van de AI-dienst bevatte niets bruikbaars.";
+  }
+
+  // Een webadres dat in het bericht stond en dat de AI nergens overnam, gaat niet verloren: het komt bij het
+  // eerste item. Niet bij een mail: daar staan er te veel in die niets met de kaart te maken hebben.
+  if (!context.mail && items.length > 0) {
+    const gehad = items.flatMap((item) => leesLinks(item.gegevens.kenmerken).map((link) => link.url));
+    const gemist = vindLinks(context.brontekst ?? "").filter((url) => !gehad.includes(url));
+    if (gemist.length > 0) {
+      const eerste = items[0].gegevens;
+      const samen = [...leesLinks(eerste.kenmerken), ...gemist.map((url) => ({ url, tekst: linknaam(url) }))].slice(0, MAX_LINKS);
+      eerste.kenmerken = { ...(eerste.kenmerken ?? {}), links: samen };
+    }
   }
 
   const vergeten: string[] = [];

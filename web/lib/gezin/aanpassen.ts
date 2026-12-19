@@ -1,5 +1,5 @@
 import type { Persoon } from "./afspraak";
-import { HERHALINGNAMEN, dagVoluit, draagtTekst, leesExtra, type Kaart, type Kaartsoort } from "./geheugen";
+import { HERHALINGNAMEN, dagVoluit, draagtTekst, leesExtra, leesLinks, linkregels, type Kaart, type Kaartsoort } from "./geheugen";
 
 /**
  * Een kaart aanpassen, veld per veld. Puur.
@@ -10,7 +10,7 @@ import { HERHALINGNAMEN, dagVoluit, draagtTekst, leesExtra, type Kaart, type Kaa
  * te leggen.
  */
 
-export const AANPASVELDEN = ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst"] as const;
+export const AANPASVELDEN = ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst", "links"] as const;
 export type Aanpasveld = (typeof AANPASVELDEN)[number];
 
 export function isAanpasveld(waarde: string): waarde is Aanpasveld {
@@ -19,10 +19,10 @@ export function isAanpasveld(waarde: string): waarde is Aanpasveld {
 
 /** Welke velden bij welke soort kaart horen: een weetje heeft geen dag en geen drager. */
 export function veldenVoor(soort: Kaartsoort): Aanpasveld[] {
-  if (soort === "gebeurtenis") return ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst"];
-  if (soort === "ritme") return ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst"];
-  if (soort === "te_doen") return ["titel", "wanneer", "herhaling", "draagt", "tekst"];
-  return ["titel", "tekst"];
+  if (soort === "gebeurtenis") return ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst", "links"];
+  if (soort === "ritme") return ["titel", "wanneer", "herhaling", "draagt", "rijdt", "mee", "tekst", "links"];
+  if (soort === "te_doen") return ["titel", "wanneer", "herhaling", "draagt", "tekst", "links"];
+  return ["titel", "tekst", "links"];
 }
 
 /** Of je op deze soort kaart iemand kan aanduiden die het draagt. */
@@ -45,6 +45,7 @@ export function veldenVan(kaart: Kaart, dingen: string[], personen: Persoon[]): 
     draagt: kaart.draagt_soort === "samen" ? "samen" : kaart.draagt_soort === "hub" ? "hub" : kaart.draagt_soort === "persoon" ? (kaart.draagt_persoon_id ?? "") : "",
     rijdt: extra.rijdt ?? "",
     mee: extra.mee.join(", "),
+    links: linkregels(leesLinks(kaart.kenmerken)),
     dingen: dingen.join(", "),
   };
 }
@@ -62,6 +63,7 @@ export function redenVoor(veld: Aanpasveld, door: string, nieuw: Record<string, 
   if (veld === "rijdt") return nieuw.rijdt ? `${door} duidde ${naamVan(nieuw.rijdt, personen)} aan om te rijden.` : `${door} haalde weg wie rijdt.`;
   if (veld === "mee") return nieuw.mee ? `${door} paste aan wat mee moet: ${nieuw.mee}.` : `${door} haalde weg wat mee moet.`;
   if (veld === "titel") return `${door} paste de titel aan.`;
+  if (veld === "links") return nieuw.links ? `${door} paste de links aan.` : `${door} haalde de links weg.`;
   return `${door} paste de uitleg aan.`;
 }
 
