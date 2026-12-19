@@ -9,10 +9,10 @@ import { isNummer } from "@/lib/gezin/geheugen";
 import { zoekTaak } from "@/lib/gezin/opslag";
 import { VANDAAG, isReactie } from "@/lib/gezin/signalen";
 import { STROOM } from "@/lib/gezin/stroom";
-import { haalTerug, hefPauzeOp, reageer, zetPauze, zetSignalenKlaar } from "@/lib/gezin/signalen-opslag";
+import { haalTerug, hefPauzeOp, reageer, vinkAfVoor, zetPauze, zetSignalenKlaar, zetWeerOpen } from "@/lib/gezin/signalen-opslag";
 import { MAX_VRAAG } from "@/lib/gezin/gezinschat";
 import { bergVraagOp, stelVraag, stelVraagUit } from "@/lib/gezin/gezinschat-opslag";
-import { antwoordOpVraag, meldVraag } from "@/lib/gezin/meteen-opslag";
+import { antwoordOpVraag, meldMeteen, meldVraag } from "@/lib/gezin/meteen-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { vereistGezinslid } from "@/lib/toegang";
 
@@ -54,6 +54,34 @@ export async function reageerActie(formulier: FormData): Promise<void> {
   }, "Reageren mislukt.");
   if (fout) terug("fout", fout);
   terug();
+}
+
+/**
+ * Afvinken zonder dat het op je eigen lijst staat: voor de ander, of vóór het
+ * op iemands lijst komt. Wie het aanging, krijgt een seintje.
+ */
+export async function vinkAfVoorActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  let uit: { titel: string; anderen: string[] } | null = null;
+  const fout = await probeer(async () => {
+    uit = await vinkAfVoor(persoon, String(formulier.get("kaart") ?? ""), String(formulier.get("dag") ?? ""));
+  }, "Afvinken mislukt.");
+  if (fout || !uit) terug("fout", fout ?? "Afvinken mislukt.");
+  const { titel, anderen } = uit as { titel: string; anderen: string[] };
+  if (anderen.length > 0) {
+    after(async () => {
+      for (const ander of anderen) await meldMeteen(ander, "antwoord", { titel: `${persoon.naam} vinkte dit af`, tekst: titel }, { pad: VANDAAG });
+    });
+  }
+  terug();
+}
+
+/** Toch niet gedaan: wat afgevinkt was, staat weer open. */
+export async function zetWeerOpenActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const fout = await probeer(() => zetWeerOpen(persoon, String(formulier.get("kaart") ?? ""), String(formulier.get("dag") ?? "")), "Terug openzetten mislukt.");
+  if (fout) terug("fout", fout);
+  terug("goed", "Dit staat weer open.");
 }
 
 export async function haalTerugActie(formulier: FormData): Promise<void> {

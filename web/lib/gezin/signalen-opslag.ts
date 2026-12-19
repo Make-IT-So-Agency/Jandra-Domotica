@@ -6,7 +6,7 @@ import { vandaag, type Persoon } from "./afspraak";
 import { isNummer, type Kaart } from "./geheugen";
 import { kaartenMetNummers } from "./geheugen-opslag";
 import { lijstDragers, lijstPersonen } from "./opslag";
-import { isVerlopen, naReactie, opPauze, pasPlafondToe, planSignalen, plus, staatOpVandaag, type Pauze, type Reactie, type Ronde, type Signaal, type Signaalkaart } from "./signalen";
+import { afvinksoort, isDagVanKaart, isVerlopen, naReactie, opPauze, pasPlafondToe, planSignalen, plus, staatOpVandaag, vinksleutel, voorWie, type Pauze, type Reactie, type Ronde, type Signaal, type Signaalkaart } from "./signalen";
 
 /**
  * Lezen en schrijven van de signalen. Klaarzetten gebeurt als de hub zelf en
@@ -289,4 +289,112 @@ export async function gedaanSinds(dag: string): Promise<Set<string>> {
     if (kaart) uit.add(kaart);
   }
   return uit;
+}
+
+/* ------------------------------------------------------------------ */
+/* Afvinken voor de ander, en terug openzetten                         */
+/* ------------------------------------------------------------------ */
+
+export interface Afgevinkt {
+  /** Wie het afvinkte; leeg als dat niet meer te achterhalen is. */
+  door: string | null;
+  /** Op wiens lijst het stond. */
+  voor: string[];
+}
+
+/**
+ * Wat afgevinkt is voor een dag vanaf deze dag, per kaart en dag (als
+ * `vinksleutel`): zo blijft doorstreept wat al gedaan is, ook als iemand
+ * anders het afvinkte of als het pas later op de lijst zou komen.
+ */
+export async function afgevinkt(vanaf: string): Promise<Map<string, Afgevinkt>> {
+  const { data, error } = await db()
+    .from("gezin_signalen")
+    .select("kaart_id, dag, voor_persoon_id, reacties:gezin_reacties(persoon_id, reactie, created_at)")
+    .eq("reactie", "gedaan")
+    .gte("dag", vanaf)
+    .not("kaart_id", "is", null)
+    .limit(500);
+  if (error) throw new Error(`Lezen wat al gedaan is mislukt: ${error.message}`);
+  const uit = new Map<string, Afgevinkt & { op: string }>();
+  type Rij = { kaart_id: string; dag: string; voor_persoon_id: string; reacties: { persoon_id: string; reactie: string; created_at: string }[] | null };
+  for (const rij of (data ?? []) as unknown as Rij[]) {
+    const sleutel = vinksleutel(rij.kaart_id, rij.dag);
+    const stand = uit.get(sleutel) ?? { door: null, voor: [], op: "" };
+    stand.voor.push(rij.voor_persoon_id);
+    for (const spoor of rij.reacties ?? []) {
+      if (spoor.reactie === "gedaan" && spoor.created_at > stand.op) {
+        stand.door = spoor.persoon_id;
+        stand.op = spoor.created_at;
+      }
+    }
+    uit.set(sleutel, stand);
+  }
+  return uit;
+}
+
+/**
+ * Vinkt een kaart af voor een dag, ook als ze op de lijst van de ander staat
+ * of nog op niemands lijst: Sandra deed het en vraagt Jan het af te vinken.
+ * Enkel "gedaan": uitstellen of schrappen beslist wie het draagt zelf.
+ *
+ * Geeft terug wie het aanging buiten wie afvinkte, zodat die een seintje kan
+ * krijgen. Het spoor zegt wie het afvinkte.
+ */
+export async function vinkAfVoor(persoon: Persoon, kaartId: string, dag: string): Promise<{ titel: string; anderen: string[] }> {
+  if (!isNummer(kaartId) || !/^\d{4}-\d{2}-\d{2}$/.test(dag)) throw new Error("Die kaart bestaat niet meer.");
+  // Enkel wat wie afvinkt zelf mag zien: wat van de ander "enkel voor mij" is, bestaat hier niet.
+  const [kaart] = await kaartenMetNummers(persoon.id, [kaartId]);
+  if (!kaart || kaart.opgevolgd_door) throw new Error("Die kaart bestaat niet meer, of ze is intussen aangepast.");
+  const soort = afvinksoort(kaart);
+  if (!soort || !isDagVanKaart(kaart, dag)) throw new Error("Dit kan je niet afvinken voor die dag.");
+
+  const bestaand = await db().from("gezin_signalen").select("id, voor_persoon_id").eq("kaart_id", kaart.id).eq("soort", soort).eq("dag", dag);
+  if (bestaand.error) throw new Error(`Afvinken mislukt: ${bestaand.error.message}`);
+  let rijen = (bestaand.data ?? []) as { id: string; voor_persoon_id: string }[];
+  const nu = new Date().toISOString();
+
+  if (rijen.length === 0) {
+    // Het staat nog op niemands lijst: zet het klaar bij wie het draagt, meteen afgevinkt.
+    const [personen, dragers] = await Promise.all([lijstPersonen(), lijstDragers()]);
+    const wie = voorWie({ kaart, eigenaar: null, prive: false }, dag, dragers, personen);
+    const voor = wie.length > 0 ? wie : [persoon.id];
+    const gemaakt = await db()
+      .from("gezin_signalen")
+      .upsert(
+        voor.map((id) => ({ kaart_id: kaart.id, voor_persoon_id: id, soort, dag, tonen_vanaf: plus(dag, -1), reactie: "gedaan", gereageerd_op: nu })),
+        { onConflict: "kaart_id,voor_persoon_id,soort,dag" },
+      )
+      .select("id, voor_persoon_id");
+    if (gemaakt.error) throw new Error(`Afvinken mislukt: ${gemaakt.error.message}`);
+    rijen = (gemaakt.data ?? []) as { id: string; voor_persoon_id: string }[];
+  } else {
+    const bewaard = await db().from("gezin_signalen").update({ reactie: "gedaan", later_tot: null, gereageerd_op: nu }).eq("kaart_id", kaart.id).eq("soort", soort).eq("dag", dag);
+    if (bewaard.error) throw new Error(`Afvinken mislukt: ${bewaard.error.message}`);
+  }
+
+  if (rijen.length > 0) {
+    const spoor = await db().from("gezin_reacties").insert({ signaal_id: rijen[0].id, persoon_id: persoon.id, reactie: "gedaan" });
+    if (spoor.error) console.error("Gezin: een reactie bijhouden mislukt:", spoor.error.message);
+  }
+  return { titel: kaart.titel, anderen: [...new Set(rijen.map((rij) => rij.voor_persoon_id))].filter((id) => id !== persoon.id) };
+}
+
+/**
+ * Zet iets dat afgevinkt was weer open: het was toch niet gedaan, of iemand
+ * vinkte per vergissing af. Kan elk van de twee, voor wat hij mag zien.
+ */
+export async function zetWeerOpen(persoon: Persoon, kaartId: string, dag: string): Promise<void> {
+  if (!isNummer(kaartId) || !/^\d{4}-\d{2}-\d{2}$/.test(dag)) throw new Error("Die kaart bestaat niet meer.");
+  const [kaart] = await kaartenMetNummers(persoon.id, [kaartId]);
+  if (!kaart) throw new Error("Die kaart bestaat niet meer.");
+  const gevonden = await db().from("gezin_signalen").select("id").eq("kaart_id", kaart.id).eq("dag", dag).eq("reactie", "gedaan");
+  if (gevonden.error) throw new Error(`Terug openzetten mislukt: ${gevonden.error.message}`);
+  const ids = ((gevonden.data ?? []) as { id: string }[]).map((rij) => rij.id);
+  if (ids.length === 0) return;
+  const bewaard = await db().from("gezin_signalen").update({ reactie: null, later_tot: null, gereageerd_op: null }).in("id", ids);
+  if (bewaard.error) throw new Error(`Terug openzetten mislukt: ${bewaard.error.message}`);
+  // Het was niet gedaan: het spoor van "gedaan" gaat mee weg, zodat de hub er niets verkeerds uit leert.
+  const gewist = await db().from("gezin_reacties").delete().in("signaal_id", ids).eq("reactie", "gedaan");
+  if (gewist.error) console.error("Gezin: het spoor van een reactie wissen mislukt:", gewist.error.message);
 }

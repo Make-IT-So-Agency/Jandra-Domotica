@@ -26,13 +26,13 @@ import { telOpen } from "@/lib/gezin/onderhoud-opslag";
 import { lijstDragers, lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { STROOM } from "@/lib/gezin/stroom";
 import { PLANDAGEN, PLANNING, planbeeld, teLaatTekst, type Planrij as Rij } from "@/lib/gezin/planning";
-import { REACTIENAMEN, SIGNAALNAMEN, knoppenVoor, plus, rondeTekst } from "@/lib/gezin/signalen";
-import { gedaanSinds, gedragenSinds, laatsteRonde, lijstPauzes, lijstVandaag, lijstVoorOverleg, type Overlegpunt } from "@/lib/gezin/signalen-opslag";
+import { REACTIENAMEN, SIGNAALNAMEN, afvinksoort, isDagVanKaart, knoppenVoor, plus, rondeTekst, vinksleutel } from "@/lib/gezin/signalen";
+import { afgevinkt, gedaanSinds, gedragenSinds, laatsteRonde, lijstPauzes, lijstVandaag, lijstVoorOverleg, type Afgevinkt, type Overlegpunt } from "@/lib/gezin/signalen-opslag";
 import { dagnaam, maandagVan, weekbeeld } from "@/lib/gezin/week";
 import { gezinslid } from "@/lib/toegang";
 
 import { Dragerknop } from "../dragerknop";
-import { antwoordVraagActie, bergVraagOpActie, hefPauzeOpActie, reageerActie } from "../vandaag/acties";
+import { antwoordVraagActie, bergVraagOpActie, hefPauzeOpActie, reageerActie, vinkAfVoorActie } from "../vandaag/acties";
 import { Teller } from "../vandaag/teller";
 import { Pauzedialoog, Vraagdialoog } from "./dialogen";
 import { Rijmenu } from "./rijmenu";
@@ -79,6 +79,9 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
   ]);
   const beeld = await lijstVandaag(ik, pauzes);
   const week = [...weekbeeld(kaarten, dag, dragers, personen, hub.De), ...weekbeeld(kaarten, plus(dag, 7), dragers, personen, hub.De)];
+  // Wat voor een dag afgevinkt is, door wie ook: dat blijft doorstreept staan, met wie het afvinkte.
+  const vinkjes = await afgevinkt(dag).catch(() => new Map<string, Afgevinkt>());
+  for (const sleutel of vinkjes.keys()) gedaan.add(sleutel);
   // Wat de assistent droeg en afwerkte, staat doorstreept, net als wat een van jullie afvinkte.
   for (const kaart of kaarten) if (kaart.draagt_soort === "hub" && !kaart.herhaling && leesHubwerk(kaart.kenmerken)?.staat === "klaar") gedaan.add(kaart.id);
   const plan = planbeeld(beeld.nu, week, dag, ik.naam, gedaan);
@@ -115,12 +118,17 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
     const { kaart } = regel;
     const knoppen = regel.soort ? knoppenVoor(regel.soort) : [];
     const zien = regel.soort === "gebeurtenis" || regel.soort === "afspraak" || regel.soort === "te_bekijken";
+    const door = kaart && opDag ? (vinkjes.get(vinksleutel(kaart.id, opDag))?.door ?? null) : null;
+    // Afvinken kan ook wat niet op je eigen lijst staat: voor de ander, of vóór het zover is.
+    const voorAnder = kaart && opDag && !regel.klaar && regel.signalen.length === 0 && afvinksoort(kaart) !== null && isDagVanKaart(kaart, opDag);
     const botst = kaart && opDag && !regel.samen && regel.drager ? botstMet(bezetVoor(regel.drager), opDag, kaart.tijdstip) : false;
     const onder = [
       uitgesteld ? `${uitgesteld.reactie ? REACTIENAMEN[uitgesteld.reactie as keyof typeof REACTIENAMEN] : "Later"}: komt terug op ${uitgesteld.tot ? dagTekst(uitgesteld.tot) : "een latere dag"}` : "",
       opDag === null && regel.signaaldag && !uitgesteld ? teLaatTekst(regel.signaaldag, dag) : "",
       regel.soort === "vervalt" && regel.signaaldag ? `vervalt op ${dagTekst(regel.signaaldag)}` : "",
       regel.soort === "te_bekijken" ? SIGNAALNAMEN.te_bekijken : "",
+      // Vinkte iemand anders dit af dan wie het droeg, dan staat dat erbij.
+      regel.klaar && door && naam(door) !== regel.drager ? `${naam(door)} vinkte dit af` : "",
       kaart ? extraTekst(kaart, personen) : "",
       kaart?.taak_id ? (taaknaam.get(kaart.taak_id) ?? "").split(" (")[0] : "",
     ].filter(Boolean);
@@ -163,6 +171,19 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
                 <Vinkrondje soort={zien ? "zien" : "doen"} />
               </button>
             </form>
+          ) : voorAnder && kaart && opDag ? (
+            <form action={vinkAfVoorActie} className="shrink-0">
+              <input type="hidden" name="kaart" value={kaart.id} />
+              <input type="hidden" name="dag" value={opDag} />
+              <button
+                type="submit"
+                className="group/vink grid size-10 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-label={`Gedaan${regel.vanMij ? "" : regel.drager ? `, voor ${regel.drager}` : ""}: ${regel.titel}`}
+                title={regel.vanMij ? "Gedaan" : regel.drager ? `Afvinken voor ${regel.drager}` : "Gedaan"}
+              >
+                <Vinkrondje soort="doen" />
+              </button>
+            </form>
           ) : undefined
         }
         wie={
@@ -173,6 +194,8 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
         menu={
           regel.signalen.length > 0 ? (
             <Rijmenu titel={regel.titel} signalen={regel.signalen} keuzes={uitgesteld ? [] : knoppen.slice(1)} kaart={kaart ? `${GEHEUGEN}/kaart/${kaart.id}` : undefined} terughalen={!!uitgesteld} />
+          ) : regel.klaar && kaart && opDag && afvinksoort(kaart) !== null ? (
+            <Rijmenu titel={regel.titel} signalen={[]} keuzes={[]} kaart={`${GEHEUGEN}/kaart/${kaart.id}`} heropen={{ kaart: kaart.id, dag: opDag }} />
           ) : (
             <span className="size-9 shrink-0" aria-hidden="true" />
           )

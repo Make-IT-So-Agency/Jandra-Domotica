@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Kaart } from "@/lib/gezin/geheugen";
 import { PLANDAGEN, isTeLaat, planbeeld, plandag, teLaatTekst } from "@/lib/gezin/planning";
-import type { Signaal } from "@/lib/gezin/signalen";
+import { afvinksoort, isDagVanKaart, vinksleutel, type Signaal } from "@/lib/gezin/signalen";
 import type { Weekdag } from "@/lib/gezin/week";
 
 const VANDAAG = "2026-12-18";
@@ -115,5 +115,31 @@ describe("de planning", () => {
   it("zegt hoe lang iets te laat is", () => {
     expect(teLaatTekst("2026-12-17", VANDAAG)).toBe("sinds gisteren");
     expect(teLaatTekst("2026-12-15", VANDAAG)).toBe("3 dagen te laat");
+  });
+});
+
+describe("afvinken voor de ander", () => {
+  it("laat enkel iets te doen of een keer van een ritme afvinken", () => {
+    expect(afvinksoort(kaart({ soort: "te_doen", wanneer: "2026-12-20" }))).toBe("te_doen");
+    expect(afvinksoort(kaart({ soort: "gebeurtenis", wanneer: "2026-12-20", herhaling: "wekelijks" }))).toBe("ritme");
+    expect(afvinksoort(kaart({ soort: "gebeurtenis", wanneer: "2026-12-20" }))).toBeNull();
+    expect(afvinksoort(kaart({ soort: "weetje" }))).toBeNull();
+  });
+
+  it("weet welke dagen bij een kaart horen", () => {
+    expect(isDagVanKaart(kaart({ wanneer: "2026-12-20" }), "2026-12-20")).toBe(true);
+    expect(isDagVanKaart(kaart({ wanneer: "2026-12-20" }), "2026-12-21")).toBe(false);
+    expect(isDagVanKaart(kaart({ wanneer: "2026-12-15", herhaling: "wekelijks" }), "2026-12-22")).toBe(true);
+    expect(isDagVanKaart(kaart({ wanneer: "2026-12-15", herhaling: "wekelijks" }), "2026-12-23")).toBe(false);
+    expect(isDagVanKaart(kaart({ wanneer: null }), "2026-12-20")).toBe(false);
+  });
+
+  it("toont doorstreept wat voor een latere dag al afgevinkt is, door wie ook", () => {
+    const morgen = "2026-12-19";
+    const week: Weekdag[] = [{ dag: morgen, items: [{ kaart: kaart({ id: "k1", soort: "te_doen", wanneer: morgen }), drager: "Sandra", samen: false }] }];
+    expect(planbeeld([], week, VANDAAG, "Jan").dagen[1].rijen[0].klaar).toBe(false);
+    expect(planbeeld([], week, VANDAAG, "Jan", new Set([vinksleutel("k1", morgen)])).dagen[1].rijen[0].klaar).toBe(true);
+    // Enkel vandaag telt het kale nummer van de kaart: een ritme van volgende week is daarmee niet gedaan.
+    expect(planbeeld([], week, VANDAAG, "Jan", new Set(["k1"])).dagen[1].rijen[0].klaar).toBe(false);
   });
 });

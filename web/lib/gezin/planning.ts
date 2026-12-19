@@ -1,5 +1,5 @@
 import type { Kaart } from "./geheugen";
-import { plus, type Signaal, type Signaalsoort } from "./signalen";
+import { vinksleutel, plus, type Signaal, type Signaalsoort } from "./signalen";
 import type { Weekdag } from "./week";
 
 /** Het adres van de planning: wat vroeger Vandaag en De week waren. */
@@ -68,7 +68,8 @@ const uur = (rij: Planrij) => rij.kaart?.tijdstip ?? "99";
  * keer: heeft wie kijkt er een signaal voor, dan is dat de regel.
  *
  * @param week de dagen vanaf vandaag, zoals `weekbeeld` ze geeft
- * @param gedaan de kaarten die vandaag al afgevinkt zijn
+ * @param gedaan de kaarten die vandaag al afgevinkt zijn, en per dag (als
+ *   `vinksleutel`) wat voor die dag afgevinkt is, door wie ook
  */
 export function planbeeld(nu: Regel[], week: Weekdag[], vandaag: string, ik: string, gedaan: Set<string> = new Set()): Planbeeld {
   const dagen = new Map<string, Planrij[]>(Array.from({ length: PLANDAGEN }, (_, i) => [plus(vandaag, i), []]));
@@ -121,7 +122,7 @@ export function planbeeld(nu: Regel[], week: Weekdag[], vandaag: string, ik: str
         drager: item.drager,
         samen: item.samen,
         vanMij: item.samen || item.drager === ik,
-        klaar: weekdag.dag === vandaag && gedaan.has(item.kaart.id),
+        klaar: (weekdag.dag === vandaag && gedaan.has(item.kaart.id)) || gedaan.has(vinksleutel(item.kaart.id, weekdag.dag)),
       });
     }
   }
