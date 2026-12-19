@@ -28,6 +28,8 @@ export interface Gespreksregel {
   tekst: string;
   bewijs: Bewijs;
   created_at: string;
+  /** Het bericht waarop dit een antwoord is: uit dit gesprek of uit het gezinsgesprek. */
+  antwoord_op: string | null;
   bron: Gespreksbron;
 }
 
@@ -37,14 +39,14 @@ const BRONVELDEN = "id, tekst, staat, zichtbaar, pogingen, gestart_op, laatste_f
 export async function lijstGesprek(persoonId: string, max = 80): Promise<Gespreksregel[]> {
   const { data, error } = await db()
     .from("gezin_gesprek")
-    .select(`id, rol, tekst, gegevens, created_at, bron:gezin_bronnen!inner(${BRONVELDEN})`)
+    .select(`id, rol, tekst, gegevens, created_at, antwoord_op, bron:gezin_bronnen!inner(${BRONVELDEN})`)
     .eq("persoon_id", persoonId)
     .order("created_at", { ascending: false })
     .order("rol", { ascending: false })
     .limit(max);
   if (error) throw new Error(`Het gesprek lezen mislukt: ${error.message}`);
   return ((data ?? []) as unknown as (Omit<Gespreksregel, "bewijs" | "bron"> & { gegevens: unknown; bron: Gespreksbron | Gespreksbron[] })[])
-    .map(({ gegevens, bron, ...regel }) => ({ ...regel, bewijs: leesBewijs(gegevens), bron: Array.isArray(bron) ? bron[0] : bron }))
+    .map(({ gegevens, bron, ...regel }) => ({ ...regel, antwoord_op: regel.antwoord_op ?? null, bewijs: leesBewijs(gegevens), bron: Array.isArray(bron) ? bron[0] : bron }))
     .reverse();
 }
 
@@ -52,7 +54,7 @@ export async function lijstGesprek(persoonId: string, max = 80): Promise<Gesprek
  * Bewaart wat een gezinslid zegt: eerst de bron, dan de foto's eraan, dan de
  * regel in het gesprek. Begrijpen komt daarna. Geeft het nummer van de bron.
  */
-export async function bewaarBericht(persoonId: string, wat: { tekst: string; prive: boolean; bijlagen: string[] }): Promise<{ bronId: string; fotos: number }> {
+export async function bewaarBericht(persoonId: string, wat: { tekst: string; prive: boolean; bijlagen: string[]; antwoordOp?: string | null }): Promise<{ bronId: string; fotos: number }> {
   const { data, error } = await db()
     .from("gezin_bronnen")
     .insert({ kanaal: "chat", van_persoon_id: persoonId, tekst: wat.tekst, vertrouwen: "zelf_gezegd", zichtbaar: wat.prive ? "eigenaar" : "gezin", soort: "invoer" })
@@ -66,7 +68,7 @@ export async function bewaarBericht(persoonId: string, wat: { tekst: string; pri
     return 0;
   });
 
-  const regel = await db().from("gezin_gesprek").insert({ persoon_id: persoonId, rol: "gebruiker", bron_id: bronId });
+  const regel = await db().from("gezin_gesprek").insert({ persoon_id: persoonId, rol: "gebruiker", bron_id: bronId, antwoord_op: wat.antwoordOp ?? null });
   if (regel.error) {
     await db().from("gezin_bronnen").delete().eq("id", bronId);
     throw new Error(`Je bericht bewaren mislukt: ${regel.error.message}`);

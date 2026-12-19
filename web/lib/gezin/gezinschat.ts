@@ -42,12 +42,19 @@ export function aangesproken(tekst: string, roep: string): boolean {
   return spreektAan(tekst, roep);
 }
 
-/** Het stuk gesprek dat de hub leest, als één tekst: elke regel begint met wie het zei. */
-export function gesprekstekst(regels: { persoon_id: string | null; tekst: string }[], personen: Persoon[]): string {
+/**
+ * Het stuk gesprek dat de hub leest, als één tekst: elke regel begint met wie
+ * het zei. Is een regel een antwoord op een ander bericht, dan staat dat
+ * bericht er kort tussen haakjes bij, zodat "ja, doe maar" ook begrepen wordt.
+ */
+export function gesprekstekst(regels: { persoon_id: string | null; tekst: string; antwoord_op?: string | null }[], personen: Persoon[], citaten: Map<string, string> = new Map()): string {
   const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "Iemand";
   return regels
     .filter((regel) => regel.tekst.trim())
-    .map((regel) => `${naam(regel.persoon_id)}: ${regel.tekst.trim()}`)
+    .map((regel) => {
+      const citaat = regel.antwoord_op ? citaten.get(regel.antwoord_op) : undefined;
+      return `${naam(regel.persoon_id)}${citaat ? ` ${citaat}` : ""}: ${regel.tekst.trim()}`;
+    })
     .join("\n");
 }
 

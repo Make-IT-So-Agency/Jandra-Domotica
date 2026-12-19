@@ -17,6 +17,8 @@ export type Meteensoort =
   | "assistent"
   /** De assistent antwoordt op wat je zelf schreef. */
   | "eigen"
+  /** De ander antwoordt op een bericht van jou. */
+  | "reactie"
   /** Een gewoon bericht van de ander. */
   | "bericht";
 
@@ -26,10 +28,11 @@ export interface Meteenkeuzes {
   toewijzing: boolean;
   antwoord: boolean;
   assistent: boolean;
+  reactie: boolean;
   bericht: boolean;
 }
 
-export const ALLES_METEEN: Meteenkeuzes = { vraag: true, toewijzing: true, antwoord: true, assistent: true, bericht: true };
+export const ALLES_METEEN: Meteenkeuzes = { vraag: true, toewijzing: true, antwoord: true, assistent: true, reactie: true, bericht: true };
 
 export const STIL_VANAF = 22;
 export const STIL_TOT = 7;
@@ -68,11 +71,14 @@ export interface Meteenstand {
  *   gesprek intussen sloot.
  * - Een gewoon bericht meldt zich één keer; daarna blijft het stil tot je
  *   het gesprek opende.
+ * - Een antwoord op jouw bericht komt elke keer, tenzij je het gesprek open
+ *   hebt staan.
  */
 export function magMeteen(soort: Meteensoort, stand: Meteenstand): boolean {
   if (soort === "genoemd") return true;
   if (isStil(stand.uur)) return false;
   if (soort === "eigen") return stand.keuzes.assistent && !stand.open;
+  if (soort === "reactie") return stand.keuzes.reactie && !stand.open;
   if (soort === "bericht") return stand.keuzes.bericht && !stand.open && !stand.alGemeld;
   return stand.keuzes[soort];
 }
@@ -125,5 +131,6 @@ export const meldtekst = {
   botsing: (hub: string, zin: string) => ({ titel: `${hub}: dit botst`, tekst: kort(zin) }),
   voorstel: (hub: string) => ({ titel: `${hub} stelt een wijziging van de afspraak voor`, tekst: "Er verandert niets tot een van jullie bevestigt." }),
   eigen: (hub: string, tekst: string) => ({ titel: `${hub} antwoordde`, tekst: kort(tekst) || "Je bericht is gelezen." }),
+  reactie: (van: string, tekst: string, citaat: string) => ({ titel: `${van} antwoordde op jouw bericht`, tekst: `Jij: ${kort(citaat, 60)}\n${kort(tekst, 100)}` }),
   bericht: (van: string, tekst: string) => ({ titel: `${van} in het gesprek`, tekst: kort(tekst) }),
 };

@@ -11,6 +11,8 @@ import { Persoonsteken, type Tekenkleur } from "./persoonsteken";
  * bovenaan in de ballon, het uur onderaan: geen losse regel eronder nodig.
  */
 export function Ballon({
+  id,
+  citaat,
   kant,
   naam,
   kleur,
@@ -22,6 +24,10 @@ export function Ballon({
   rechts,
   children,
 }: {
+  /** Het nummer van het bericht: een citaat elders in het gesprek kan ernaartoe springen. */
+  id?: string;
+  /** Het bericht waarop dit een antwoord is, bovenaan in de ballon. */
+  citaat?: ReactNode;
   kant: "ik" | "ander";
   naam?: string;
   kleur?: Tekenkleur | null;
@@ -40,12 +46,12 @@ export function Ballon({
 }) {
   const ik = kant === "ik";
   return (
-    <li className={cn("group/ballon flex items-end gap-2", ik && "flex-row-reverse")}>
+    <li id={id} className={cn("group/ballon flex scroll-mt-24 items-end gap-2 [&:target_.ballonvlak]:ring-3 [&:target_.ballonvlak]:ring-ring/60", ik && "flex-row-reverse")}>
       {ik ? null : <Persoonsteken naam={naam ?? "?"} kleur={kleur} className="mb-5" />}
       <div className={cn("flex min-w-0 max-w-[88%] flex-col gap-1 breed:max-w-[78%]", ik ? "items-end" : "items-start")}>
         <div
           className={cn(
-            "min-w-0 max-w-full rounded-2xl px-3.5 py-2.5 text-[0.95rem] leading-relaxed shadow-xs",
+            "ballonvlak min-w-0 max-w-full rounded-2xl px-3.5 py-2.5 text-[0.95rem] leading-relaxed shadow-xs",
             ik ? "rounded-br-md bg-secondary text-secondary-foreground" : "rounded-bl-md border bg-card text-card-foreground",
             prive && "border border-dashed border-let-op/60 bg-let-op-zacht/50",
           )}
@@ -57,6 +63,7 @@ export function Ballon({
               {rechts ? <span className="ml-auto line-clamp-1 min-w-0 text-right text-muted-foreground [overflow-wrap:anywhere]">{rechts}</span> : null}
             </div>
           ) : null}
+          {citaat ? <div className="mt-0.5 mb-1.5 flex">{citaat}</div> : null}
           <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
         </div>
         <div className={cn("flex min-h-5 items-center gap-2 px-1 text-xs text-muted-foreground", ik && "flex-row-reverse")}>

@@ -5,6 +5,7 @@ import { Bookmark, Check, Clock, Lock, Pencil, Trash2, X } from "lucide-react";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { Ballon, Ballonkop, Dagscheiding } from "@/components/jandra/ballon";
+import { Citaatblok } from "@/components/jandra/citaat";
 import { Icoonknop } from "@/components/jandra/icoonknop";
 import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
 import { Dagblok, Kaartregel, Telteken } from "@/components/jandra/kaartregel";
@@ -22,6 +23,8 @@ import { GEHEUGEN, dagblok, dagblokTekst, kortOnder, linksVan, onderNaastBlok, t
 import { kaartenMetNummers, priveKaarten, voorgangers } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
+import { citaattekst, spreektAanMetAntwoord, type Doel } from "@/lib/gezin/citaat";
+import { zoekDoelen } from "@/lib/gezin/citaat-opslag";
 import { lijstGezinschat, lijstVragen, markeerGelezen, type Chatregel } from "@/lib/gezin/gezinschat-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { SIGNAALNAMEN, VANDAAG, knoppenVoor, wanneerKort } from "@/lib/gezin/signalen";
@@ -29,6 +32,7 @@ import { lijstPauzes, lijstVandaag } from "@/lib/gezin/signalen-opslag";
 import { voegSamen } from "@/lib/gezin/stroom";
 import { gezinslid } from "@/lib/toegang";
 
+import { Antwoordknop } from "./antwoordknop";
 import { Bijblijven } from "./bijblijven";
 import { beslisVoorstelActie as beslisEigenVoorstelActie, probeerOpnieuwActie, wisItemActie, zetItemZichtbaarActie } from "./chat/acties";
 import { beslisVoorstelActie as beslisGezinsvoorstelActie, neemPuntActie, wisBerichtActie } from "./gezinschat/acties";
@@ -77,10 +81,14 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   ]);
   const [beeld, sleutel] = await Promise.all([lijstVandaag(lid.persoon, pauzes), heeftSleutel(instellingen.find((instelling) => instelling.werk === "lezen")!.dienst), markeerGelezen(ik)]);
   const stroom = voegSamen(gezin, eigen);
+  // De berichten waarop geantwoord is: uit het gezinsgesprek, of uit het eigen gesprek van wie kijkt. Wat hier niet uitkomt, is gewist of niet voor jou.
+  const doelen = await zoekDoelen(ik, [...gezin, ...eigen].map((regel) => regel.antwoord_op)).catch(() => new Map<string, Doel>());
+  const inStroom = new Set(stroom.map((rij) => rij.regel.id));
 
   const nummers = [
     ...gezin.flatMap((regel) => [...regel.bewijs.kaarten.map((kaart) => kaart.id), ...regel.bewijs.vergeten, ...regel.punten.map((punt) => punt.kaart_id)]),
     ...eigen.flatMap((regel) => [...regel.bewijs.kaarten.map((kaart) => kaart.id), ...regel.bewijs.dubbels, ...regel.bewijs.vergeten]),
+    ...[...doelen.values()].flatMap((doel) => doel.kaarten),
   ];
   const [gevonden, fotos] = await Promise.all([kaartenMetNummers(ik, nummers), fotosVan(ik, [...new Set(eigen.map((regel) => regel.bron.id))])]);
   const kaart = new Map(gevonden.map((rij) => [rij.id, rij]));
@@ -248,22 +256,46 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       </>
     ) : null;
 
+  /* ---------------- antwoorden op een bericht ---------------- */
+
+  /** Wat er van een bericht in een citaat komt: de tekst, anders de kaarten die er stonden. */
+  const inCitaat = (inhoud: string, kaarten: string[]) => citaattekst(hernoem(inhoud, hub), kaarten.flatMap((id) => (kaart.has(id) ? [nieuwste(kaart.get(id)!).titel] : [])));
+  const schrijver = (rol: "gebruiker" | "hub", persoon: string | null) => (rol === "hub" ? { naam: hub.De, kleur: "assistent" as const } : { naam: persoon === ik ? "Jij" : naam(persoon), kleur: kleur(persoon) });
+  /** Het citaat bovenaan een ballon. Bestaat het oorspronkelijke bericht niet meer, dan zegt het citaat dat. */
+  const citaatVan = (regel: { antwoord_op: string | null }) => {
+    if (!regel.antwoord_op) return undefined;
+    const doel = doelen.get(regel.antwoord_op);
+    if (!doel) return <Citaatblok gewist />;
+    return <Citaatblok {...schrijver(doel.rol, doel.persoon_id)} tekst={inCitaat(doel.tekst, doel.kaarten)} prive={doel.prive} href={inStroom.has(doel.id) ? `#b-${doel.id}` : undefined} />;
+  };
+  /** Het pijltje onder een ballon. */
+  const antwoordknop = (id: string, rol: "gebruiker" | "hub", persoon: string | null, inhoud: string, kaarten: string[], waar: { prive: boolean; eigen: boolean }) => (
+    <Antwoordknop doel={{ id, ...schrijver(rol, persoon), tekst: inCitaat(inhoud, kaarten), ...waar }} />
+  );
+  const GEDEELD = { prive: false, eigen: false };
+
   /* ---------------- het gezinsgesprek ---------------- */
 
   const gezinsbericht = (regel: Chatregel) => {
     const vanMij = regel.persoon_id === ik;
-    const leest = regel.staat === "bezig" || (regel.staat !== "klaar" && aangesproken(regel.tekst, hub.roep)) ? `${hub.de} leest het…` : regel.id === laatsteOngelezen ? (sleutel ? `${hub.de} leest mee zodra het even stil is` : "") : "";
+    const aanHub = aangesproken(regel.tekst, hub.roep) || spreektAanMetAntwoord(regel.antwoord_op ? (doelen.get(regel.antwoord_op) ?? null) : null);
+    const leest = regel.staat === "bezig" || (regel.staat !== "klaar" && aanHub) ? `${hub.de} leest het…` : regel.id === laatsteOngelezen ? (sleutel ? `${hub.de} leest mee zodra het even stil is` : "") : "";
     return (
       <Ballon
         key={`g-${regel.id}`}
+        id={`b-${regel.id}`}
+        citaat={citaatVan(regel)}
         kant={vanMij ? "ik" : "ander"}
         naam={naam(regel.persoon_id)}
         kleur={kleur(regel.persoon_id)}
         tijd={uur(regel.created_at)}
         noot={leest || undefined}
         acties={
-          vanMij ? (
+          !vanMij ? (
+            antwoordknop(regel.id, "gebruiker", regel.persoon_id, regel.tekst, [], GEDEELD)
+          ) : (
             <>
+              {antwoordknop(regel.id, "gebruiker", regel.persoon_id, regel.tekst, [], GEDEELD)}
               <form action={maakPriveActie}>
                 <input type="hidden" name="id" value={regel.id} />
                 <Icoonknop type="submit" wat="Maak privé: haalt het weg bij de ander">
@@ -279,7 +311,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                 </form>
               ) : null}
             </>
-          ) : undefined
+          )
         }
       >
         {tekst(regel.tekst, /\n{2,}/)}
@@ -294,7 +326,17 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     const niemand = regel.punten.filter((punt) => punt.soort === "niemand");
     const wat = onthouden(gemaakt, true);
     return (
-      <Ballon key={`g-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" tijd={uur(regel.created_at)} naast={wat.naast} rechts={wat.rechts}>
+      <Ballon
+        key={`g-${regel.id}`}
+        id={`b-${regel.id}`}
+        kant="ander"
+        naam={hub.De}
+        kleur="assistent"
+        tijd={uur(regel.created_at)}
+        naast={wat.naast}
+        rechts={wat.rechts}
+        acties={antwoordknop(regel.id, "hub", null, regel.tekst, regel.bewijs.kaarten.map((rij) => rij.id), GEDEELD)}
+      >
         {regel.tekst ? tekst(regel.tekst, /\n+/) : null}
         {niemand.length > 0 ? (
           <Kaartlijst plat>
@@ -382,9 +424,12 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     return (
       <Ballon
         key={`e-${regel.id}`}
+        id={`b-${regel.id}`}
+        citaat={citaatVan(regel)}
         kant="ik"
         prive={helemaalPrive}
         tijd={uur(regel.created_at)}
+        acties={antwoordknop(regel.id, "gebruiker", ik, regel.bron.tekst, [], { prive: helemaalPrive, eigen: true })}
         noot={[helemaalPrive ? "" : `aan ${hub.de}`, stand === "bezig" ? `${hub.de} leest het…` : ""].filter(Boolean).join(" · ") || undefined}
       >
         {regel.bron.tekst ? <p>{hernoem(regel.bron.tekst, hub)}</p> : null}
@@ -431,7 +476,19 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
     const wat = onthouden(gemaakt, !gemaakt.some((deel) => prive.has(deel.rij.id)));
     const helemaalPrive = regel.bron.zichtbaar === "eigenaar";
     return (
-      <Ballon key={`e-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" prive={helemaalPrive} tijd={uur(regel.created_at)} noot={helemaalPrive ? undefined : "enkel jij ziet dit antwoord"} naast={wat.naast} rechts={wat.rechts}>
+      <Ballon
+        key={`e-${regel.id}`}
+        id={`b-${regel.id}`}
+        kant="ander"
+        naam={hub.De}
+        kleur="assistent"
+        prive={helemaalPrive}
+        tijd={uur(regel.created_at)}
+        noot={helemaalPrive ? undefined : "enkel jij ziet dit antwoord"}
+        naast={wat.naast}
+        rechts={wat.rechts}
+        acties={antwoordknop(regel.id, "hub", null, regel.tekst, regel.bewijs.kaarten.map((rij) => rij.id), { prive: helemaalPrive, eigen: true })}
+      >
         {regel.tekst ? tekst(regel.tekst, /\n{2,}/) : null}
         {gemaakt.length > 0 ? rijen(wat.rijen) : null}
         {botsingen(regel.bewijs)}

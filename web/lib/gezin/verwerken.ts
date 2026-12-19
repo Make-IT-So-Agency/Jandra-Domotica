@@ -38,6 +38,8 @@ import { meldOpgevolgd, neemHubwerk, zoekHubkaart } from "./hubwerk-opslag";
 import { meldHubAanSchrijver, meldHubInGesprek, meldMeteen } from "./meteen-opslag";
 import { meldtekst } from "./meteen";
 import { pasKaartAan } from "./toewijzing-opslag";
+import { citaatregel, spreektAanMetAntwoord, type Doel } from "./citaat";
+import { antwoordOpVanBron, zoekDoelen } from "./citaat-opslag";
 import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
 import { alsRegel, bewaarHubregel, eerderBegonnen, geefTerug, lijstGezinschat, sluitAf, type Chatregel } from "./gezinschat-opslag";
 import {
@@ -252,6 +254,18 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
 
     const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
     const gekozen = await kiesKaarten(kijker, alle, dingen, inhoud, bron.tekst, fotos);
+    // Is dit een antwoord op een ander bericht, dan leest de assistent dat bericht kort mee, met de kaarten die er stonden.
+    const doelId = await antwoordOpVanBron(kijker, bron.id).catch(() => null);
+    const doel = doelId ? ((await zoekDoelen(kijker, [doelId]).catch(() => new Map<string, Doel>())).get(doelId) ?? null) : null;
+    let citaat = "";
+    if (doel) {
+      const geciteerd = doel.kaarten.flatMap((id) => nieuwsteVan(alle, id) ?? []);
+      // Een bericht dat het gezin ziet, sleept nooit een kaart mee die enkel van de schrijver is; de eigen privé-berichten mogen dat wel.
+      const priveGeciteerd = await priveKaarten(geciteerd);
+      for (const erbij of geciteerd) if ((bron.zichtbaar === "eigenaar" || !priveGeciteerd.has(erbij.id)) && !gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
+      const wie = doel.rol === "hub" ? (await leesHub()).De : (personen.find((kandidaat) => kandidaat.id === doel.persoon_id)?.naam ?? "iemand");
+      citaat = `\n\nDit bericht ${citaatregel(wie, doel.tekst || geciteerd.map((kaart) => kaart.titel).join("; ") || "een bericht")}. Dat stuk is enkel achtergrond: onthoud er niets uit.`;
+    }
     // Gaat het bericht over een bepaalde kaart (een verbetering vanop haar pagina), dan gaat die zeker mee.
     for (const id of opties.metKaarten ?? []) {
       const erbij = alle.find((kaart) => kaart.id === id);
@@ -273,7 +287,7 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
 
     const gelezen = await vraagAi("lezen", {
       systeem: LEES_SYSTEEM,
-      berichten: [{ rol: "gebruiker", delen: bericht(`${geheugenblok(context)}\n\nHet bericht van ${persoon.naam}:\n${bron.tekst || "(enkel foto's)"}`, fotos) }],
+      berichten: [{ rol: "gebruiker", delen: bericht(`${geheugenblok(context)}${citaat}\n\nHet bericht van ${persoon.naam}:\n${bron.tekst || "(enkel foto's)"}`, fotos) }],
       vorm: LEESVORM,
     });
     const uitkomst = leesUitkomst(haalJson(gelezen.tekst), context);
@@ -348,6 +362,17 @@ export async function herneemBerichten(): Promise<Hernomen> {
 /* ------------------------------------------------------------------ */
 /* Wat de assistent zelf draagt                                        */
 /* ------------------------------------------------------------------ */
+
+/** De kaart met dit nummer zoals ze nu is: wie intussen verbeterd is, wordt haar opvolger. */
+function nieuwsteVan(kaarten: Kaart[], id: string): Kaart | null {
+  let nu = kaarten.find((kaart) => kaart.id === id) ?? null;
+  for (let stap = 0; nu?.opgevolgd_door && stap < 50; stap += 1) {
+    const volgende = kaarten.find((kaart) => kaart.id === nu!.opgevolgd_door);
+    if (!volgende) break;
+    nu = volgende;
+  }
+  return nu;
+}
 
 /** De kaarten die de assistent opvolgt: die gaan altijd mee naar de AI, zodat ze kan zeggen of er nieuws over is. */
 function opvolgkaarten(kaarten: Kaart[]): Kaart[] {
@@ -479,13 +504,29 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     const personen = await lijstPersonen();
     const kijker = personen.find((persoon) => persoon.id === regels[regels.length - 1].persoon_id);
     if (!kijker) throw new Error("De schrijver van het bericht is geen gezinslid meer.");
-    const tekst = gesprekstekst(regels, personen).slice(0, 20000);
+    // Waarop geantwoord is: enkel uit het gezinsgesprek zelf, dus nooit iets dat van één iemand is.
+    const doelen = await zoekDoelen(null, regels.map((regel) => regel.antwoord_op)).catch(() => new Map<string, Doel>());
+    const [taken, dragers, alleDingen, alleKaarten] = await Promise.all([lijstTaken(), lijstDragers(), lijstDingen(kijker.id), lijstKaarten(kijker.id)]);
+    const hubnaam = (await leesHub()).De;
+    // De kaarten uit een ballon waarop geantwoord is, zoals ze nu zijn en enkel als het gezin ze ziet.
+    const geciteerd = new Map<string, Kaart[]>();
+    for (const doel of doelen.values()) {
+      const kaarten = doel.kaarten.flatMap((id) => nieuwsteVan(alleKaarten, id) ?? []);
+      const prive = await priveKaarten(kaarten);
+      geciteerd.set(doel.id, kaarten.filter((kaart) => !prive.has(kaart.id)));
+    }
+    const citaten = new Map(
+      [...doelen.values()].map((doel) => {
+        const wie = doel.rol === "hub" ? hubnaam : (personen.find((persoon) => persoon.id === doel.persoon_id)?.naam ?? "iemand");
+        return [doel.id, citaatregel(wie, doel.tekst || (geciteerd.get(doel.id) ?? []).map((kaart) => kaart.titel).join("; ") || "een bericht")] as const;
+      }),
+    );
+    const tekst = gesprekstekst(regels, personen, citaten).slice(0, 20000);
     if (!tekst) {
       await sluitAf(ids, null);
       return "niets";
     }
 
-    const [taken, dragers, alleDingen, alleKaarten] = await Promise.all([lijstTaken(), lijstDragers(), lijstDingen(kijker.id), lijstKaarten(kijker.id)]);
     // Enkel wat het hele gezin ziet.
     const dingen = alleDingen.filter((ding) => !ding.prive);
     const zonderPrive = async (kaarten: Kaart[]) => {
@@ -494,7 +535,8 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     };
     const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
     const gekozen = await zonderPrive(await kiesKaarten(kijker.id, await zonderPrive(alleKaarten), dingen, inhoud, tekst, []));
-    for (const erbij of await zonderPrive(opvolgkaarten(alleKaarten))) if (!gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
+    // De kaarten uit een ballon waarop geantwoord is, gaan zeker mee: "zet mij erop" gaat over die kaart.
+    for (const erbij of await zonderPrive([...opvolgkaarten(alleKaarten), ...[...geciteerd.values()].flat()])) if (!gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
     const context: Context = { vandaag: dag, kijker, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0, gesprek: true, brontekst: tekst };
 
     const gelezen = await vraagAi("lezen", {
@@ -543,7 +585,7 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
     let antwoord = "";
     const hub = await leesHub();
-    if (regels.some((regel) => aangesproken(regel.tekst, hub.roep))) {
+    if (regels.some((regel) => aangesproken(regel.tekst, hub.roep) || spreektAanMetAntwoord(regel.antwoord_op ? (doelen.get(regel.antwoord_op) ?? null) : null))) {
       const eerder = (await lijstGezinschat(30)).filter((regel) => !ids.includes(regel.id) && regel.tekst.trim()).slice(-10);
       const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? hub.De;
       antwoord = await vraagAi("chatten", {

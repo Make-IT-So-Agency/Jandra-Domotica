@@ -14,7 +14,7 @@ describe("stille uren", () => {
 
 describe("magMeteen", () => {
   it("laat een apenstaartje altijd door, ook 's nachts en met alles uit", () => {
-    expect(magMeteen("genoemd", stand({ uur: 2, keuzes: { vraag: false, toewijzing: false, antwoord: false, assistent: false, bericht: false } }))).toBe(true);
+    expect(magMeteen("genoemd", stand({ uur: 2, keuzes: { vraag: false, toewijzing: false, antwoord: false, assistent: false, reactie: false, bericht: false } }))).toBe(true);
   });
 
   it("zwijgt 's nachts over al de rest", () => {

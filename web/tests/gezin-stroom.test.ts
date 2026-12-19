@@ -6,9 +6,9 @@ import { bestemming, voegSamen } from "@/lib/gezin/stroom";
 
 const LEEG = { kaarten: [], dubbels: [], vergeten: [], voorstel: null, botsingen: [] };
 const gezin = (id: string, tijd: string, rol: "gebruiker" | "hub" = "gebruiker"): Chatregel =>
-  ({ id, rol, persoon_id: rol === "hub" ? null : "p1", soort: "bericht", tekst: id, bewijs: LEEG, punten: [], toewijzing: null, bron_id: null, staat: "klaar", pogingen: 0, created_at: tijd }) as Chatregel;
+  ({ id, rol, persoon_id: rol === "hub" ? null : "p1", soort: "bericht", tekst: id, bewijs: LEEG, punten: [], toewijzing: null, bron_id: null, antwoord_op: null, staat: "klaar", pogingen: 0, created_at: tijd }) as Chatregel;
 const eigen = (id: string, tijd: string, rol: "gebruiker" | "hub" = "gebruiker"): Gespreksregel =>
-  ({ id, rol, tekst: "", bewijs: LEEG, created_at: tijd, bron: { id: `b-${id}`, tekst: id, staat: "verwerkt", zichtbaar: "eigenaar", pogingen: 0, gestart_op: null, laatste_fout: null, created_at: tijd } }) as Gespreksregel;
+  ({ id, rol, tekst: "", bewijs: LEEG, created_at: tijd, antwoord_op: null, bron: { id: `b-${id}`, tekst: id, staat: "verwerkt", zichtbaar: "eigenaar", pogingen: 0, gestart_op: null, laatste_fout: null, created_at: tijd } }) as Gespreksregel;
 
 describe("de stroom", () => {
   it("zet het gezinsgesprek en het eigen gesprek door elkaar, de oudste eerst", () => {
