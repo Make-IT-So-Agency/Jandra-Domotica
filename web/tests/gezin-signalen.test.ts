@@ -36,6 +36,8 @@ describe("bij wie een kaart komt", () => {
   it("volgt wie de kaart draagt, dan fase 1 van de taak, dan wie het ingaf", () => {
     expect(voorWie(rij({ draagt_soort: "persoon", draagt_persoon_id: "sandra", taak_id: "was" }), DAG, DRAGERS, PERSONEN)).toEqual(["sandra"]);
     expect(voorWie(rij({ draagt_soort: "samen" }), DAG, DRAGERS, PERSONEN)).toEqual(["jan", "sandra"]);
+    // Wat de assistent draagt, komt bij niemand op de lijst, ook niet bij wie het ingaf.
+    expect(voorWie(rij({ draagt_soort: "hub", taak_id: "school" }, { eigenaar: "jan" }), DAG, DRAGERS, PERSONEN)).toEqual([]);
     expect(voorWie(rij({ taak_id: "school" }), DAG, DRAGERS, PERSONEN)).toEqual(["sandra"]);
     expect(voorWie(rij({ taak_id: "was" }), DAG, DRAGERS, PERSONEN)).toEqual(["jan", "sandra"]);
     expect(voorWie(rij({ taak_id: "tuin" }), DAG, DRAGERS, PERSONEN)).toEqual(["jan"]);

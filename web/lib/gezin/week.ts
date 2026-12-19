@@ -5,7 +5,7 @@
  */
 
 import { dragerOp, type Drager, type Persoon } from "./afspraak";
-import type { Kaart } from "./geheugen";
+import { HUBDRAGER, type Kaart } from "./geheugen";
 import { plus, volgendeKeer } from "./signalen";
 
 /** De week is opgegaan in de planning. */
@@ -33,6 +33,7 @@ export interface Weekdag {
 export function dragerVan(kaart: Kaart, dag: string, dragers: Drager[], personen: Persoon[]): { naam: string; samen: boolean } {
   const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "";
   if (kaart.draagt_soort === "samen") return { naam: "Samen", samen: true };
+  if (kaart.draagt_soort === "hub") return { naam: HUBDRAGER, samen: false };
   if (kaart.draagt_soort === "persoon") return { naam: naam(kaart.draagt_persoon_id), samen: false };
   if (kaart.taak_id) {
     for (const fase of [5, 1] as const) {

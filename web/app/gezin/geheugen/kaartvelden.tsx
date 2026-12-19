@@ -19,7 +19,7 @@ export function Kaartvelden({
   taken: Taak[];
 }) {
   const volwassenen = personen.filter((persoon) => persoon.soort === "volwassene");
-  const draagt = kaart?.draagt_soort === "samen" ? "samen" : (kaart?.draagt_persoon_id ?? "");
+  const draagt = kaart?.draagt_soort === "samen" ? "samen" : kaart?.draagt_soort === "hub" ? "hub" : (kaart?.draagt_persoon_id ?? "");
   const extra = leesExtra(kaart?.kenmerken, personen);
   return (
     <div className="grid grid-cols-2 gap-3 breed:grid-cols-4">
@@ -71,6 +71,8 @@ export function Kaartvelden({
             </NativeSelectOption>
           ))}
           <NativeSelectOption value="samen">Samen</NativeSelectOption>
+          {/* Enkel om te behouden wat al zo stond; aan de assistent geven doe je met het knopje op de kaart. */}
+          {draagt === "hub" ? <NativeSelectOption value="hub">De assistent</NativeSelectOption> : null}
         </NativeSelect>
       </Veld>
       <Veld naam="Vervalt op" voor={`${voor}-vervalt`}>

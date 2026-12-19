@@ -32,6 +32,7 @@ import {
   type Kaartstaat,
   type Zekerheid,
 } from "./geheugen";
+import { HUBWERKEN, hubwerkTekst, isHubwerksoort, kanHubDragen, leesHubwerk, metHubwerk } from "./hubwerk";
 
 /** Het gesprek met de hub staat sinds de stroom op één pagina, samen met het gezinsgesprek en wat open staat. */
 export const CHAT = "/gezin";
@@ -137,6 +138,13 @@ export interface Context {
   mail?: { van: string; door: string | null };
 }
 
+/** Wat de assistent met een kaart doet die hij zelf draagt, of leeg. */
+function hubregel(kaart: Kaart, personen: Persoon[]): string {
+  const hubwerk = kaart.draagt_soort === "hub" ? leesHubwerk(kaart.kenmerken) : null;
+  if (!hubwerk) return "";
+  return hubwerk.staat === "klaar" ? "de hub werkte dit af" : `de hub ${hubwerkTekst(hubwerk, personen)}`;
+}
+
 /** De verwijzing waarmee de AI een bestaande kaart aanwijst. Nooit het echte nummer: dat kan ze niet verzinnen. */
 export function verwijzing(index: number): string {
   return `K${index + 1}`;
@@ -184,6 +192,7 @@ export function kaartenTekst(context: Context): string {
         kaart.titel,
         wanneerTekst(kaart),
         draagtTekst(kaart, context.personen) ? `draagt: ${draagtTekst(kaart, context.personen)}` : "",
+        hubregel(kaart, context.personen),
         extraTekst(kaart, context.personen),
         kaart.vervalt_op ? `vervalt op ${dagVoluit(kaart.vervalt_op)}` : "",
         dingen.length > 0 ? `over: ${dingen.join(", ")}` : "",
@@ -237,7 +246,7 @@ const DAGVORM = {
 export const LEESVORM = {
   type: "object",
   additionalProperties: false,
-  required: ["enkel_voor_mij", "items", "afspraak", "vergeten", "vraag"],
+  required: ["enkel_voor_mij", "items", "afspraak", "vergeten", "opgevolgd", "vraag"],
   properties: {
     enkel_voor_mij: { type: "boolean" },
     items: {
@@ -245,7 +254,7 @@ export const LEESVORM = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["soort", "titel", "tekst", "citaat", "wanneer", "tijdstip", "herhaling", "vervalt", "taak", "draagt", "rijdt", "mee", "dingen", "zekerheid", "onleesbaar", "verhouding", "bestaand"],
+        required: ["soort", "titel", "tekst", "citaat", "wanneer", "tijdstip", "herhaling", "vervalt", "taak", "draagt", "hubwerk", "hubvoor", "rijdt", "mee", "dingen", "zekerheid", "onleesbaar", "verhouding", "bestaand"],
         properties: {
           soort: { type: "string", enum: [...KAARTSOORTEN] },
           titel: { type: "string" },
@@ -257,6 +266,8 @@ export const LEESVORM = {
           vervalt: DAGVORM,
           taak: { type: "string" },
           draagt: { type: "string" },
+          hubwerk: { type: "string", enum: ["", ...HUBWERKEN] },
+          hubvoor: { type: "string" },
           rijdt: { type: "string" },
           mee: { type: "array", items: { type: "string" } },
           dingen: { type: "array", items: { type: "string" } },
@@ -282,6 +293,7 @@ export const LEESVORM = {
       },
     },
     vergeten: { type: "array", items: { type: "string" } },
+    opgevolgd: { type: "array", items: { type: "string" } },
     vraag: { type: "boolean" },
   },
 } as const;
@@ -307,7 +319,8 @@ Wat je teruggeeft:
 - tijdstip: "HH:MM" of "". herhaling: enkel als het terugkomt, anders "".
 - vervalt: enkel voor iets dat verloopt (paspoort, keuring, verzekering, inschrijving tot).
 - taak: de naam van de taak uit de afspraak waar dit bij hoort, exact zoals in de lijst, of "".
-- draagt: enkel als het bericht zelf zegt wie het doet: de naam van een volwassene, of "samen". Anders "": de hub zoekt het zelf op in de afspraak.
+- draagt: enkel als het bericht zelf zegt wie het doet: de naam van een volwassene, of "samen". Anders "": de hub zoekt het zelf op in de afspraak. Vraagt het gezinslid de hub zelf om iets te doen dat hij kan zonder handen ("herinner Sandra donderdag aan het formulier", "volg op of de school antwoordt", "zoek uit wanneer de volgende zwemles is"), dan is draagt "hub" en maak je er iets te doen van.
+- hubwerk en hubvoor: enkel als draagt "hub" is, anders "". hubwerk is "herinneren" (iemand een seintje geven op een dag; die dag hoort in wanneer), "opvolgen" (melden zodra er iets over binnenkomt) of "opzoeken" (het antwoord zoeken in wat de hub weet). hubvoor is de naam van de volwassene die het seintje of het antwoord moet krijgen, of "" als dat wie schrijft is. Iets dat handen vraagt (ophalen, kopen, bellen) kan de hub niet dragen: laat draagt dan "".
 - rijdt: enkel bij een gebeurtenis, en enkel als het bericht zelf zegt wie brengt of haalt met de auto ("ik rij", "Sandra brengt hen"): de naam van een volwassene. Anders "".
 - mee: enkel bij een gebeurtenis: wat die dag mee moet, elk ding kort en apart ("zwemzak", "lunchpakket"). Leeg als het bericht niets noemt. Wat mee moet en vooraf klaargezet moet worden, geef je daarnaast nog steeds als iets te doen.
 - dingen: de personen en zaken waar het over gaat (Finn, de school, de auto). Gebruik de naam uit de lijst van dingen als het ding al bestaat, ook als het bericht een bijnaam gebruikt.
@@ -316,6 +329,7 @@ Wat je teruggeeft:
 - verhouding en bestaand: vergelijk met wat de hub al onthield. Zegt het bericht hetzelfde als een bestaande regel, dan is verhouding "dubbel" en bestaand haar verwijzing (bijvoorbeeld "K3"). Wijzigt of verbetert het een bestaande regel (ander uur, andere dag, andere drager), dan "vervangt" met haar verwijzing, en geef het item zoals het nu moet zijn. Anders "nieuw" en bestaand "".
 - afspraak: enkel als het bericht zegt dat de verdeling van een taak wijzigt ("vanaf januari neem ik de was over"). taak is de naam uit de lijst, fasen de nummers die wijzigen (alle vijf als het bericht "alles" of niets bijzonders zegt), naar de naam van een volwassene, "samen" of "nvt", vanaf de dag waarop het ingaat. Dit is een voorstel: de hub vraagt eerst bevestiging.
 - vergeten: de verwijzingen van regels die het gezinslid wil laten vergeten ("vergeet dat van de tandarts"). De hub wist niets zelf; ze toont een wisknop.
+- opgevolgd: de verwijzingen van regels waar "de hub volgt dit op" bij staat en waarover dit bericht het verwachte nieuws brengt (het antwoord is er, het pakje is aangekomen, de inschrijving is bevestigd). Enkel als het bericht dat echt zegt; bij twijfel niets.
 - enkel_voor_mij: true als het bericht zegt dat dit niet gedeeld mag worden ("zeg het niet tegen Sandra", "enkel voor mij", een verrassing voor de ander).
 - vraag: true als het bericht iets vraagt, of gewoon een praatje is waar een antwoord op hoort. Bij een vraag geef je geen items, tenzij het bericht ook iets nieuws vertelt.
 
@@ -448,6 +462,8 @@ export interface Uitkomst {
   dubbels: string[];
   /** De kaarten die het gezinslid wil laten vergeten. */
   vergeten: string[];
+  /** De kaarten die de assistent opvolgt en waarover dit bericht het verwachte nieuws brengt. */
+  opgevolgd: string[];
   voorstel: Afspraakvoorstel | null;
   vraag: boolean;
 }
@@ -518,7 +534,23 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
   const mee = schoonMee(ruw.mee);
   const eigen = soort === "gebeurtenis" && wanneer.dag ? maakKenmerken({ rijdt: chauffeur?.id ?? oud.rijdt, mee: mee.length > 0 ? mee : oud.mee }) : {};
   // Hoeveel dagen vooraf de hub iets toont, blijft staan bij een verbetering.
-  const kenmerken = vervangt && bestaand ? metVooraf(eigen, bestaand.kenmerken) : eigen;
+  let kenmerken = vervangt && bestaand ? metVooraf(eigen, bestaand.kenmerken) : eigen;
+
+  // Wie draagt. De assistent enkel op eigen woorden van een gezinslid, nooit op wat in een mail of op een foto staat.
+  const genoemd = woord(ruw.draagt, 80);
+  let drager = dragerVoor(genoemd, soort, taak, wanneer.dag ?? context.vandaag, context);
+  const magHub = context.heeftTekst && !context.mail;
+  if (genoemd.trim().toLowerCase() === "hub" && isHubwerksoort(ruw.hubwerk) && magHub) {
+    const voor = zoekVolwassene(context.personen, woord(ruw.hubvoor, 80)) ?? context.kijker;
+    if (voor.soort === "volwassene" && kanHubDragen({ soort, wanneer: wanneer.dag }, ruw.hubwerk, voor.id, null) === null) {
+      drager = { draagt_soort: "hub", draagt_persoon_id: null };
+      kenmerken = metHubwerk(kenmerken, { werk: ruw.hubwerk, voor: voor.id, door: context.kijker.id, staat: "open" });
+    }
+  } else if (vervangt && bestaand?.draagt_soort === "hub" && !genoemd.trim() && leesHubwerk(kenmerken)) {
+    // Een verbetering die niets zegt over wie draagt, neemt de kaart niet af van de assistent.
+    drager = { draagt_soort: "hub", draagt_persoon_id: null };
+  }
+  if (drager.draagt_soort !== "hub") kenmerken = metHubwerk(kenmerken, null);
 
   return {
     item: {
@@ -527,7 +559,7 @@ function leesItem(ruw: unknown, context: Context, vervangen: Set<string>): { ite
         titel,
         tekst: woord(ruw.tekst, 4000),
         taak_id: taak?.id ?? null,
-        ...dragerVoor(woord(ruw.draagt, 80), soort, taak, wanneer.dag ?? context.vandaag, context),
+        ...drager,
         wanneer: wanneer.dag,
         tijdstip,
         herhaling,
@@ -608,12 +640,19 @@ export function leesUitkomst(ruw: unknown, context: Context): Uitkomst | string 
   }
 
   const voorstel = leesVoorstel(ruw.afspraak, context);
-  const leeg = items.length === 0 && dubbels.length === 0 && vergeten.length === 0 && !voorstel;
+  const opgevolgd: string[] = [];
+  for (const deel of Array.isArray(ruw.opgevolgd) ? ruw.opgevolgd.slice(0, MAX_ITEMS) : []) {
+    const kaart = kaartVanVerwijzing(context, deel);
+    const hubwerk = kaart?.draagt_soort === "hub" ? leesHubwerk(kaart.kenmerken) : null;
+    if (kaart && hubwerk?.werk === "opvolgen" && hubwerk.staat === "open" && !opgevolgd.includes(kaart.id)) opgevolgd.push(kaart.id);
+  }
+  const leeg = items.length === 0 && dubbels.length === 0 && vergeten.length === 0 && opgevolgd.length === 0 && !voorstel;
   return {
     enkelVoorMij: ruw.enkel_voor_mij === true,
     items,
     dubbels,
     vergeten,
+    opgevolgd,
     voorstel,
     // Wie niets te onthouden gaf, verdient hoe dan ook een antwoord.
     vraag: ruw.vraag === true || leeg,

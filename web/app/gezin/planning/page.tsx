@@ -14,6 +14,7 @@ import { AGENDA, bezetOp, botstMet } from "@/lib/gezin/agenda";
 import { bezetVan, lijstKoppelingen, zoekKoppeling } from "@/lib/gezin/agenda-opslag";
 import { hernoem, noem } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
+import { leesHubwerk } from "@/lib/gezin/hubwerk";
 import { GEHEUGEN, extraTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { ANTWOORDNAMEN, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
@@ -78,6 +79,8 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
   ]);
   const beeld = await lijstVandaag(ik, pauzes);
   const week = [...weekbeeld(kaarten, dag, dragers, personen), ...weekbeeld(kaarten, plus(dag, 7), dragers, personen)];
+  // Wat de assistent droeg en afwerkte, staat doorstreept, net als wat een van jullie afvinkte.
+  for (const kaart of kaarten) if (kaart.draagt_soort === "hub" && !kaart.herhaling && leesHubwerk(kaart.kenmerken)?.staat === "klaar") gedaan.add(kaart.id);
   const plan = planbeeld(beeld.nu, week, dag, ik.naam, gedaan);
 
   // Wanneer wie koppelde bezet is: nu gevraagd aan Google, nergens bewaard.
@@ -162,7 +165,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
         }
         wie={
           kaart ? (
-            <Dragerknop kaart={kaart} personen={personen} naar="vandaag" compact anders={regel.drager ? { naam: regel.drager, kleur: regel.samen ? null : kleurVan(regel.drager) } : undefined} />
+            <Dragerknop kaart={kaart} personen={personen} naar="vandaag" hubnaam={hub.De} compact anders={regel.drager ? { naam: regel.drager, kleur: regel.samen ? null : kleurVan(regel.drager) } : undefined} />
           ) : null
         }
         menu={
@@ -182,7 +185,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
       titel={kaart.titel}
       href={`${GEHEUGEN}/kaart/${kaart.id}`}
       onder={signaal.reactie ? `${naam(voor)}: ${REACTIENAMEN[signaal.reactie].toLowerCase()}` : `staat sinds ${dagTekst(signaal.tonen_vanaf)} bij ${naam(voor)}`}
-      wie={<Dragerknop kaart={kaart} personen={personen} naar="vandaag" compact />}
+      wie={<Dragerknop kaart={kaart} personen={personen} naar="vandaag" hubnaam={hub.De} compact />}
     />
   );
 
@@ -398,7 +401,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
                         titel={item.kaart.titel}
                         href={`${GEHEUGEN}/kaart/${item.kaart.id}`}
                         onder={`${dagnaam(item.dag)} · ${item.samen ? "samen gedragen" : "niemand draagt het"}`}
-                        wie={<Dragerknop kaart={item.kaart} personen={personen} naar="vandaag" compact anders={item.drager ? { naam: item.drager } : undefined} />}
+                        wie={<Dragerknop kaart={item.kaart} personen={personen} naar="vandaag" hubnaam={hub.De} compact anders={item.drager ? { naam: item.drager } : undefined} />}
                       />
                     ))}
                   </ul>

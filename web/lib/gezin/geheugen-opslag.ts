@@ -198,7 +198,10 @@ export async function verbeterKaart(kijker: string, kaartId: string, wat: { zin:
   const bron = await maakBron(kijker, wat.zin, false, "verbetering", wat.kanaal);
   // Wie rijdt en wat mee moet, blijft staan als de verbetering er niets over zegt.
   const gegevens = wat.gegevens.kenmerken === undefined ? { ...wat.gegevens, kenmerken: kaart.kenmerken ?? {} } : { ...wat.gegevens, kenmerken: metVooraf(wat.gegevens.kenmerken, kaart.kenmerken) };
-  return schrijfKaart(bron, gegevens, wat.zin, wat.dingen, kaartId);
+  // Draagt de assistent de kaart niet (meer), dan hoort er ook niet bij wat hij ermee deed.
+  const { hub: hubwerk, ...zonderHub } = (gegevens.kenmerken ?? {}) as Record<string, unknown>;
+  const schoon = gegevens.draagt_soort === "hub" && hubwerk ? gegevens : gegevens.draagt_soort === "hub" ? { ...gegevens, draagt_soort: null } : { ...gegevens, kenmerken: zonderHub };
+  return schrijfKaart(bron, schoon, wat.zin, wat.dingen, kaartId);
 }
 
 /** Wist een kaart echt, met haar vorige versies en de bronnen waar niets meer aan hangt. */

@@ -1,15 +1,17 @@
 "use client";
 
-import { Check, ChevronDown, Users } from "lucide-react";
+import { Check, ChevronDown, Sparkles, Users } from "lucide-react";
 import { useTransition } from "react";
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export interface Wiekeus {
   waarde: string;
   naam: string;
   kleur?: "jan" | "sandra" | null;
+  /** Een keuze waarbij de assistent het draagt: die staan apart onderaan, met zijn teken. */
+  hub?: boolean;
 }
 
 /**
@@ -38,6 +40,13 @@ export function Wiekeuze({
   const huidig = nu ? gekozen : anders ? { waarde: "", naam: anders.naam, kleur: anders.kleur } : undefined;
   const toont = nu ? (gekozen?.naam ?? "Iemand") : (anders?.naam ?? "");
   const kleur = huidig?.kleur === "jan" ? "border-jan/30 bg-jan-zacht text-jan" : huidig?.kleur === "sandra" ? "border-sandra/30 bg-sandra-zacht text-sandra" : toont ? "bg-secondary text-secondary-foreground" : "border-dashed border-let-op/60 bg-let-op-zacht text-let-op";
+  const rij = (keuze: Wiekeus) => (
+    <DropdownMenuItem key={keuze.waarde || "niemand"} className="min-h-10" onClick={() => (keuze.waarde === nu ? undefined : start(() => kies(keuze.waarde)))}>
+      {keuze.hub ? <Sparkles aria-hidden="true" /> : null}
+      <span className="flex-1">{keuze.naam}</span>
+      {keuze.waarde === nu ? <Check aria-hidden="true" /> : null}
+    </DropdownMenuItem>
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -53,6 +62,8 @@ export function Wiekeuze({
         {compact ? (
           nu === "samen" || (!nu && toont === "Samen") ? (
             <Users className="size-3.5" aria-hidden="true" />
+          ) : gekozen?.hub ? (
+            <Sparkles className="size-3.5" aria-hidden="true" />
           ) : (
             (toont.slice(0, 1).toUpperCase() || "?")
           )
@@ -63,16 +74,17 @@ export function Wiekeuze({
           </>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-40">
+      <DropdownMenuContent align="start" className={keuzes.some((keuze) => keuze.hub) ? "min-w-60" : "min-w-40"}>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{wat}</DropdownMenuLabel>
-          {keuzes.map((keuze) => (
-            <DropdownMenuItem key={keuze.waarde || "niemand"} className="min-h-10" onClick={() => (keuze.waarde === nu ? undefined : start(() => kies(keuze.waarde)))}>
-              <span className="flex-1">{keuze.naam}</span>
-              {keuze.waarde === nu ? <Check aria-hidden="true" /> : null}
-            </DropdownMenuItem>
-          ))}
+          {keuzes.filter((keuze) => !keuze.hub).map(rij)}
         </DropdownMenuGroup>
+        {keuzes.some((keuze) => keuze.hub) ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>{keuzes.filter((keuze) => keuze.hub).map(rij)}</DropdownMenuGroup>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { controleerCronSleutel } from "@/lib/cron";
+import { stuurHerinneringen } from "@/lib/gezin/hubwerk-opslag";
 import { laatHubBeginnen, verwerkGezinschat } from "@/lib/gezin/verwerken";
 
 export const runtime = "nodejs";
@@ -19,7 +20,12 @@ export async function GET(request: Request) {
   try {
     const gelezen = await verwerkGezinschat();
     const begonnen = await laatHubBeginnen();
-    return NextResponse.json({ ok: gelezen !== "mislukt", gelezen, begonnen });
+    // Wat de assistent zelf draagt: de herinneringen die nu moeten vertrekken.
+    const herinnerd = await stuurHerinneringen().catch((fout) => {
+      console.error("Gezin: de herinneringen versturen mislukt:", fout instanceof Error ? fout.message : fout);
+      return 0;
+    });
+    return NextResponse.json({ ok: gelezen !== "mislukt", gelezen, begonnen, herinnerd });
   } catch (fout) {
     const bericht = fout instanceof Error ? fout.message : "onbekende fout";
     console.error("Gezin: de gezinschat bijhouden mislukt:", bericht);

@@ -407,3 +407,67 @@ describe("wie rijdt en wat mee moet", () => {
     expect(kaartenTekst(ctx)).toContain("Jan rijdt · mee: zwemzak");
   });
 });
+
+describe("de assistent draagt zelf iets", () => {
+  const hubitem = (velden: Record<string, unknown> = {}) => item({ soort: "te_doen", titel: "Sandra herinneren aan het formulier", wanneer: weekdag("donderdag"), draagt: "hub", hubwerk: "herinneren", hubvoor: "Sandra", ...velden });
+
+  it("neemt een herinnering aan voor wie genoemd is", () => {
+    const [eerste] = gelezen(antwoord({ items: [hubitem()] })).items;
+    expect(eerste.gegevens.draagt_soort).toBe("hub");
+    expect(eerste.gegevens.draagt_persoon_id).toBeNull();
+    expect(eerste.gegevens.kenmerken?.hub).toEqual({ werk: "herinneren", voor: SANDRA.id, door: JAN.id, staat: "open" });
+  });
+
+  it("herinnert wie schrijft als er niemand genoemd is", () => {
+    const [eerste] = gelezen(antwoord({ items: [hubitem({ hubvoor: "" })] })).items;
+    expect((eerste.gegevens.kenmerken?.hub as { voor: string }).voor).toBe(JAN.id);
+  });
+
+  it("neemt geen herinnering aan zonder dag", () => {
+    const [eerste] = gelezen(antwoord({ items: [hubitem({ wanneer: GEEN })] })).items;
+    expect(eerste.gegevens.draagt_soort).toBeNull();
+    expect(eerste.gegevens.kenmerken?.hub).toBeUndefined();
+  });
+
+  it("neemt niets aan op vraag van een mail of van een foto zonder eigen woorden", () => {
+    const uitMail = gelezen(antwoord({ items: [hubitem()] }), context({ mail: { van: "school@voorbeeld.be", door: null } })).items[0];
+    expect(uitMail.gegevens.draagt_soort).toBeNull();
+    const uitFoto = gelezen(antwoord({ items: [hubitem()] }), context({ heeftTekst: false, fotos: 1 })).items[0];
+    expect(uitFoto.gegevens.draagt_soort).toBeNull();
+  });
+
+  it("weigert werk dat niet bestaat", () => {
+    const [eerste] = gelezen(antwoord({ items: [hubitem({ hubwerk: "kinderen ophalen" })] })).items;
+    expect(eerste.gegevens.draagt_soort).toBeNull();
+  });
+
+  const opvolg = kaart("k9", { soort: "te_doen", titel: "Antwoord van de school over de schoolreis", draagt_soort: "hub", kenmerken: { hub: { werk: "opvolgen", voor: JAN.id, door: JAN.id, staat: "open" } } });
+
+  it("zegt de AI welke kaarten de assistent opvolgt", () => {
+    expect(kaartenTekst(context({ kaarten: [{ kaart: opvolg, dingen: [] }] }))).toContain("de hub volgt dit op voor Jan");
+  });
+
+  it("herkent nieuws over iets dat de assistent opvolgt, en enkel dat", () => {
+    const ctx = context({ kaarten: [{ kaart: opvolg, dingen: [] }, { kaart: kaart("k2"), dingen: [] }] });
+    expect(gelezen(antwoord({ opgevolgd: ["K1", "K2", "K7"] }), ctx).opgevolgd).toEqual(["k9"]);
+  });
+
+  it("laat een verbetering die niets over de drager zegt de kaart bij de assistent", () => {
+    const ctx = context({ kaarten: [{ kaart: opvolg, dingen: [] }] });
+    const [eerste] = gelezen(antwoord({ items: [item({ soort: "te_doen", titel: "Antwoord van de school", wanneer: GEEN, verhouding: "vervangt", bestaand: "K1" })] }), ctx).items;
+    expect(eerste.gegevens.draagt_soort).toBe("hub");
+    expect((eerste.gegevens.kenmerken?.hub as { werk: string }).werk).toBe("opvolgen");
+  });
+
+  it("haalt het werk van de assistent weg als iemand anders de kaart neemt", () => {
+    const ctx = context({ kaarten: [{ kaart: opvolg, dingen: [] }] });
+    const [eerste] = gelezen(antwoord({ items: [item({ soort: "te_doen", titel: "Antwoord van de school", wanneer: GEEN, draagt: "Sandra", verhouding: "vervangt", bestaand: "K1" })] }), ctx).items;
+    expect(eerste.gegevens.draagt_soort).toBe("persoon");
+    expect(eerste.gegevens.kenmerken?.hub).toBeUndefined();
+  });
+
+  it("vraagt de AI het werk en voor wie", () => {
+    expect(LEESVORM.properties.items.items.required).toContain("hubwerk");
+    expect(LEESVORM.required).toContain("opgevolgd");
+  });
+});

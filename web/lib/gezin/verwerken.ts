@@ -33,7 +33,11 @@ import { vindBotsingen } from "./botsing";
 import { MAX_LINKS, leesLinks, type Ding, type Kaart, type Kaartlink } from "./geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "./geheugen-opslag";
 import { bewaarAntwoord, lijstGesprek, lijstTeVerwerken } from "./gesprek-opslag";
-import { meldHubAanSchrijver, meldHubInGesprek } from "./meteen-opslag";
+import { leesHubwerk, metHubwerk } from "./hubwerk";
+import { meldOpgevolgd, neemHubwerk, zoekHubkaart } from "./hubwerk-opslag";
+import { meldHubAanSchrijver, meldHubInGesprek, meldMeteen } from "./meteen-opslag";
+import { meldtekst } from "./meteen";
+import { pasKaartAan } from "./toewijzing-opslag";
 import { MAX_LEESPOGINGEN, STIL_SECONDEN, aangesproken, begintekst, beginpunten, gesprekstekst } from "./gezinschat";
 import { alsRegel, bewaarHubregel, eerderBegonnen, geefTerug, lijstGezinschat, sluitAf, type Chatregel } from "./gezinschat-opslag";
 import {
@@ -252,6 +256,7 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
       const erbij = alle.find((kaart) => kaart.id === id);
       if (erbij && !gekozen.some((kaart) => kaart.id === id)) gekozen.push(erbij);
     }
+    for (const erbij of opvolgkaarten(alle)) if (!gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
     const context: Context = {
       vandaag: dag,
       kijker: persoon,
@@ -280,7 +285,7 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
     let prive = bron.zichtbaar === "eigenaar" || uitkomst.enkelVoorMij;
     if (!prive && priveDoelen.size > 0) prive = true;
     const kaarten = uitkomst.items.map((item) => ({
-      kaart: { ...item.gegevens, zekerheid: item.zekerheid, staat: item.staat, citaat: item.citaat },
+      kaart: { ...(prive ? zonderHubAlsPrive(item.gegevens, kijker) : item.gegevens), zekerheid: item.zekerheid, staat: item.staat, citaat: item.citaat },
       dingen: item.dingen,
       vervangt: item.vervangt && (!prive || priveDoelen.has(item.vervangt)) ? item.vervangt : null,
     }));
@@ -308,6 +313,8 @@ export async function verwerkBron(bronId: string, opties: { metKaarten?: string[
       });
     }
     await bewaarAntwoord(kijker, bron.id, tekst, bewijs);
+    await meldOpgevolgd(uitkomst.opgevolgd, { gedeeld: !prive, eigenaar: kijker, soort: "bericht" });
+    await zoekNieuweVragenUit(nummers);
     // Enkel de schrijver hoort hiervan, en enkel als het gesprek intussen dicht is.
     await meldHubAanSchrijver((await leesHub()).De, kijker, { antwoord: tekst, botsingen: bewijs.botsingen, voorstel: Boolean(bewijs.voorstel) });
     return "verwerkt";
@@ -334,6 +341,92 @@ export async function herneemBerichten(): Promise<Hernomen> {
     if (uitkomst === "mislukt") verslag.mislukt += 1;
   }
   return verslag;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wat de assistent zelf draagt                                        */
+/* ------------------------------------------------------------------ */
+
+/** De kaarten die de assistent opvolgt: die gaan altijd mee naar de AI, zodat ze kan zeggen of er nieuws over is. */
+function opvolgkaarten(kaarten: Kaart[]): Kaart[] {
+  return kaarten.filter((kaart) => {
+    const hubwerk = kaart.draagt_soort === "hub" && kaart.staat === "actief" && !kaart.opgevolgd_door ? leesHubwerk(kaart.kenmerken) : null;
+    return hubwerk?.werk === "opvolgen" && hubwerk.staat === "open";
+  });
+}
+
+/**
+ * In een bericht dat enkel voor de schrijver is, draagt de assistent enkel
+ * een herinnering aan die schrijver zelf. Al de rest zou in het gezinsgesprek
+ * komen, en daar hoort het niet: dan draagt niemand de kaart.
+ */
+function zonderHubAlsPrive<T extends { draagt_soort: Kaart["draagt_soort"]; draagt_persoon_id: string | null; kenmerken?: Record<string, unknown> }>(gegevens: T, schrijver: string): T {
+  if (gegevens.draagt_soort !== "hub") return gegevens;
+  const hubwerk = leesHubwerk(gegevens.kenmerken);
+  if (hubwerk?.werk === "herinneren" && hubwerk.voor === schrijver) return gegevens;
+  return { ...gegevens, draagt_soort: null, draagt_persoon_id: null, kenmerken: metHubwerk(gegevens.kenmerken, null) };
+}
+
+/** Wat er net bijkwam en wat de assistent moet uitzoeken, zoekt hij meteen uit. */
+async function zoekNieuweVragenUit(nummers: string[]): Promise<void> {
+  for (const id of nummers) {
+    const rij = await zoekHubkaart(id).catch(() => null);
+    if (rij?.hubwerk.werk === "opzoeken") await laatHubOpzoeken(id);
+  }
+}
+
+const OPZOEK_SYSTEEM = `${CHAT_SYSTEEM}
+- Iemand uit het gezin gaf je iets om uit te zoeken. Antwoord in een paar zinnen met wat je weet uit het geheugen van het gezin. Weet je het niet, zeg dat dan gewoon: verzin niets.`;
+
+/**
+ * De assistent zoekt uit wat op een kaart staat die hij kreeg, in wat het
+ * gezin hem vertelde, en zet het antwoord in het gesprek. Lukt het niet (geen
+ * AI-dienst, een fout), dan zegt hij dat en draagt niemand de kaart nog: zo
+ * blijft ze niet ongemerkt bij hem liggen.
+ */
+export async function laatHubOpzoeken(kaartId: string): Promise<void> {
+  const rij = await zoekHubkaart(kaartId).catch(() => null);
+  if (!rij || rij.hubwerk.werk !== "opzoeken" || rij.prive) return;
+  const { kaart, hubwerk } = rij;
+  const personen = await lijstPersonen();
+  const hub = await leesHub();
+  const vrager = personen.find((persoon) => persoon.id === hubwerk.voor) ?? personen.find((persoon) => persoon.id === hubwerk.door);
+  if (!vrager) return;
+  try {
+    const [taken, dragers, alleDingen, alleKaarten] = await Promise.all([lijstTaken(), lijstDragers(), lijstDingen(vrager.id), lijstKaarten(vrager.id)]);
+    const prive = await priveKaarten(alleKaarten);
+    const dingen = alleDingen.filter((ding) => !ding.prive);
+    const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
+    const vraag = [kaart.titel, kaart.tekst].filter(Boolean).join(". ");
+    const gekozen = (await kiesKaarten(vrager.id, alleKaarten.filter((ander) => !prive.has(ander.id) && ander.id !== kaart.id), dingen, inhoud, vraag, [])).filter((ander) => !prive.has(ander.id));
+    const context: Context = { vandaag: vandaag(), kijker: vrager, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0 };
+    const antwoord = (
+      await vraagAi("chatten", {
+        systeem: metNaam(OPZOEK_SYSTEEM, hub),
+        berichten: [{ rol: "gebruiker", delen: bericht(`${geheugenblok(context)}\n\n${vrager.naam} vraagt je dit uit te zoeken:\n${vraag}`, []) }],
+        maxTokens: 1500,
+      })
+    ).tekst.trim();
+    if (!antwoord) throw new Error("De AI-dienst gaf een leeg antwoord.");
+    if (!(await neemHubwerk(kaart, hubwerk, { ...hubwerk, staat: "klaar" }))) return;
+    const regel = await bewaarHubregel({ soort: "antwoord", tekst: `Uitgezocht voor ${vrager.naam}, “${kaart.titel}”:\n${antwoord}`, gegevens: {}, bronId: null });
+    await meldMeteen(vrager.id, "eigen", meldtekst.eigen(hub.De, antwoord), { id: regel });
+  } catch (fout) {
+    if (!(fout instanceof AiFout)) console.error("Gezin: iets uitzoeken mislukt:", fout instanceof Error ? fout.message : fout);
+    // Eerlijk zijn over wat niet lukt: de kaart gaat terug, met de vraag wie ze neemt.
+    try {
+      const door = personen.find((persoon) => persoon.id === hubwerk.door) ?? vrager;
+      const nieuw = await pasKaartAan(door, kaart, { draagt: "" }, `${hub.De} kon dit niet uitzoeken.`);
+      await bewaarHubregel({
+        soort: "antwoord",
+        tekst: `${hub.De} kon “${kaart.titel}” nu niet uitzoeken. Wie neemt het?`,
+        gegevens: { punten: [{ kaart_id: nieuw, dag: kaart.wanneer ?? vandaag(), soort: "niemand", titel: kaart.titel }] },
+        bronId: null,
+      });
+    } catch (tweede) {
+      console.error("Gezin: een kaart teruggeven die de assistent niet kon afwerken mislukt:", tweede instanceof Error ? tweede.message : tweede);
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +492,7 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
     };
     const inhoud: Inhoudsding[] = dingen.map((ding) => ({ naam: ding.naam, soort: ding.soort, bijnamen: [...ding.bijnamen, ...ding.opgegaan] }));
     const gekozen = await zonderPrive(await kiesKaarten(kijker.id, await zonderPrive(alleKaarten), dingen, inhoud, tekst, []));
+    for (const erbij of await zonderPrive(opvolgkaarten(alleKaarten))) if (!gekozen.some((kaart) => kaart.id === erbij.id)) gekozen.push(erbij);
     const context: Context = { vandaag: dag, kijker, personen, taken, dragers, dingen: inhoud, kaarten: await metDingen(gekozen, dingen), heeftTekst: true, fotos: 0, gesprek: true };
 
     const gelezen = await vraagAi("lezen", {
@@ -440,6 +534,9 @@ export async function verwerkGezinschat(meteen = false, stilSeconden: number = S
       voorstel: uitkomst.voorstel ? { ...uitkomst.voorstel, staat: "open" } : null,
       botsingen: await zoekBotsingen(kijker.id, nummers, "", personen, dragers, dag, true),
     };
+
+    await meldOpgevolgd(uitkomst.opgevolgd, { gedeeld: true, eigenaar: null, soort: "bericht" });
+    await zoekNieuweVragenUit(nummers);
 
     // Vanaf hier is alles bewaard: een antwoord dat niet lukt, maakt dat niet ongedaan.
     let antwoord = "";
@@ -707,6 +804,8 @@ export async function verwerkMail(mailId: string): Promise<Mailuitkomst> {
     // Een nieuwsbrief waar niets in staat, is geen fout.
     const items = typeof uitkomst === "string" ? null : uitkomst.items.filter((item) => item.gegevens.soort !== "voorkeur");
     if (items === null && !/niets bruikbaars/.test(uitkomst as string)) throw new Error(uitkomst as string);
+
+    if (typeof uitkomst !== "string") await meldOpgevolgd(uitkomst.opgevolgd, { gedeeld: true, eigenaar: null, soort: "mail" });
 
     const kaarten = (items ?? []).map((item) => ({
       kaart: { ...item.gegevens, zekerheid: item.zekerheid, staat: item.staat, citaat: item.citaat },

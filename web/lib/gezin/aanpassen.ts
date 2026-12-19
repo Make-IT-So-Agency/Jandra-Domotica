@@ -42,14 +42,14 @@ export function veldenVan(kaart: Kaart, dingen: string[], personen: Persoon[]): 
     herhaling: kaart.herhaling ?? "",
     vervalt_op: kaart.vervalt_op ?? "",
     taak: kaart.taak_id ?? "",
-    draagt: kaart.draagt_soort === "samen" ? "samen" : kaart.draagt_soort === "persoon" ? (kaart.draagt_persoon_id ?? "") : "",
+    draagt: kaart.draagt_soort === "samen" ? "samen" : kaart.draagt_soort === "hub" ? "hub" : kaart.draagt_soort === "persoon" ? (kaart.draagt_persoon_id ?? "") : "",
     rijdt: extra.rijdt ?? "",
     mee: extra.mee.join(", "),
     dingen: dingen.join(", "),
   };
 }
 
-const naamVan = (waarde: string, personen: Persoon[]) => (waarde === "samen" ? "jullie samen" : (personen.find((persoon) => persoon.id === waarde)?.naam ?? ""));
+const naamVan = (waarde: string, personen: Persoon[]) => (waarde === "samen" ? "jullie samen" : waarde === "hub" ? "de hub" : (personen.find((persoon) => persoon.id === waarde)?.naam ?? ""));
 
 /** De zin die bij de nieuwe versie bewaard wordt: wie wat wijzigde. */
 export function redenVoor(veld: Aanpasveld, door: string, nieuw: Record<string, string>, personen: Persoon[]): string {
@@ -117,6 +117,8 @@ export function leesToewijzing(gegevens: unknown): Toewijzing | null {
 
 /** Of een toewijzing iemand anders treft dan wie ze deed: dan komt er een bericht in het gesprek. */
 export function treftAnder(draagt: string, door: string): boolean {
+  // Wat de assistent draagt, treft niemand: daar valt niets te aanvaarden of te weigeren.
+  if (draagt === "hub" || draagt.startsWith("hub:")) return false;
   return draagt === "samen" || (draagt !== "" && draagt !== door);
 }
 
