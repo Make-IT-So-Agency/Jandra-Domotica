@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Persoon } from "@/lib/gezin/afspraak";
 import { leesUitkomst, type Context } from "@/lib/gezin/begrijpen";
-import { leesKaartformulier, leesLinkveld, leesLinks, linkregels, linksVan, metVooraf, vindLinks, zonderLinks } from "@/lib/gezin/geheugen";
+import { dagKort, kortOnder, leesKaartformulier, leesLinkveld, leesLinks, linkregels, linksVan, metVooraf, vindLinks, zonderLinks } from "@/lib/gezin/geheugen";
 
 const BOL = "https://www.bol.com/be/nl/p/auto-organizer-met-uitklapbare-tafel-pu-leer-rugleuning/9300000123456789/";
 const KORT = "https://www.bol.com/be/nl/p/auto-organizer-met-uitklapbare-tafel-pu-leer-ru";
@@ -97,5 +97,28 @@ describe("wat de AI teruggeeft", () => {
   it("hangt de vele adressen uit een mail niet zomaar aan een kaart", () => {
     const [kaart] = lees([item()], context({ mail: { van: "winkel@voorbeeld.be", door: null }, brontekst: `Uitschrijven: https://voorbeeld.be/uit ${BOL}` }));
     expect(leesLinks(kaart.gegevens.kenmerken)).toEqual([]);
+  });
+});
+
+describe("de korte regel onder een titel", () => {
+  const kaart = (anders: Record<string, unknown> = {}) => ({ soort: "te_doen", titel: "x", tekst: "", wanneer: "2026-12-20", tijdstip: null, herhaling: null, vervalt_op: null, zekerheid: "afgeleid", staat: "actief", draagt_soort: "persoon", draagt_persoon_id: "p", kenmerken: {}, ...anders }) as never;
+
+  it("schrijft een dag kort", () => {
+    expect(dagKort("2026-12-19", "2026-12-19")).toBe("vandaag");
+    expect(dagKort("2026-12-20", "2026-12-19")).toBe("morgen");
+    expect(dagKort("2026-12-27", "2026-12-19")).toBe("zo 27 dec");
+    expect(dagKort("2027-01-07", "2026-12-19")).toBe("do 7 jan 2027");
+  });
+
+  it("zegt enkel wat nodig is om de kaart te plaatsen", () => {
+    expect(kortOnder(kaart(), [], "2026-12-19")).toBe("morgen");
+    expect(kortOnder(kaart({ wanneer: "2026-12-27", tijdstip: "14:00:00" }), [], "2026-12-19")).toBe("zo 27 dec 14:00");
+    expect(kortOnder(kaart({ soort: "weetje", wanneer: null }), [], "2026-12-19")).toBe("weetje");
+    expect(kortOnder(kaart({ soort: "ritme", herhaling: "wekelijks", wanneer: "2026-12-22" }), [], "2026-12-19")).toBe("ritme · elke week · vanaf di 22 dec");
+  });
+
+  it("meldt enkel twijfel die ertoe doet", () => {
+    expect(kortOnder(kaart({ zekerheid: "gegokt", staat: "te_bekijken" }), [], "2026-12-19")).toBe("morgen · onzeker · te bekijken");
+    expect(kortOnder(kaart({ kenmerken: { mee: ["zwemzak"] } }), [], "2026-12-19")).toBe("morgen · mee: zwemzak");
   });
 });

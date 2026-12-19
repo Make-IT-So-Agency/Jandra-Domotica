@@ -17,7 +17,7 @@ import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
 import { MAX_BERICHT, verwerking, type Bewijs } from "@/lib/gezin/begrijpen";
 import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, linksVan, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, kortOnder, linksVan, type Kaart } from "@/lib/gezin/geheugen";
 import { kaartenMetNummers, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
@@ -149,13 +149,14 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       titel={rij.titel}
       href={`${GEHEUGEN}/kaart/${rij.id}`}
       links={linksVan(rij)}
-      onder={[opties.extra, ondertitel(rij, personen, dag, hub.De), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
-      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} compact />}
+      wieOnder
+      onder={[kortOnder(rij, personen, dag), opties.extra, prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
+      wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} />}
       menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
     />
   );
-  /** De lijst rond zulke rijen: één vak met dunne lijnen ertussen. */
-  const rijen = (inhoud: React.ReactNode) => <ul className="rounded-xl border bg-vlak pr-1 pl-3">{inhoud}</ul>;
+  /** De lijst rond zulke rijen: geen eigen kader in de ballon, enkel dunne lijnen ertussen. */
+  const rijen = (inhoud: React.ReactNode) => <ul className="-mr-2 flex flex-col">{inhoud}</ul>;
 
   const hulp = "text-xs text-muted-foreground";
   const rond = "grid size-9 shrink-0 place-items-center rounded-full border bg-vlak outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -259,12 +260,13 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       <Ballon key={`g-${regel.id}`} kant="ander" naam={hub.De} kleur="assistent" tijd={uur(regel.created_at)}>
         {regel.tekst ? tekst(regel.tekst, /\n+/) : null}
         {niemand.length > 0 ? (
-          <Kaartlijst>
+          <Kaartlijst plat>
             {niemand.map((punt) => {
               const rij = kaart.get(punt.kaart_id);
               return (
                 <Kaartrij
                   key={`${punt.kaart_id}-${punt.dag}`}
+                  plat
                   titel={punt.titel}
                   onder={punt.genomen ? `${punt.genomen} neemt dit.` : undefined}
                   knoppen={
@@ -407,9 +409,9 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         {dubbels.length > 0 ? (
           <>
             <Ballonkop>Dat wist ik al</Ballonkop>
-            <Kaartlijst>
+            <Kaartlijst plat>
               {dubbels.map((rij) => (
-                <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={ondertitel(rij, personen, dag, hub.De)} />
+                <Kaartrij plat key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={kortOnder(rij, personen, dag)} />
               ))}
             </Kaartlijst>
           </>

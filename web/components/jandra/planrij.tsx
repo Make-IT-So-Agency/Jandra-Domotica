@@ -20,6 +20,7 @@ export function Planrij({
   zonderVink,
   loopt,
   links = [],
+  wieOnder,
 }: {
   /** Het rondje links. Zonder: een puntje, voor iets waar wie kijkt niets aan moet doen. */
   vink?: ReactNode;
@@ -36,10 +37,12 @@ export function Planrij({
   loopt?: boolean;
   /** Links bij de kaart: elk een knopje onder de titel, dat in een nieuw tabblad opent. */
   links?: { url: string; tekst: string }[];
+  /** Zet wie het draagt onder de titel in plaats van ernaast: de titel krijgt dan de volle breedte. */
+  wieOnder?: boolean;
 }) {
-  const naam = cn("font-heading text-[0.95rem] leading-tight font-medium", loopt ? "line-clamp-2" : "block truncate", klaar && "text-muted-foreground line-through");
+  const naam = cn("font-heading text-[0.95rem] leading-tight font-medium", wieOnder ? "line-clamp-3" : loopt ? "line-clamp-2" : "block truncate", klaar && "text-muted-foreground line-through");
   return (
-    <li className="flex min-h-12 items-center gap-1 border-b py-0.5 last:border-b-0">
+    <li className={cn("flex min-h-12 gap-1 border-b last:border-b-0", wieOnder ? "items-start py-2 first:pt-0 last:pb-0" : "items-center py-0.5")}>
       {vink ??
         (zonderVink ? null : (
           <span className="grid size-10 shrink-0 place-items-center" aria-hidden="true">
@@ -55,7 +58,15 @@ export function Planrij({
         ) : (
           <span className={naam}>{titel}</span>
         )}
-        {onder ? <p className={cn("text-xs text-muted-foreground", loopt ? "line-clamp-2" : "truncate")}>{onder}</p> : null}
+        {wieOnder ? (
+          <div className="mt-1 flex min-w-0 items-center gap-2">
+            {wie}
+            {/* Geen "nowrap": in een ballon zou één lange regel de hele ballon breder duwen dan het scherm. */}
+            {onder ? <p className="line-clamp-2 min-w-0 text-xs text-muted-foreground">{onder}</p> : null}
+          </div>
+        ) : onder ? (
+          <p className={cn("text-xs text-muted-foreground", loopt ? "line-clamp-2" : "truncate")}>{onder}</p>
+        ) : null}
         {links.length > 0 ? (
           <div className="mt-1 mb-0.5 flex flex-wrap gap-1.5">
             {links.map((link) => (
@@ -74,7 +85,7 @@ export function Planrij({
           </div>
         ) : null}
       </div>
-      {wie}
+      {wieOnder ? null : wie}
       {menu}
     </li>
   );
