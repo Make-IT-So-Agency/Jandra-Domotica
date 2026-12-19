@@ -13,6 +13,7 @@ import { Persoonsteken, type Tekenkleur } from "./persoonsteken";
 export function Ballon({
   id,
   citaat,
+  reacties,
   kant,
   naam,
   kleur,
@@ -28,6 +29,8 @@ export function Ballon({
   id?: string;
   /** Het bericht waarop dit een antwoord is, bovenaan in de ballon. */
   citaat?: ReactNode;
+  /** De emoji waarmee op dit bericht gereageerd is: een rijtje dat net over de onderrand van de ballon hangt. */
+  reacties?: ReactNode;
   kant: "ik" | "ander";
   naam?: string;
   kleur?: Tekenkleur | null;
@@ -66,6 +69,7 @@ export function Ballon({
           {citaat ? <div className="mt-0.5 mb-1.5 flex">{citaat}</div> : null}
           <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">{children}</div>
         </div>
+        {reacties ? <div className="relative z-10 -mt-2.5 px-2">{reacties}</div> : null}
         <div className={cn("flex min-h-5 items-center gap-2 px-1 text-xs text-muted-foreground", ik && "flex-row-reverse")}>
           <span className="flex items-center gap-1">
             {prive ? <Lock className="size-3" aria-hidden="true" /> : null}

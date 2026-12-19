@@ -23,6 +23,8 @@ import { GEHEUGEN, dagblok, dagblokTekst, kortOnder, linksVan, onderNaastBlok, t
 import { kaartenMetNummers, priveKaarten, voorgangers } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
+import { groepeer, groepstekst } from "@/lib/gezin/berichtreacties";
+import { lijstReacties } from "@/lib/gezin/berichtreacties-opslag";
 import { citaattekst, spreektAanMetAntwoord, type Doel } from "@/lib/gezin/citaat";
 import { zoekDoelen } from "@/lib/gezin/citaat-opslag";
 import { lijstGezinschat, lijstVragen, markeerGelezen, type Chatregel } from "@/lib/gezin/gezinschat-opslag";
@@ -41,8 +43,9 @@ import { Invoer } from "./invoer";
 import { Kaartmenu } from "./kaartmenu";
 import { Lade } from "./lade";
 import { Rijmenu } from "./planning/rijmenu";
+import { Reactieknop } from "./reactieknop";
 import { beantwoordToewijzingActie } from "./kaart-acties";
-import { maakPriveActie } from "./stroom-acties";
+import { reageerOpBerichtActie, maakPriveActie } from "./stroom-acties";
 import { antwoordVraagActie, bergVraagOpActie, reageerActie } from "./vandaag/acties";
 import { Teller } from "./vandaag/teller";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
@@ -84,6 +87,8 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   // De berichten waarop geantwoord is: uit het gezinsgesprek, of uit het eigen gesprek van wie kijkt. Wat hier niet uitkomt, is gewist of niet voor jou.
   const doelen = await zoekDoelen(ik, [...gezin, ...eigen].map((regel) => regel.antwoord_op)).catch(() => new Map<string, Doel>());
   const inStroom = new Set(stroom.map((rij) => rij.regel.id));
+  // De emoji waarmee op berichten in het gezinsgesprek gereageerd is.
+  const reacties = await lijstReacties(gezin.map((regel) => regel.id)).catch(() => []);
 
   const nummers = [
     ...gezin.flatMap((regel) => [...regel.bewijs.kaarten.map((kaart) => kaart.id), ...regel.bewijs.vergeten, ...regel.punten.map((punt) => punt.kaart_id)]),
@@ -274,6 +279,39 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   );
   const GEDEELD = { prive: false, eigen: false };
 
+  /* ---------------- reageren met een emoji ---------------- */
+
+  /** Het rijtje emoji onder een ballon. Een tik op een emoji zet dezelfde reactie, of haalt de jouwe weg. */
+  const reactiesVan = (bericht: string) => {
+    const groepen = groepeer(reacties.filter((reactie) => reactie.bericht_id === bericht), ik, naam);
+    if (groepen.length === 0) return undefined;
+    return (
+      <ul className="flex flex-wrap gap-1" aria-label="Reacties op dit bericht">
+        {groepen.map((groep) => (
+          <li key={groep.emoji}>
+            <form action={reageerOpBerichtActie}>
+              <input type="hidden" name="bericht" value={bericht} />
+              <input type="hidden" name="emoji" value={groep.emoji} />
+              <button
+                type="submit"
+                className={cn(
+                  "inline-flex h-7 min-w-9 items-center justify-center gap-1 rounded-full border bg-card px-2 text-sm leading-none shadow-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+                  groep.vanMij && "border-primary/60 bg-secondary",
+                )}
+                aria-label={`${groepstekst(groep)}. ${groep.vanMij ? "Tik om je reactie weg te halen." : "Tik om ook zo te reageren."}`}
+                title={groepstekst(groep)}
+              >
+                <span aria-hidden="true">{groep.emoji}</span>
+                {groep.aantal > 1 ? <span className="text-xs font-bold text-muted-foreground">{groep.aantal}</span> : null}
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  const mijnEmoji = (bericht: string) => reacties.find((reactie) => reactie.bericht_id === bericht && reactie.persoon_id === ik)?.emoji ?? null;
+
   /* ---------------- het gezinsgesprek ---------------- */
 
   const gezinsbericht = (regel: Chatregel) => {
@@ -285,6 +323,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         key={`g-${regel.id}`}
         id={`b-${regel.id}`}
         citaat={citaatVan(regel)}
+        reacties={reactiesVan(regel.id)}
         kant={vanMij ? "ik" : "ander"}
         naam={naam(regel.persoon_id)}
         kleur={kleur(regel.persoon_id)}
@@ -292,10 +331,14 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         noot={leest || undefined}
         acties={
           !vanMij ? (
-            antwoordknop(regel.id, "gebruiker", regel.persoon_id, regel.tekst, [], GEDEELD)
+            <>
+              {antwoordknop(regel.id, "gebruiker", regel.persoon_id, regel.tekst, [], GEDEELD)}
+              <Reactieknop bericht={regel.id} mijn={mijnEmoji(regel.id)} kant="ander" />
+            </>
           ) : (
             <>
               {antwoordknop(regel.id, "gebruiker", regel.persoon_id, regel.tekst, [], GEDEELD)}
+              <Reactieknop bericht={regel.id} mijn={mijnEmoji(regel.id)} kant="ik" />
               <form action={maakPriveActie}>
                 <input type="hidden" name="id" value={regel.id} />
                 <Icoonknop type="submit" wat="Maak privé: haalt het weg bij de ander">
@@ -335,7 +378,13 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
         tijd={uur(regel.created_at)}
         naast={wat.naast}
         rechts={wat.rechts}
-        acties={antwoordknop(regel.id, "hub", null, regel.tekst, regel.bewijs.kaarten.map((rij) => rij.id), GEDEELD)}
+        reacties={reactiesVan(regel.id)}
+        acties={
+          <>
+            {antwoordknop(regel.id, "hub", null, regel.tekst, regel.bewijs.kaarten.map((rij) => rij.id), GEDEELD)}
+            <Reactieknop bericht={regel.id} mijn={mijnEmoji(regel.id)} kant="ander" />
+          </>
+        }
       >
         {regel.tekst ? tekst(regel.tekst, /\n+/) : null}
         {niemand.length > 0 ? (

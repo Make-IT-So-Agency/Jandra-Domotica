@@ -7,6 +7,8 @@ import { after } from "next/server";
 import { genoemd } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { MAX_BERICHT } from "@/lib/gezin/begrijpen";
+import { leesEmoji } from "@/lib/gezin/berichtreacties";
+import { reageerOpBericht } from "@/lib/gezin/berichtreacties-opslag";
 import { leesBijlageIds } from "@/lib/gezin/bijlagen";
 import { antwoordregels, citaattekst, gemeldeSchrijver, leesAntwoordOp, spreektAanMetAntwoord } from "@/lib/gezin/citaat";
 import { zoekDoelen } from "@/lib/gezin/citaat-opslag";
@@ -139,4 +141,26 @@ export async function maakPriveActie(formulier: FormData): Promise<void> {
     after(() => verwerkBron(bronId));
   }
   terug("goed", "Dit is nu enkel voor jou. Wat de ander al las of als melding kreeg, kan de hub niet terugnemen.");
+}
+
+/**
+ * Met een emoji reageren op een bericht in het gezinsgesprek. Dezelfde emoji
+ * nog eens haalt je reactie weg. Wie het bericht schreef, krijgt een melding
+ * als er een reactie bijkomt; de assistent doet er niets mee.
+ */
+export async function reageerOpBerichtActie(formulier: FormData): Promise<void> {
+  const { persoon } = await vereistGezinslid();
+  const emoji = leesEmoji(formulier.get("emoji"));
+  if (!emoji) return;
+  try {
+    const uitkomst = await reageerOpBericht(persoon.id, String(formulier.get("bericht") ?? ""), emoji);
+    if (uitkomst?.emoji && uitkomst.schrijver && uitkomst.schrijver !== persoon.id) {
+      const { schrijver, tekst } = uitkomst;
+      const gezet = uitkomst.emoji;
+      after(() => meldMeteen(schrijver, "reactie", meldtekst.emoji(persoon.naam, gezet, citaattekst(tekst)), { id: String(formulier.get("bericht")) }));
+    }
+  } catch (fout) {
+    console.error("Gezin: reageren op een bericht mislukt:", fout instanceof Error ? fout.message : fout);
+  }
+  revalidatePath("/gezin", "layout");
 }
