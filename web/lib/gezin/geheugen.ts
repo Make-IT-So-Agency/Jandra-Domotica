@@ -349,6 +349,36 @@ export function extraTekst(kaart: Pick<Kaart, "kenmerken">, personen: Persoon[])
   return [rijdt ? `${rijdt} rijdt` : "", extra.mee.length > 0 ? `mee: ${extra.mee.join(", ")}` : ""].filter(Boolean).join(" · ");
 }
 
+/** Een dag in het kort: "vandaag", "morgen", of "zo 20 dec" (met het jaar erbij als het een ander jaar is). */
+export function dagKort(dag: string, vandaag: string): string {
+  if (dag === vandaag) return "vandaag";
+  const [jaar, maand, nummer] = dag.split("-").map(Number);
+  const dit = Date.UTC(jaar, maand - 1, nummer);
+  const [j, m, n] = vandaag.split("-").map(Number);
+  if (dit - Date.UTC(j, m - 1, n) === 86_400_000) return "morgen";
+  return `${WEEKDAGEN[new Date(dit).getUTCDay()].slice(0, 2)} ${nummer} ${MAANDEN[maand - 1].slice(0, 3)}${jaar === j ? "" : ` ${jaar}`}`;
+}
+
+/**
+ * De regel onder de titel waar weinig plaats is, zoals in het gesprek: enkel
+ * wat je nodig hebt om de kaart te plaatsen. Wie het draagt staat er niet in:
+ * dat toont het knopje ernaast. "Te doen" en "gebeurtenis" evenmin: de dag
+ * zegt genoeg.
+ */
+export function kortOnder(kaart: Kaart, personen: Persoon[], vandaag: string): string {
+  const delen: string[] = [];
+  if (kaart.soort !== "te_doen" && kaart.soort !== "gebeurtenis") delen.push(KAARTSOORTNAMEN[kaart.soort].toLowerCase());
+  if (kaart.herhaling) delen.push(HERHALINGNAMEN[kaart.herhaling]);
+  if (kaart.wanneer) delen.push(`${kaart.herhaling ? "vanaf " : ""}${dagKort(kaart.wanneer, vandaag)}${kaart.tijdstip ? ` ${kaart.tijdstip.slice(0, 5)}` : ""}`);
+  const extra = extraTekst(kaart, personen);
+  if (extra) delen.push(extra);
+  if (kaart.vervalt_op) delen.push(`vervalt ${dagKort(kaart.vervalt_op, vandaag)}`);
+  if (kaart.zekerheid === "gegokt") delen.push("onzeker");
+  if (kaart.staat === "voorgesteld") delen.push("voorgesteld");
+  if (kaart.staat === "te_bekijken") delen.push("te bekijken");
+  return delen.join(" · ");
+}
+
 /** De regel onder de titel in een lijst: soort, wanneer, wie, en wat opvalt. */
 export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string, hubnaam: string = HUBDRAGER): string {
   const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen, hubnaam), extraTekst(kaart, personen)];
