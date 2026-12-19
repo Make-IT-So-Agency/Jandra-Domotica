@@ -1,4 +1,4 @@
-import { CircleDashed, ExternalLink, Heart, Lightbulb, Repeat } from "lucide-react";
+import { CircleDashed, ExternalLink, Heart, Lightbulb, Repeat, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -52,7 +52,10 @@ export function Kaartregel({
   links = [],
   wie,
   menu,
+  vink,
 }: {
+  /** Het rondje om af te vinken, helemaal links: enkel in een lijst van wat je zelf nog moet doen. */
+  vink?: ReactNode;
   blok: ReactNode;
   titel: string;
   href?: string;
@@ -67,6 +70,7 @@ export function Kaartregel({
   const naam = "font-heading text-[0.95rem] leading-tight font-medium line-clamp-3";
   return (
     <li className="flex items-start gap-2 border-b py-2 first:pt-1 last:border-b-0 last:pb-0">
+      {vink}
       {blok}
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
         {href ? (
@@ -115,5 +119,30 @@ export function Telteken({ teken, aantal, uitleg }: { teken: ReactNode; aantal: 
       </summary>
       <p className="absolute top-full left-0 z-10 mt-1 w-max max-w-56 rounded-lg border bg-popover px-2.5 py-1.5 text-xs font-normal text-popover-foreground shadow-md">{uitleg}</p>
     </details>
+  );
+}
+
+/**
+ * Wie een kaart draagt, als rondje dat je enkel leest: de letter in de kleur
+ * van de persoon, twee figuurtjes voor samen, het sterretje voor de assistent
+ * en een vraagteken als niemand het draagt. Voor lange lijsten, waar een knop
+ * per rij te zwaar is; kiezen doe je op de kaart zelf.
+ */
+export function Dragerteken({ soort, naam, kleur }: { soort: "persoon" | "samen" | "hub" | "niemand"; naam: string; kleur?: "jan" | "sandra" | null }) {
+  const klasse =
+    soort === "hub"
+      ? "bg-primary text-primary-foreground"
+      : soort === "niemand"
+        ? "border border-dashed border-let-op/60 bg-let-op-zacht text-let-op"
+        : kleur === "jan"
+          ? "border border-jan/30 bg-jan-zacht text-jan"
+          : kleur === "sandra"
+            ? "border border-sandra/30 bg-sandra-zacht text-sandra"
+            : "bg-secondary text-secondary-foreground";
+  return (
+    <span title={soort === "niemand" ? "Niemand draagt dit nog" : `${naam} draagt dit`} className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full font-heading text-xs font-bold", klasse)}>
+      <span className="sr-only">{soort === "niemand" ? "Niemand draagt dit nog" : `${naam} draagt dit`}</span>
+      <span aria-hidden="true">{soort === "hub" ? <Sparkles className="size-3.5" /> : soort === "samen" ? <Users className="size-3.5" /> : soort === "niemand" ? "?" : naam.slice(0, 1).toUpperCase()}</span>
+    </span>
   );
 }

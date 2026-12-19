@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { vandaag } from "@/lib/gezin/afspraak";
 import { nazichtTekst } from "@/lib/gezin/bijlagen";
 import { laatsteNazicht } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, KAARTSOORTEN, KAARTSOORTFILTERS, isKaartsoort, ondertitel } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, KAARTSOORTEN, KAARTSOORTFILTERS, isKaartsoort } from "@/lib/gezin/geheugen";
 import { lijstDingen, lijstKaarten, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen, lijstTaken } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
@@ -22,6 +22,8 @@ import { Fotoveld } from "./fotoveld";
 import { Kaartvelden } from "./kaartvelden";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { noem } from "@/lib/gezin/assistent";
+
+import { Geheugenrij } from "./geheugenrij";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Geheugen" };
@@ -99,11 +101,11 @@ export default async function Geheugenpagina({
             leeg(zoek ? `Niets gevonden voor “${zoek}”.` : "Hier staat nog niets. Voeg hieronder iets toe.")
           ) : (
             <div aria-label="Kaarten">
-              <Kaartlijst plat>
+              <ul className="flex flex-col">
                 {kaarten.map((kaart) => (
-                  <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag, hub.De)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
+                  <Geheugenrij key={kaart.id} kaart={kaart} personen={personen} vandaag={dag} hubnaam={hub.De} prive={prive.has(kaart.id)} />
                 ))}
-              </Kaartlijst>
+              </ul>
             </div>
           )}
         </Paneel>

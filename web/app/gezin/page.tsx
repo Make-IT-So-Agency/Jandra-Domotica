@@ -9,7 +9,7 @@ import { Icoonknop } from "@/components/jandra/icoonknop";
 import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
 import { Dagblok, Kaartregel, Telteken } from "@/components/jandra/kaartregel";
 import { Melding } from "@/components/jandra/melding";
-import { Planrij, Vinkrondje } from "@/components/jandra/planrij";
+import { Vinkrondje } from "@/components/jandra/planrij";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { magWeigeren, verschilKort } from "@/lib/gezin/aanpassen";
@@ -140,8 +140,6 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
   const aantalOpen = openPunten.length + aanMij.length + beantwoordeVragen.length;
 
   const kleur = (id: string | null) => personen.find((persoon) => persoon.id === id)?.kleur ?? null;
-  /** Het knopje met wie een kaart draagt: tik en kies iemand anders. */
-  const drager = (rij: Kaart) => <Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} />;
   const tekst = (inhoud: string, per: RegExp) => hernoem(inhoud, hub).split(per).map((alinea, index) => <p key={index}>{alinea}</p>);
 
   /** Wat er aan een bijgewerkte kaart veranderde, kort; leeg als ze nieuw is of er niets te zeggen valt. */
@@ -463,12 +461,11 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
 
   /* ---------------- wat open staat ---------------- */
 
-  const taaknaam = new Map(taken.map((taak) => [taak.id, taak.naam]));
-  const wanneerVan = (persoonLijst: Persoon[], rij: (typeof openSignalen)[number]) => {
+  /** De regel onder een open punt: wat het blokje ervoor niet al zegt. */
+  const wanneerVan = (rij: (typeof openSignalen)[number]) => {
     const { signaal, kaart: bijKaart } = rij;
-    // Kort: "te doen" spreekt in deze lijst vanzelf, en van de taak volstaat de naam zonder wat tussen haakjes staat.
-    const taak = bijKaart?.taak_id ? (taaknaam.get(bijKaart.taak_id) ?? "").split(" (")[0] : "";
-    return [signaal.soort === "te_doen" ? "" : SIGNAALNAMEN[signaal.soort], bijKaart?.wanneer ? wanneerKort(signaal.dag, dag) : "", bijKaart?.tijdstip?.slice(0, 5) ?? "", taak].filter(Boolean).join(" · ");
+    // "Te doen" en "gebeurtenis" spreken in deze lijst vanzelf; de dag en de drager staan in het blokje en het rondje.
+    return [signaal.soort === "te_doen" || signaal.soort === "gebeurtenis" ? "" : SIGNAALNAMEN[signaal.soort], wanneerKort(signaal.dag, dag) === "te laat" ? "te laat" : "", bijKaart ? onderNaastBlok(bijKaart, personen, dag) : ""].filter(Boolean).join(" · ");
   };
 
   // Het gesprek, met een streep waar een nieuwe dag begint.
@@ -531,14 +528,15 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
               const zien = rij.signaal.soort === "gebeurtenis" || rij.signaal.soort === "afspraak" || rij.signaal.soort === "te_bekijken";
               const titel = rij.kaart ? rij.kaart.titel : hernoem(rij.signaal.tekst, hub);
               return (
-                <Planrij
+                <Kaartregel
                   key={rij.signaal.id}
                   titel={titel}
                   href={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined}
                   links={rij.kaart ? linksVan(rij.kaart) : undefined}
-                  onder={wanneerVan(personen, rij) || undefined}
+                  blok={rij.kaart ? <Dagblok blok={dagblok(rij.kaart, dag)} tekst={dagblokTekst(dagblok(rij.kaart, dag), rij.kaart)} /> : null}
+                  onder={wanneerVan(rij) || undefined}
                   vink={
-                    <form action={reageerActie} className="shrink-0">
+                    <form action={reageerActie} className="-ml-2 shrink-0">
                       <input type="hidden" name="naar" value="stroom" />
                       {signalen.map((id) => (
                         <input key={id} type="hidden" name="signaal" value={id} />
