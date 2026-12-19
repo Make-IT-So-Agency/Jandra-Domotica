@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
@@ -14,6 +15,8 @@ import { ROLNAMEN, magBouwZien } from "@/lib/rollen";
 import { huidigeGebruiker } from "@/lib/toegang";
 
 import "./stijl.css";
+import { Weergavekeuze } from "@/components/jandra/weergavekeuze";
+import { WEERGAVE_COOKIE, leesWeergave, themaVan } from "@/lib/weergave";
 
 // Bricolage Grotesque voor titels, namen en grote getallen, met de optische
 // maat mee zodat de browser per grootte de juiste vorm kiest. Atkinson
@@ -51,6 +54,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Kan mislukken als de databank onbereikbaar is; het menu mag daar niet de
   // hele app voor onderuit halen.
   const gebruiker = await huidigeGebruiker().catch(() => null);
+  // Licht of donker: wat op dit toestel gekozen is, anders volgt de stijl het toestel zelf.
+  const weergave = leesWeergave((await cookies()).get(WEERGAVE_COOKIE)?.value);
   // De actieve huizen onder Vastgoed: enkel het nummer, de naam en het soort gaan naar de browser.
   const huizen =
     gebruiker && magBouwZien(gebruiker)
@@ -58,7 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       : [];
 
   return (
-    <html lang="nl" className={`${titelletter.variable} ${tekstletter.variable}`}>
+    <html lang="nl" data-theme={themaVan(weergave)} className={`${titelletter.variable} ${tekstletter.variable}`}>
       {/* Heel de app is met de bouwstenen gemaakt: de klasse ui geeft elk element een schone start (zie stijl.css). */}
       <body className="ui">
         {/* useSearchParams vraagt een Suspense-grens. */}
@@ -70,6 +75,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             menu={menuVoor(gebruiker, huizen)}
             wie={gebruiker.email}
             rol={ROLNAMEN[gebruiker.rol]}
+            weergave={<Weergavekeuze key="weergave" nu={weergave} />}
             afmelden={
               // Een element van de server in een clientcomponent: zonder key klaagt React in ontwikkeling.
               <form

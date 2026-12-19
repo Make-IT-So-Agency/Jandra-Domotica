@@ -147,8 +147,9 @@ body {
   --reeks-overig: #6b7280;
 }
 
+/* Donker volgt het toestel, tenzij data-theme op <html> iets anders zegt: dezelfde regel als hierboven. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --reeks-1: #3987e5;
     --reeks-2: #d95926;
     --reeks-3: #199e70;
@@ -156,6 +157,15 @@ body {
     --reeks-5: #d55181;
     --reeks-overig: #9ca3af;
   }
+}
+
+:root[data-theme="dark"] {
+  --reeks-1: #3987e5;
+  --reeks-2: #d95926;
+  --reeks-3: #199e70;
+  --reeks-4: #c98500;
+  --reeks-5: #d55181;
+  --reeks-overig: #9ca3af;
 }
 
 /* =========================================================================

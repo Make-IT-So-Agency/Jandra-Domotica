@@ -38,12 +38,15 @@ export function Zijmenu({
   menu,
   wie,
   rol,
+  weergave,
   afmelden,
   children,
 }: {
   menu: Menumodule[];
   wie: string;
   rol: string;
+  /** De knopjes voor licht, donker of zoals het toestel. */
+  weergave?: ReactNode;
   afmelden: ReactNode;
   children: ReactNode;
 }) {
@@ -236,6 +239,7 @@ export function Zijmenu({
             {wie}
             <span> · {rol}</span>
           </span>
+          {weergave}
           {afmelden}
         </div>
       </aside>
