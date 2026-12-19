@@ -15,7 +15,7 @@ import { bezetVan, lijstKoppelingen, zoekKoppeling } from "@/lib/gezin/agenda-op
 import { hernoem, noem } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { leesHubwerk } from "@/lib/gezin/hubwerk";
-import { GEHEUGEN, extraTekst } from "@/lib/gezin/geheugen";
+import { linksVan, GEHEUGEN, extraTekst } from "@/lib/gezin/geheugen";
 import { lijstKaarten } from "@/lib/gezin/geheugen-opslag";
 import { ANTWOORDNAMEN, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
 import { lijstVragen, ongelezen } from "@/lib/gezin/gezinschat-opslag";
@@ -129,6 +129,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
         key={regel.sleutel}
         titel={kaart ? kaart.titel : hernoem(regel.titel, hub)}
         href={kaart ? `${GEHEUGEN}/kaart/${kaart.id}` : undefined}
+        links={kaart ? linksVan(kaart) : undefined}
         uur={kaart?.tijdstip?.slice(0, 5)}
         klaar={regel.klaar}
         onder={
@@ -184,6 +185,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
       key={signaal.id}
       titel={kaart.titel}
       href={`${GEHEUGEN}/kaart/${kaart.id}`}
+      links={linksVan(kaart)}
       onder={signaal.reactie ? `${naam(voor)}: ${REACTIENAMEN[signaal.reactie].toLowerCase()}` : `staat sinds ${dagTekst(signaal.tonen_vanaf)} bij ${naam(voor)}`}
       wie={<Dragerknop kaart={kaart} personen={personen} naar="vandaag" hubnaam={hub.De} compact />}
     />
@@ -400,6 +402,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
                         key={`${item.kaart.id}-${item.dag}`}
                         titel={item.kaart.titel}
                         href={`${GEHEUGEN}/kaart/${item.kaart.id}`}
+                        links={linksVan(item.kaart)}
                         onder={`${dagnaam(item.dag)} · ${item.samen ? "samen gedragen" : "niemand draagt het"}`}
                         wie={<Dragerknop kaart={item.kaart} personen={personen} naar="vandaag" hubnaam={hub.De} compact anders={item.drager ? { naam: item.drager } : undefined} />}
                       />

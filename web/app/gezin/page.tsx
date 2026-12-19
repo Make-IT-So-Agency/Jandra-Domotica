@@ -17,7 +17,7 @@ import { heeftSleutel } from "@/lib/gezin/ai/dienst";
 import { lijstInstellingen } from "@/lib/gezin/ai/opslag";
 import { MAX_BERICHT, verwerking, type Bewijs } from "@/lib/gezin/begrijpen";
 import { fotosVan } from "@/lib/gezin/bijlagen-opslag";
-import { GEHEUGEN, leesLinks, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, linksVan, ondertitel, type Kaart } from "@/lib/gezin/geheugen";
 import { kaartenMetNummers, priveKaarten } from "@/lib/gezin/geheugen-opslag";
 import { lijstGesprek, type Gespreksregel } from "@/lib/gezin/gesprek-opslag";
 import { ANTWOORDNAMEN, aangesproken, vraagstand, vraagzin } from "@/lib/gezin/gezinschat";
@@ -148,6 +148,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       loopt
       titel={rij.titel}
       href={`${GEHEUGEN}/kaart/${rij.id}`}
+      links={linksVan(rij)}
       onder={[opties.extra, ondertitel(rij, personen, dag, hub.De), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
       wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} compact />}
       menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
@@ -501,6 +502,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
                   key={rij.signaal.id}
                   titel={titel}
                   href={rij.kaart ? `${GEHEUGEN}/kaart/${rij.kaart.id}` : undefined}
+                  links={rij.kaart ? linksVan(rij.kaart) : undefined}
                   onder={wanneerVan(personen, rij) || undefined}
                   vink={
                     <form action={reageerActie} className="shrink-0">
