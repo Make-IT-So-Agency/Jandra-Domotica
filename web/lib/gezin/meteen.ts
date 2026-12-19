@@ -17,7 +17,7 @@ export type Meteensoort =
   | "assistent"
   /** De assistent antwoordt op wat je zelf schreef. */
   | "eigen"
-  /** De ander antwoordt op een bericht van jou. */
+  /** De ander antwoordt op een bericht van jou, of reageert erop met een emoji. */
   | "reactie"
   /** Een gewoon bericht van de ander. */
   | "bericht";
@@ -132,5 +132,6 @@ export const meldtekst = {
   voorstel: (hub: string) => ({ titel: `${hub} stelt een wijziging van de afspraak voor`, tekst: "Er verandert niets tot een van jullie bevestigt." }),
   eigen: (hub: string, tekst: string) => ({ titel: `${hub} antwoordde`, tekst: kort(tekst) || "Je bericht is gelezen." }),
   reactie: (van: string, tekst: string, citaat: string) => ({ titel: `${van} antwoordde op jouw bericht`, tekst: `Jij: ${kort(citaat, 60)}\n${kort(tekst, 100)}` }),
+  emoji: (van: string, emoji: string, citaat: string) => ({ titel: `${van} reageerde met ${emoji}`, tekst: `Jij: ${kort(citaat, 100)}` }),
   bericht: (van: string, tekst: string) => ({ titel: `${van} in het gesprek`, tekst: kort(tekst) }),
 };

@@ -143,7 +143,7 @@ export default async function Meldingenpagina({ searchParams }: { searchParams: 
             {hub.De} ziet iets dat botst, stelt een wijziging van de afspraak voor, of antwoordt terwijl je het gesprek al sloot
           </Vinkveld>
           <Vinkveld name="reactie" value="ja" defaultChecked={instellingen.reactie}>
-            De ander antwoordt op een bericht van jou: elke keer, met jouw bericht erbij
+            De ander antwoordt op een bericht van jou of reageert erop met een emoji: elke keer, met jouw bericht erbij
           </Vinkveld>
           <Vinkveld name="bericht" value="ja" defaultChecked={instellingen.bericht}>
             Een nieuw bericht van de ander: één melding, daarna stil tot je kwam kijken
