@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 
 import { GeenToegang } from "@/components/geen-toegang";
 import { Lock, X } from "lucide-react";
-import { Kaartlijst, Kaartrij } from "@/components/jandra/kaartrij";
 import { Melding } from "@/components/jandra/melding";
 import { Fiche, Paginakop, Paneel, Teruglink, Veld } from "@/components/jandra/paneel";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { dagTekst, vandaag } from "@/lib/gezin/afspraak";
-import { GEHEUGEN, magSamenvoegen, ondertitel, verbandGeldt } from "@/lib/gezin/geheugen";
+import { GEHEUGEN, magSamenvoegen, verbandGeldt } from "@/lib/gezin/geheugen";
 import { lijstDingen, lijstKaarten, opgeganeDingen, priveKaarten, verbandenVan, zoekDing } from "@/lib/gezin/geheugen-opslag";
 import { lijstPersonen } from "@/lib/gezin/opslag";
 import { gezinslid } from "@/lib/toegang";
@@ -32,6 +31,8 @@ import {
 import { Dossierblok } from "../../../dossier";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { noem } from "@/lib/gezin/assistent";
+
+import { Geheugenrij } from "../../geheugenrij";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ding" };
@@ -118,11 +119,11 @@ export default async function Dingpagina({
         {kaarten.length === 0 ? (
           <p className={hulp}>Geen enkele kaart gaat hierover.</p>
         ) : (
-          <Kaartlijst plat>
+          <ul className="flex flex-col">
             {kaarten.map((kaart) => (
-              <Kaartrij plat key={kaart.id} titel={kaart.titel} href={`${GEHEUGEN}/kaart/${kaart.id}`} onder={`${ondertitel(kaart, personen, dag, hub.De)}${prive.has(kaart.id) ? " · enkel voor jou" : ""}`} />
+              <Geheugenrij key={kaart.id} kaart={kaart} personen={personen} vandaag={dag} hubnaam={hub.De} prive={prive.has(kaart.id)} />
             ))}
-          </Kaartlijst>
+          </ul>
         )}
       </Paneel>
 

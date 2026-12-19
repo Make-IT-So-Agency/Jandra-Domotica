@@ -21,6 +21,7 @@ export function Planrij({
   loopt,
   links = [],
   wieOnder,
+  teken,
 }: {
   /** Het rondje links. Zonder: een puntje, voor iets waar wie kijkt niets aan moet doen. */
   vink?: ReactNode;
@@ -39,6 +40,8 @@ export function Planrij({
   links?: { url: string; tekst: string }[];
   /** Zet wie het draagt onder de titel in plaats van ernaast: de titel krijgt dan de volle breedte. */
   wieOnder?: boolean;
+  /** Een klein teken vóór de titel, zoals dat van een ritme. */
+  teken?: ReactNode;
 }) {
   const naam = cn("font-heading text-[0.95rem] leading-tight font-medium", wieOnder ? "line-clamp-3" : loopt ? "line-clamp-2" : "block truncate", klaar && "text-muted-foreground line-through");
   return (
@@ -53,10 +56,14 @@ export function Planrij({
       <div className="min-w-0 flex-1">
         {href ? (
           <Link href={href} className={cn(naam, "underline-offset-4 hover:underline")}>
+            {teken}
             {titel}
           </Link>
         ) : (
-          <span className={naam}>{titel}</span>
+          <span className={naam}>
+            {teken}
+            {titel}
+          </span>
         )}
         {wieOnder ? (
           <div className="mt-1 flex min-w-0 items-center gap-2">

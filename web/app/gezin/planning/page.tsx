@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Clock, TriangleAlert, X } from "lucide-react";
+import { Repeat, CalendarClock, Check, Clock, TriangleAlert, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -131,6 +131,7 @@ export default async function Planningpagina({ searchParams }: { searchParams: P
         href={kaart ? `${GEHEUGEN}/kaart/${kaart.id}` : undefined}
         links={kaart ? linksVan(kaart) : undefined}
         uur={kaart?.tijdstip?.slice(0, 5)}
+        teken={kaart?.herhaling ? <Repeat className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" aria-label="Komt terug" /> : undefined}
         klaar={regel.klaar}
         onder={
           botst || onder.length > 0 ? (
