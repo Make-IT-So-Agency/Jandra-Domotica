@@ -166,13 +166,13 @@ export function wanneerTekst(kaart: Pick<Kaart, "wanneer" | "tijdstip" | "herhal
   return delen.join(" ");
 }
 
-/** Hoe de assistent heet waar hij als drager genoemd wordt. Wie zijn eigen naam kent, vervangt dit bij het tonen. */
+/** Hoe de assistent heet als drager zolang niemand zijn eigen naam meegeeft. */
 export const HUBDRAGER = "De hub";
 
 /** Wie een kaart draagt, in één woord; leeg als niemand aangeduid is. */
-export function draagtTekst(kaart: Pick<Kaart, "draagt_soort" | "draagt_persoon_id">, personen: Persoon[]): string {
+export function draagtTekst(kaart: Pick<Kaart, "draagt_soort" | "draagt_persoon_id">, personen: Persoon[], hubnaam: string = HUBDRAGER): string {
   if (kaart.draagt_soort === "samen") return "Samen";
-  if (kaart.draagt_soort === "hub") return HUBDRAGER;
+  if (kaart.draagt_soort === "hub") return hubnaam;
   if (kaart.draagt_soort === "persoon") return personen.find((persoon) => persoon.id === kaart.draagt_persoon_id)?.naam ?? "";
   return "";
 }
@@ -275,8 +275,8 @@ export function extraTekst(kaart: Pick<Kaart, "kenmerken">, personen: Persoon[])
 }
 
 /** De regel onder de titel in een lijst: soort, wanneer, wie, en wat opvalt. */
-export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string): string {
-  const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen), extraTekst(kaart, personen)];
+export function ondertitel(kaart: Kaart, personen: Persoon[], dag: string, hubnaam: string = HUBDRAGER): string {
+  const delen = [KAARTSOORTNAMEN[kaart.soort].toLowerCase(), wanneerTekst(kaart), draagtTekst(kaart, personen, hubnaam), extraTekst(kaart, personen)];
   if (kaart.vervalt_op) delen.push(`vervalt op ${dagVoluit(kaart.vervalt_op)}`);
   if (kaart.zekerheid !== "gezegd") delen.push(ZEKERHEIDNAMEN[kaart.zekerheid]);
   if (kaart.staat === "voorgesteld") delen.push("voorgesteld");

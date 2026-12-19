@@ -281,7 +281,7 @@ async function zegGoedemorgen(dag: string, personen: Persoon[]): Promise<void> {
   const [alle, dragers] = await Promise.all([lijstKaarten(kijker.id), lijstDragers()]);
   const prive = await priveKaarten(alle);
   const gedeeld = alle.filter((kaart) => !prive.has(kaart.id));
-  const vandaagItems = weekbeeld(gedeeld, maandagVan(dag), dragers, personen).find((weekdag) => weekdag.dag === dag)?.items ?? [];
+  const vandaagItems = weekbeeld(gedeeld, maandagVan(dag), dragers, personen, (await leesHub()).De).find((weekdag) => weekdag.dag === dag)?.items ?? [];
   const tekst = ochtendbericht(vandaagItems, personen);
   if (tekst) await zetOchtendbericht(dag, tekst);
 }

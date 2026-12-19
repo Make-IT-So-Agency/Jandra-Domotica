@@ -66,7 +66,7 @@ export function redenVoor(veld: Aanpasveld, door: string, nieuw: Record<string, 
 }
 
 /** Wat er tussen twee versies verschilt, in gewone woorden: voor de melding na een verbetering. */
-export function verschil(oud: Kaart, nieuw: Kaart, personen: Persoon[]): string[] {
+export function verschil(oud: Kaart, nieuw: Kaart, personen: Persoon[], hubnaam?: string): string[] {
   const uit: string[] = [];
   const extraOud = leesExtra(oud.kenmerken, personen);
   const extraNieuw = leesExtra(nieuw.kenmerken, personen);
@@ -74,7 +74,7 @@ export function verschil(oud: Kaart, nieuw: Kaart, personen: Persoon[]): string[
   if (oud.wanneer !== nieuw.wanneer) uit.push(nieuw.wanneer ? `de dag werd ${dagVoluit(nieuw.wanneer)}` : "de dag is weg");
   if ((oud.tijdstip ?? "").slice(0, 5) !== (nieuw.tijdstip ?? "").slice(0, 5)) uit.push(nieuw.tijdstip ? `het uur werd ${nieuw.tijdstip.slice(0, 5)}` : "het uur is weg");
   if (oud.herhaling !== nieuw.herhaling) uit.push(nieuw.herhaling ? `het komt ${HERHALINGNAMEN[nieuw.herhaling]} terug` : "het komt niet meer terug");
-  if (draagtTekst(oud, personen) !== draagtTekst(nieuw, personen)) uit.push(draagtTekst(nieuw, personen) ? `${draagtTekst(nieuw, personen)} draagt het` : "niemand draagt het nog");
+  if (draagtTekst(oud, personen) !== draagtTekst(nieuw, personen)) uit.push(draagtTekst(nieuw, personen) ? `${draagtTekst(nieuw, personen, hubnaam)} draagt het` : "niemand draagt het nog");
   if (extraOud.rijdt !== extraNieuw.rijdt) uit.push(extraNieuw.rijdt ? `${naamVan(extraNieuw.rijdt, personen)} rijdt` : "niemand rijdt nog");
   if (extraOud.mee.join("|") !== extraNieuw.mee.join("|")) uit.push(extraNieuw.mee.length > 0 ? `mee: ${extraNieuw.mee.join(", ")}` : "er moet niets meer mee");
   if ((oud.tekst ?? "") !== (nieuw.tekst ?? "")) uit.push("de uitleg is aangepast");

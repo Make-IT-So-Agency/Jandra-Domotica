@@ -82,15 +82,16 @@ export function hubkeuzes(hubnaam: string, volwassenen: Persoon[], kiezer: strin
 }
 
 /**
- * Of de assistent dit werk op deze kaart kan aannemen; anders de reden.
+ * Of de assistent dit werk op deze kaart kan aannemen; anders de reden. De
+ * zin zegt "de hub": wie hem toont, zet er de eigen naam van de assistent in.
  * Een herinnering heeft een dag nodig. Iets dat enkel voor één persoon is,
  * kan hij enkel aan die persoon zelf herinneren: al de rest komt in het
  * gezinsgesprek, en daar hoort het niet.
  */
 export function kanHubDragen(kaart: Pick<Kaart, "soort" | "wanneer">, werk: Hubwerksoort, voor: string, prive: { eigenaar: string | null } | null): string | null {
   if (kaart.soort !== "te_doen" && kaart.soort !== "gebeurtenis" && kaart.soort !== "ritme") return "Dit soort kaart kan niemand dragen.";
-  if (werk === "herinneren" && !kaart.wanneer) return "Zet er eerst een dag op: dan weet de assistent wanneer hij moet herinneren.";
-  if (prive && (werk !== "herinneren" || voor !== prive.eigenaar)) return "Dit is enkel voor jou. De assistent kan je er zelf aan herinneren; voor al de rest deel je het eerst met het gezin.";
+  if (werk === "herinneren" && !kaart.wanneer) return "Zet er eerst een dag op: dan weet de hub wanneer hij moet herinneren.";
+  if (prive && (werk !== "herinneren" || voor !== prive.eigenaar)) return "Dit is enkel voor jou. De hub kan je er zelf aan herinneren; voor al de rest deel je het eerst met het gezin.";
   return null;
 }
 

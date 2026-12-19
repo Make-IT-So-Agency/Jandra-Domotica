@@ -141,7 +141,7 @@ export default async function Kaartpagina({
                 enkel voor jou
               </Badge>
             ) : null}
-            <span>{ondertitel(kaart, personen, dag)}</span>
+            <span>{ondertitel(kaart, personen, dag, hub.De)}</span>
           </>
         }
       />
@@ -369,7 +369,7 @@ export default async function Kaartpagina({
                 <Veld naam="Meer uitleg" voor="beter-tekst">
                   <Textarea id="beter-tekst" name="tekst" maxLength={4000} defaultValue={kaart.tekst} />
                 </Veld>
-                <Kaartvelden voor="beter" kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
+                <Kaartvelden voor="beter" hubnaam={hub.De} kaart={kaart} dingen={dingen.map((ding) => ding.naam).join(", ")} personen={personen} taken={taken} />
                 <Button type="submit" className="self-start">
                   Bewaren
                 </Button>

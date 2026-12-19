@@ -197,7 +197,8 @@ async function zoekBotsingen(kijker: string, nummers: string[], spreker: string,
     if (nieuw.length === 0) return [];
     const voorWie = (kaart: Kaart, op: string) => {
       const drager = dragerVan(kaart, op, dragers, personen);
-      return drager.samen ? "" : drager.naam;
+      // Wat de assistent draagt, kan met niemands agenda botsen.
+      return drager.samen || kaart.draagt_soort === "hub" ? "" : drager.naam;
     };
     const bezet = new Map<string, Awaited<ReturnType<typeof bezetVan>>>();
     for (const kaart of nieuw) {
@@ -609,6 +610,7 @@ export async function laatHubBeginnen(nu: Date = new Date()): Promise<number> {
     dag,
     dragers,
     personen,
+    (await leesHub()).De,
   );
   const punten = beginpunten(dagen, eerder.gevraagd);
   if (punten.length === 0) return 0;

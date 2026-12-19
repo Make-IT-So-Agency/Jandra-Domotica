@@ -6,6 +6,7 @@ import { after } from "next/server";
 
 import { isAanpasveld, redenVoor, treftAnder, veldenVan, verschil, type Aanpasveld } from "@/lib/gezin/aanpassen";
 import { dagTekst, type Persoon } from "@/lib/gezin/afspraak";
+import { noem } from "@/lib/gezin/assistent";
 import { leesHub } from "@/lib/gezin/assistent-opslag";
 import { HERINNER_UUR, hubwaarde, hubwaardeVan, hubwerkTekst, kanHubDragen, leesHubwaarde, type Hubwerk, type Hubwerksoort } from "@/lib/gezin/hubwerk";
 import { leesBewijs } from "@/lib/gezin/begrijpen";
@@ -92,14 +93,14 @@ async function zetOpHub(persoon: Persoon, kaart: Kaart, keuze: { werk: Hubwerkso
   if (!personen.some((kandidaat) => kandidaat.id === keuze.voor && kandidaat.soort === "volwassene")) throw new Error("Kies voor wie het is uit de lijst.");
   const bron = await bronVan(persoon.id, kaart);
   const prive = bron?.zichtbaar === "eigenaar" ? { eigenaar: bron.van_persoon_id } : null;
+  const hub = await leesHub();
   const reden = kanHubDragen(kaart, keuze.werk, keuze.werk === "herinneren" ? keuze.voor : persoon.id, prive);
-  if (reden) throw new Error(reden);
+  if (reden) throw new Error(noem(reden, hub));
 
   // Opvolgen en uitzoeken zijn voor wie het vraagt; enkel bij herinneren kies je iemand anders.
   const voor = keuze.werk === "herinneren" ? keuze.voor : persoon.id;
   const hubwerk: Hubwerk = { werk: keuze.werk, voor, door: persoon.id, staat: "open" };
   const wat = hubwerkTekst(hubwerk, personen);
-  const hub = await leesHub();
   const id = await pasKaartAan(persoon, kaart, { draagt: "hub" }, `${persoon.naam} gaf dit aan ${hub.de}: die ${wat}.`, hubwerk);
   if (!prive) {
     await bewaarHubregel({ soort: "antwoord", tekst: `${persoon.naam} gaf “${kaart.titel}” aan ${hub.de}: die ${wat}.`, gegevens: {}, bronId: null }).catch((fout) =>
@@ -241,7 +242,7 @@ export async function verbeterInTaalActie(formulier: FormData): Promise<void> {
     const opvolger = await zoekNieuwsteKaart(persoon.id, kaart.id);
     if (opvolger && opvolger.id !== kaart.id) {
       nieuw = opvolger.id;
-      const anders = verschil(kaart, (await zoekKaart(persoon.id, opvolger.id)) ?? opvolger, personen);
+      const anders = verschil(kaart, (await zoekKaart(persoon.id, opvolger.id)) ?? opvolger, personen, (await leesHub()).De);
       melding = anders.length > 0 ? `Aangepast: ${anders.join(", ")}. Klopt dat niet, zet het dan terug.` : "Aangepast. Klopt dat niet, zet het dan terug.";
     } else if (gemaakt.length > 0) {
       throw new Error("De assistent maakte er een nieuwe kaart van in plaats van deze aan te passen. Kijk in het gesprek, of pas het veld hierboven zelf aan.");

@@ -148,7 +148,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
       loopt
       titel={rij.titel}
       href={`${GEHEUGEN}/kaart/${rij.id}`}
-      onder={[opties.extra, noem(ondertitel(rij, personen, dag), hub), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
+      onder={[opties.extra, ondertitel(rij, personen, dag, hub.De), prive.has(rij.id) ? "enkel voor jou" : ""].filter(Boolean).join(" · ")}
       wie={<Dragerknop kaart={rij} personen={personen} naar="stroom" hubnaam={hub.De} compact />}
       menu={<Kaartmenu id={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} prive={prive.has(rij.id)} zichtbaarheid={opties.zichtbaarheid} />}
     />
@@ -408,7 +408,7 @@ export default async function Stroompagina({ searchParams }: { searchParams: Pro
             <Ballonkop>Dat wist ik al</Ballonkop>
             <Kaartlijst>
               {dubbels.map((rij) => (
-                <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={ondertitel(rij, personen, dag)} />
+                <Kaartrij key={rij.id} titel={rij.titel} href={`${GEHEUGEN}/kaart/${rij.id}`} onder={ondertitel(rij, personen, dag, hub.De)} />
               ))}
             </Kaartlijst>
           </>

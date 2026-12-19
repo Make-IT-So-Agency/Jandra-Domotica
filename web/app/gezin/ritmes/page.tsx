@@ -94,7 +94,7 @@ export default async function Ritmespagina({ searchParams }: { searchParams: Pro
         ) : (
           <Kaartlijst plat>
             {ritmes.map(({ kaart, volgende }) => {
-              const drager = draagtTekst(kaart, personen) || (volgende ? dragerVan(kaart, volgende, dragers, personen).naam : "");
+              const drager = draagtTekst(kaart, personen, hub.De) || (volgende ? dragerVan(kaart, volgende, dragers, personen, hub.De).naam : "");
               return (
                 <Kaartrij
                   plat

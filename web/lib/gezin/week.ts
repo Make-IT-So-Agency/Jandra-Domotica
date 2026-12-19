@@ -30,10 +30,10 @@ export interface Weekdag {
 }
 
 /** Wie een kaart draagt op een dag: de kaart zelf, anders wie de taak uitvoert, anders wie ze vooruitziet. */
-export function dragerVan(kaart: Kaart, dag: string, dragers: Drager[], personen: Persoon[]): { naam: string; samen: boolean } {
+export function dragerVan(kaart: Kaart, dag: string, dragers: Drager[], personen: Persoon[], hubnaam: string = HUBDRAGER): { naam: string; samen: boolean } {
   const naam = (id: string | null) => personen.find((persoon) => persoon.id === id)?.naam ?? "";
   if (kaart.draagt_soort === "samen") return { naam: "Samen", samen: true };
-  if (kaart.draagt_soort === "hub") return { naam: HUBDRAGER, samen: false };
+  if (kaart.draagt_soort === "hub") return { naam: hubnaam, samen: false };
   if (kaart.draagt_soort === "persoon") return { naam: naam(kaart.draagt_persoon_id), samen: false };
   if (kaart.taak_id) {
     for (const fase of [5, 1] as const) {
@@ -51,7 +51,7 @@ export function dragerVan(kaart: Kaart, dag: string, dragers: Drager[], personen
  * in: dat zou elke dag hetzelfde zeggen. Krijgt enkel kaarten die de kijker
  * mag zien.
  */
-export function weekbeeld(kaarten: Kaart[], maandag: string, dragers: Drager[], personen: Persoon[]): Weekdag[] {
+export function weekbeeld(kaarten: Kaart[], maandag: string, dragers: Drager[], personen: Persoon[], hubnaam: string = HUBDRAGER): Weekdag[] {
   const dagen: Weekdag[] = Array.from({ length: 7 }, (_, i) => ({ dag: plus(maandag, i), items: [] }));
   const zondag = dagen[6].dag;
   for (const kaart of kaarten) {
@@ -65,7 +65,7 @@ export function weekbeeld(kaarten: Kaart[], maandag: string, dragers: Drager[], 
     }
     for (const dag of op) {
       if (kaart.geldig_tot && kaart.geldig_tot < dag) continue;
-      const drager = dragerVan(kaart, dag, dragers, personen);
+      const drager = dragerVan(kaart, dag, dragers, personen, hubnaam);
       dagen.find((kandidaat) => kandidaat.dag === dag)?.items.push({ kaart, drager: drager.naam, samen: drager.samen });
     }
   }
